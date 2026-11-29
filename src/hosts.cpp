@@ -159,8 +159,13 @@ bool hosts_create(Hosts* hosts, const char* settings_dir, const NetDeviceInfo* i
     std::string old_hosts = dir + "/net_hosts.cfg";
     NetTrust trust;
     net_trust_file_lock();
-    net_trust_load(&trust, hosts->trust_path.c_str());
-    net_trust_merge_old_hosts(&trust, hosts->trust_path.c_str(), old_hosts.c_str());
+    // A list that is there but unreadable is not an empty one: merging into
+    // it would save over every pairing. The merge waits for a start where
+    // the file reads.
+    if (net_trust_load(&trust, hosts->trust_path.c_str()))
+    {
+        net_trust_merge_old_hosts(&trust, hosts->trust_path.c_str(), old_hosts.c_str());
+    }
     net_trust_file_unlock();
     bool created = net_client_service_start(&hosts->net, &identity, info, hosts->trust_path.c_str());
     net_keypair_wipe(&identity);
