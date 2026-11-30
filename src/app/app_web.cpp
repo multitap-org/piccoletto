@@ -53,7 +53,8 @@ void run_web_commands(App* app)
         switch (command.command)
         {
         case WebCommand::go:
-            if (command.a >= 0 && command.a <= static_cast<int32_t>(Screen::settings))
+            if (command.a >= 0 && command.a <= static_cast<int32_t>(Screen::settings) &&
+                mode_offered(app, static_cast<Screen>(command.a)))
             {
                 go_to(app, static_cast<Screen>(command.a));
             }

@@ -39,6 +39,7 @@ struct QuickMenuInput
     Screen      current = Screen::gamepad;   // the screen it's over (it offers the other one)
     const char* host = "";
     bool        online = false;
+    bool        other_mode = true;           // the other screen may be opened on this host (it grants it; not a guest for GAMEPAD)
     bool        devices = false;             // SETTINGS granted: DEVICES
     bool        touch_toggle = false;        // REMOTE PLAY with a real gamepad: SHOW / HIDE TOUCH CONTROLS
     bool        touch_shown = false;

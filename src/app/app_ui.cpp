@@ -397,6 +397,7 @@ void draw_screen(App* app)
         input.current = app->screen;
         input.host = selected_host(app);
         input.online = app->hosts.link == LinkStatus::ready;
+        input.other_mode = mode_offered(app, app->screen == Screen::remote_play ? Screen::gamepad : Screen::remote_play);
         input.devices = selected_full_access(app);
         input.touch_toggle = app->screen == Screen::remote_play && gamepad_connected && !watch_only(app);
         input.touch_shown = show_touch;

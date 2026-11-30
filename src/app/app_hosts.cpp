@@ -58,6 +58,26 @@ bool watch_only(const App* app)
     return !selected_allows(app, NET_CAP_GAMEPAD);
 }
 
+// GAMEPAD or REMOTE PLAY may be opened on the selected host: it grants that
+// one. A guest link is for REMOTE PLAY alone: GAMEPAD from it would leave the
+// link and connect to a paired host instead. (Testing with --screen: both.)
+bool mode_offered(const App* app, Screen mode)
+{
+    if (app->testing)
+    {
+        return true;
+    }
+    if (mode == Screen::gamepad)
+    {
+        return !guest_mode(app) && selected_allows(app, NET_CAP_GAMEPAD);
+    }
+    if (mode == Screen::remote_play)
+    {
+        return selected_allows(app, NET_CAP_STREAM);
+    }
+    return true;
+}
+
 // --- HOME's list ------------------------------------------------------------
 
 // HOME's view of the paired hosts: the modes what each grants opens.

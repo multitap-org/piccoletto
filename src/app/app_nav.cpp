@@ -134,10 +134,16 @@ void handle_action(App* app, NavAction action)
             go_to(app, Screen::pair);
             break;
         case NavAction::gamepad:
-            go_to(app, Screen::gamepad);
+            if (mode_offered(app, Screen::gamepad))
+            {
+                go_to(app, Screen::gamepad);
+            }
             break;
         case NavAction::remote_play:
-            go_to(app, Screen::remote_play);
+            if (mode_offered(app, Screen::remote_play))
+            {
+                go_to(app, Screen::remote_play);
+            }
             break;
         case NavAction::devices:
             // From the sheet: open it (SETTINGS granted only); from DEVICES: close it.

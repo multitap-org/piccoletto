@@ -15,6 +15,7 @@ const char* selected_host(const App* app);
 bool selected_allows(const App* app, NetCaps cap);
 bool selected_full_access(const App* app);
 bool watch_only(const App* app);
+bool mode_offered(const App* app, Screen mode);
 
 // HOME's list
 int32_t home_hosts(const App* app, HomeHost* out);

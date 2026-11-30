@@ -109,12 +109,15 @@ NavAction quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const QuickMenuInp
 
     // The other mode, the main action.
     bool in_remote_play = input->current == Screen::remote_play;
-    if (touch_ui_button(ui, "##quick_switch", x, y, inner, row, in_remote_play ? "GAMEPAD" : "REMOTE PLAY",
-                        TouchButton::primary, TouchText::normal))
+    if (input->other_mode)
     {
-        picked = in_remote_play ? NavAction::gamepad : NavAction::remote_play;
+        if (touch_ui_button(ui, "##quick_switch", x, y, inner, row, in_remote_play ? "GAMEPAD" : "REMOTE PLAY",
+                            TouchButton::primary, TouchText::normal))
+        {
+            picked = in_remote_play ? NavAction::gamepad : NavAction::remote_play;
+        }
+        y += row + MENU_GAP;
     }
-    y += row + MENU_GAP;
 
     // REMOTE PLAY's picture: the shader (- / + step through the presets) and the pacing.
     if (in_remote_play)
