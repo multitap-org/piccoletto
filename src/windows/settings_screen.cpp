@@ -197,7 +197,11 @@ NavAction settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, Piccol
     {
         screen->scroll -= ImGui::GetIO().MouseDelta.y / static_cast<float>(ui->scale);
     }
-    screen->scroll -= ImGui::GetIO().MouseWheel * 16.0f;
+    if (!screen->theme_list_open)
+    {
+        // (The wheel under the open THEME list is the list's, not the page's.)
+        screen->scroll -= ImGui::GetIO().MouseWheel * 16.0f;
+    }
     // The gamepad's focus kept in view (a margin of a label above it).
     if (ui->focus != nullptr && ui->focus->has)
     {
