@@ -154,14 +154,14 @@ add_subdirectory(deps/common/retroui)
 # ---------------------------------------------------------------------------
 # piccoletto
 # ---------------------------------------------------------------------------
-# src/'s folders, named as piccolo's (screens/ is its windows/): files include
+# src/'s folders, named as piccolo's: files include
 # each other by name alone.
 # (src/ itself has app_icon.h and piccoletto.rc.in: hosts-common's
 # make_app_icon.py writes them there.)
 set(PICCOLETTO_SOURCE_FOLDERS
     "${CMAKE_CURRENT_SOURCE_DIR}/src"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/app"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/screens"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/windows"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/widgets"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/net"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/input"
@@ -187,24 +187,24 @@ set(PICCOLETTO_SOURCES
     src/app/main.cpp
     src/app/app_hosts.cpp
     src/app/app_files.cpp
-    src/app/app_nav.cpp
+    src/app/app_ui_modes.cpp
     src/app/app_input.cpp
     src/app/app_pair.cpp
     src/app/app_shaders.cpp
     src/app/app_stream.cpp
     src/app/app_ui.cpp
     src/app/app_web.cpp
-    src/screens/home_screen.cpp
-    src/screens/pair_screen.cpp
-    src/screens/settings_screen.cpp
-    src/screens/gamepad_screen.cpp
-    src/screens/remote_play_screen.cpp
+    src/windows/home_screen.cpp
+    src/windows/pair_screen.cpp
+    src/windows/settings_screen.cpp
+    src/windows/gamepad_screen.cpp
+    src/windows/remote_play_screen.cpp
     src/widgets/title_bar.cpp
     src/widgets/quick_menu.cpp
-    src/widgets/ports_overlay.cpp
+    src/widgets/ports_widget.cpp
     src/widgets/stream_view.cpp
     src/input/real_gamepad.cpp
-    src/settings/app_settings.cpp
+    src/settings/piccoletto_settings.cpp
     src/settings/shader_presets.cpp
     src/ui/web_shell.cpp
     src/platform/platform.cpp

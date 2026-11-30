@@ -16,7 +16,7 @@
 
 #include <cstdint>
 
-#include "app_settings.h"
+#include "piccoletto_settings.h"
 #include "screens.h"
 #include "touch_ui.h"
 
@@ -53,7 +53,7 @@ void quick_menu_open(QuickMenu* menu);
 
 // Draws it (in its own overlay window). SHADER and PACING change `settings`
 // directly. Returns what was picked; NavAction::menu = close it.
-NavAction quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const QuickMenuInput* input, AppSettings* settings);
+NavAction quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const QuickMenuInput* input, PiccolettoSettings* settings);
 
 // The pads' see-through arrow at the top right: true when tapped.
 bool quick_menu_arrow(const TouchUi* ui);

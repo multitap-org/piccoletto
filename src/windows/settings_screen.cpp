@@ -1,5 +1,5 @@
 // SETTINGS' screen: one column of settings, drag to scroll, THEME's list
-// (settings_screen.h). It writes the AppSettings it is given; the app saves
+// (settings_screen.h). It writes the PiccolettoSettings it is given; the app saves
 // them when the screen is left.
 
 #include "settings_screen.h"
@@ -28,7 +28,7 @@ static float label(const TouchUi* ui, float x, float y, const char* text)
 }
 
 // The phone's name: an ImGui text field in the screen's colors.
-static void name_field(const TouchUi* ui, AppSettings* settings, float x, float y, float width)
+static void name_field(const TouchUi* ui, PiccolettoSettings* settings, float x, float y, float width)
 {
     const RetroUiPalette* palette = &ui->palette;
     touch_ui_rect(ui, x, y, width, CONTROL, palette->field_face);
@@ -63,7 +63,7 @@ static bool theme_field(const TouchUi* ui, const char* value, float x, float y, 
     return tapped;
 }
 
-NavAction settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, AppSettings* settings, const char* version,
+NavAction settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, PiccolettoSettings* settings, const char* version,
                                const char* const* paired, int32_t paired_count, int32_t* forget)
 {
     const RetroUiPalette* palette = &ui->palette;
@@ -217,7 +217,7 @@ NavAction settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, AppSet
     return action;
 }
 
-void settings_screen_draw_theme_list(SettingsScreen* screen, const TouchUi* ui, AppSettings* settings)
+void settings_screen_draw_theme_list(SettingsScreen* screen, const TouchUi* ui, PiccolettoSettings* settings)
 {
     const RetroUiPalette* palette = &ui->palette;
     float width = touch_ui_width(ui);

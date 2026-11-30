@@ -13,7 +13,7 @@ struct AppScreens
 {
     HomeScreen     home       = {};
     SettingsScreen settings = {};
-    PortsOverlay   ports      = {};   // the ports' tabs over the pads, and DEVICES
+    PortsWidget   ports      = {};   // the ports' tabs over the pads, and DEVICES
     std::vector<NetDevice> example_devices;   // --screen devices without a host
     PadLayouts     layouts    = {};
     PadEditor      editor     = {};

@@ -44,7 +44,7 @@ public class PiccolettoActivity extends SDLActivity {
     //   adb shell am start -S -n site.multitap.piccoletto/.PiccolettoActivity --es args "--screen gamepad"
     // Opened from piccoletto://pair: --pair-link (a link naming a piccolo and
     // its beacon; not used for pairing since 2026-11-22, kept for the links to
-    // come: app_nav.cpp's open_link).
+    // come: app_ui_modes.cpp's open_link).
     @Override
     protected String[] getArguments() {
         ArrayList<String> list = new ArrayList<String>();
@@ -66,7 +66,7 @@ public class PiccolettoActivity extends SDLActivity {
     }
 
     // Already running (singleInstance): the link reaches the app as dropped
-    // text (SDL_EVENT_DROP_FILE; app_nav.cpp's open_link).
+    // text (SDL_EVENT_DROP_FILE; app_ui_modes.cpp's open_link).
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);

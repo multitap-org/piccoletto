@@ -2,7 +2,7 @@
 // saving, connecting, the stream), what a tap asked for (NavAction), back,
 // the quick menu open and closed, links, turning the screen.
 
-#include "app_nav.h"
+#include "app_ui_modes.h"
 #include "app.h"
 
 #include "app_files.h"
@@ -13,18 +13,18 @@
 
 void close_menu(App* app)
 {
-    if (app->nav.menu_open && app->nav.quick_menu.settings_changed)
+    if (app->modes.menu_open && app->modes.quick_menu.settings_changed)
     {
         save_settings(app);
-        app->nav.quick_menu.settings_changed = false;
+        app->modes.quick_menu.settings_changed = false;
     }
-    app->nav.menu_open = false;
+    app->modes.menu_open = false;
 }
 
 void open_menu(App* app)
 {
-    app->nav.menu_open = true;
-    quick_menu_open(&app->nav.quick_menu);
+    app->modes.menu_open = true;
+    quick_menu_open(&app->modes.quick_menu);
 }
 
 // --- Turning the screen -----------------------------------------------------
@@ -91,7 +91,7 @@ void go_to(App* app, Screen screen)
     }
     if (!mode)
     {
-        app->nav.devices_open = false;   // (between GAMEPAD and REMOTE PLAY it stays open)
+        app->modes.devices_open = false;   // (between GAMEPAD and REMOTE PLAY it stays open)
     }
     app->screen = screen;
     close_menu(app);
@@ -112,7 +112,7 @@ void handle_action(App* app, NavAction action)
         case NavAction::menu:
             if (app->screen == Screen::gamepad || app->screen == Screen::remote_play)
             {
-                if (app->nav.menu_open)
+                if (app->modes.menu_open)
                 {
                     close_menu(app);
                 }
@@ -148,10 +148,10 @@ void handle_action(App* app, NavAction action)
         case NavAction::devices:
             // From the sheet: open it (SETTINGS granted only); from DEVICES: close it.
             close_menu(app);
-            app->nav.devices_open = !app->nav.devices_open && selected_full_access(app);
+            app->modes.devices_open = !app->modes.devices_open && selected_full_access(app);
             app->screens.ports.view.has_pick = false;   // DEVICES opens with nothing picked
             ports_view_open_board(&app->screens.ports.view);   // (slides up from the bottom)
-            if (app->nav.devices_open)
+            if (app->modes.devices_open)
             {
                 hosts_request_devices(&app->hosts);
             }
@@ -196,7 +196,7 @@ void handle_action(App* app, NavAction action)
 void go_back(App* app)
 {
     bool on_pads = app->screen == Screen::gamepad || app->screen == Screen::remote_play;
-    if (app->web.active && on_pads && !app->nav.menu_open && !app->nav.devices_open)
+    if (app->web.active && on_pads && !app->modes.menu_open && !app->modes.devices_open)
     {
         open_menu(app);   // the browser: Esc opens the page's quick menu (leaving is in it)
         return;
@@ -205,13 +205,13 @@ void go_back(App* app)
     {
         return;   // the page stays; nothing to leave to
     }
-    if (app->nav.menu_open)
+    if (app->modes.menu_open)
     {
         close_menu(app);
     }
-    else if (app->nav.devices_open)
+    else if (app->modes.devices_open)
     {
-        app->nav.devices_open = false;
+        app->modes.devices_open = false;
     }
     else if (app->screen == Screen::home && app->screens.home.sidebar_open)
     {

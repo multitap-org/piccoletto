@@ -23,7 +23,7 @@
 
 constexpr uint32_t PORTS_OVERLAY_PORTS = 4;   // the host's ports (the list doesn't say how many)
 
-struct PortsOverlay
+struct PortsWidget
 {
     PortsView              view;
     bool                   known = false;   // a list arrived (the summaries are taken)
@@ -32,7 +32,7 @@ struct PortsOverlay
 };
 
 // What a tap on the board asked for.
-struct PortsOverlayMove
+struct PortsWidgetMove
 {
     bool    move = false;   // put devices[index] on `port`
     int32_t index = -1;
@@ -41,15 +41,15 @@ struct PortsOverlayMove
 
 // Every frame in GAMEPAD / REMOTE PLAY: the host's list (`known`: it came),
 // this link (its ping on this phone's pads).
-void ports_overlay_update(PortsOverlay* overlay, const std::vector<NetDevice>* devices, bool known, const PadLink* link,
+void ports_widget_update(PortsWidget* overlay, const std::vector<NetDevice>* devices, bool known, const PadLink* link,
                           uint64_t now_ms);
 
 // Nothing shown, nothing remembered (out of the modes, or offline).
-void ports_overlay_reset(PortsOverlay* overlay);
+void ports_widget_reset(PortsWidget* overlay);
 
 // The tabs, in front of the screen; `hidden` while something covers it.
-void ports_overlay_draw_tabs(PortsOverlay* overlay, const TouchUi* ui, bool hidden, uint64_t now_ms);
+void ports_widget_draw_tabs(PortsWidget* overlay, const TouchUi* ui, bool hidden, uint64_t now_ms);
 
 // DEVICES. Returns NavAction::devices when DONE closes it.
-NavAction ports_overlay_draw_board(PortsOverlay* overlay, const TouchUi* ui, uint64_t now_ms, const std::vector<NetDevice>* devices,
-                                   bool known, PortsOverlayMove* move);
+NavAction ports_widget_draw_board(PortsWidget* overlay, const TouchUi* ui, uint64_t now_ms, const std::vector<NetDevice>* devices,
+                                   bool known, PortsWidgetMove* move);

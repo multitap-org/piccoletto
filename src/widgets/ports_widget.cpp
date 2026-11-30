@@ -1,7 +1,7 @@
 // Who plays on the host's ports: the tabs over the pads and DEVICES' board
-// (ports_overlay.h), on retroui's ports_view.
+// (ports_widget.h), on retroui's ports_view.
 
-#include "ports_overlay.h"
+#include "ports_widget.h"
 
 #include "retro_ui.h"
 
@@ -64,7 +64,7 @@ static PortsViewChip chip_for(const NetDevice* device)
 
 // Every port's chips from the list (only when it changed). Greyed chips of
 // devices that left stay until the tabs go down.
-static void rebuild(PortsOverlay* overlay, const std::vector<NetDevice>* devices)
+static void rebuild(PortsWidget* overlay, const std::vector<NetDevice>* devices)
 {
     for (uint32_t p = 0; p < PORTS_OVERLAY_PORTS; p++)
     {
@@ -100,14 +100,14 @@ static void rebuild(PortsOverlay* overlay, const std::vector<NetDevice>* devices
     }
 }
 
-void ports_overlay_reset(PortsOverlay* overlay)
+void ports_widget_reset(PortsWidget* overlay)
 {
     ports_view_reset(&overlay->view);
     overlay->known = false;
     overlay->last.clear();
 }
 
-void ports_overlay_update(PortsOverlay* overlay, const std::vector<NetDevice>* devices, bool known, const PadLink* link,
+void ports_widget_update(PortsWidget* overlay, const std::vector<NetDevice>* devices, bool known, const PadLink* link,
                           uint64_t now_ms)
 {
     PortsView* view = &overlay->view;
@@ -118,7 +118,7 @@ void ports_overlay_update(PortsOverlay* overlay, const std::vector<NetDevice>* d
     {
         if (overlay->known)
         {
-            ports_overlay_reset(overlay);
+            ports_widget_reset(overlay);
             view->port_count = PORTS_OVERLAY_PORTS;
         }
         return;
@@ -172,7 +172,7 @@ void ports_overlay_update(PortsOverlay* overlay, const std::vector<NetDevice>* d
     }
 }
 
-void ports_overlay_draw_tabs(PortsOverlay* overlay, const TouchUi* ui, bool hidden, uint64_t now_ms)
+void ports_widget_draw_tabs(PortsWidget* overlay, const TouchUi* ui, bool hidden, uint64_t now_ms)
 {
     if (!overlay->known)
     {
@@ -183,10 +183,10 @@ void ports_overlay_draw_tabs(PortsOverlay* overlay, const TouchUi* ui, bool hidd
     ports_view_draw_tabs(&overlay->view, ui->font, ui->scale, &text, false, hidden, true, now_ms);
 }
 
-NavAction ports_overlay_draw_board(PortsOverlay* overlay, const TouchUi* ui, uint64_t now_ms, const std::vector<NetDevice>* devices,
-                                   bool known, PortsOverlayMove* move)
+NavAction ports_widget_draw_board(PortsWidget* overlay, const TouchUi* ui, uint64_t now_ms, const std::vector<NetDevice>* devices,
+                                   bool known, PortsWidgetMove* move)
 {
-    *move = PortsOverlayMove{};
+    *move = PortsWidgetMove{};
     retro_ui_set_palette(&ui->palette);
     PortsView* view = &overlay->view;
     int32_t column = 0;

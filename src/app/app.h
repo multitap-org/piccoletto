@@ -7,7 +7,7 @@
 #include "app_includes.h"
 
 #include "app_files.h"
-#include "app_nav.h"
+#include "app_ui_modes.h"
 #include "app_input.h"
 #include "app_pair.h"
 #include "app_shaders.h"
@@ -19,7 +19,7 @@ struct App
     AppShell       shell      = {};
     TouchUi        ui         = {};
     Screen         screen     = Screen::home;
-    AppSettings    settings   = {};
+    PiccolettoSettings    settings   = {};
     Hosts          hosts;             // the paired hosts, discovery, pairing, the connection
     bool           running    = false;
     bool           shell_started = false;   // app_shell_create was called (app_shutdown destroys the shell)
@@ -29,7 +29,7 @@ struct App
     WebShell       web;               // the browser: the page has the controls (web_shell.h)
 
     AppFiles   files;   // settings/ and the files in it (app_files.h)
-    AppNav     nav;     // what is open over the pads (app_nav.h)
+    AppModes   modes;   // what is open over the pads (app_ui_modes.h)
     AppInput   input;   // fingers, the real gamepads, the pad sent (app_input.h)
     AppPair    pair;    // PAIR: its screen, the pairing it shows (app_pair.h)
     AppShaders shaders; // REMOTE PLAY SHADER: the library, the preset, KEEP / REVERT (app_shaders.h)

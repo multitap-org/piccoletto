@@ -7,7 +7,7 @@
 #include "app_files.h"
 #include "app_hosts.h"
 #include "app_input.h"
-#include "app_nav.h"
+#include "app_ui_modes.h"
 #include "app_pair.h"
 #include "app_stream.h"
 #include "app_ui.h"
@@ -97,9 +97,9 @@ static bool app_frame(void* data)
         SDL_Log("Network: %s took REMOTE PLAY away: GAMEPAD", selected_host(app));
         go_to(app, Screen::gamepad);
     }
-    if (app->nav.devices_open && !selected_full_access(app) && !app->testing)
+    if (app->modes.devices_open && !selected_full_access(app) && !app->testing)
     {
-        app->nav.devices_open = false;
+        app->modes.devices_open = false;
     }
     update_stream(app);
     if (app->screen == Screen::pair)
@@ -356,7 +356,7 @@ static bool app_startup(App* app, const AppOptions* options)
         open_link(app, join_link.c_str());
     }
     app->screens.editor.active = edit && (first == Screen::gamepad || first == Screen::remote_play);
-    app->nav.devices_open = open_devices;
+    app->modes.devices_open = open_devices;
     app->started = true;
     return true;
 }

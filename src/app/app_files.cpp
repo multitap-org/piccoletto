@@ -50,7 +50,7 @@ void save_settings(App* app)
     {
         return;
     }
-    app_settings_save(&app->settings, &app->files.settings_file);
+    piccoletto_settings_save(&app->settings, &app->files.settings_file);
     settings_file_save(&app->files.settings_file, app->files.settings_path.c_str(), "piccoletto's settings");
 }
 
@@ -70,7 +70,7 @@ void load_files(App* app)
     {
         settings_file_load(&app->files.settings_file, app->files.settings_path.c_str());
     }
-    app_settings_load(&app->settings, &app->files.settings_file);
+    piccoletto_settings_load(&app->settings, &app->files.settings_file);
     if (!app->files.layouts_path.empty())
     {
         settings_file_load(&app->files.layouts_file, app->files.layouts_path.c_str());

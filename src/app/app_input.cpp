@@ -5,7 +5,7 @@
 #include "app.h"
 
 #include "app_hosts.h"
-#include "app_nav.h"
+#include "app_ui_modes.h"
 
 // --- Events -----------------------------------------------------------------
 
@@ -56,8 +56,8 @@ void update_gamepad_ui(App* app, uint64_t now_ms)
         ImGui_ImplSDL3_SetGamepadMode(ImGui_ImplSDL3_GamepadMode_Manual, pads->open, pads->count);
         pads->changed = false;
     }
-    bool on_pad = (app->screen == Screen::gamepad || app->screen == Screen::remote_play) && !app->nav.menu_open &&
-                  !app->nav.devices_open && !app->screens.editor.active;
+    bool on_pad = (app->screen == Screen::gamepad || app->screen == Screen::remote_play) && !app->modes.menu_open &&
+                  !app->modes.devices_open && !app->screens.editor.active;
     ImGuiIO& io = ImGui::GetIO();
     if (on_pad)
     {
@@ -106,8 +106,8 @@ constexpr int32_t JOIN_START_FRAMES = 6;   // about 100 ms: a tap the host can't
 // what was held is let go).
 void send_pad(App* app)
 {
-    bool playing = (app->screen == Screen::gamepad || app->screen == Screen::remote_play) && !app->nav.menu_open &&
-                   !app->nav.devices_open && !app->screens.editor.active && !watch_only(app);
+    bool playing = (app->screen == Screen::gamepad || app->screen == Screen::remote_play) && !app->modes.menu_open &&
+                   !app->modes.devices_open && !app->screens.editor.active && !watch_only(app);
     RetroPad pad;
     if (playing)
     {

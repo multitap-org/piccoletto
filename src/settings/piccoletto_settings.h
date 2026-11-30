@@ -28,7 +28,7 @@ enum class StreamPacing
     count,
 };
 
-struct AppSettings
+struct PiccolettoSettings
 {
     char          phone_name[PHONE_NAME_SIZE] = "MY PHONE";   // how piccolo shows this phone
     RetroUiTheme  theme           = RetroUiTheme::blue;
@@ -41,7 +41,7 @@ struct AppSettings
                                                               // from the GPU path; not saved)
 };
 
-void app_settings_load(AppSettings* settings, const SettingsFile* file);
-void app_settings_save(const AppSettings* settings, SettingsFile* file);
+void piccoletto_settings_load(PiccolettoSettings* settings, const SettingsFile* file);
+void piccoletto_settings_save(const PiccolettoSettings* settings, SettingsFile* file);
 
 const char* app_theme_name(RetroUiTheme theme);   // "BLUE"...

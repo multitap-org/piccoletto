@@ -6,7 +6,7 @@
 
 #include "app_files.h"
 #include "app_hosts.h"
-#include "app_nav.h"
+#include "app_ui_modes.h"
 #include "app_pair.h"
 #include "app_shaders.h"
 #include "app_stream.h"
@@ -66,7 +66,7 @@ void run_web_commands(App* app)
             }
             break;
         case WebCommand::menu:
-            if (command.a != 0 && on_pads && !app->nav.menu_open)
+            if (command.a != 0 && on_pads && !app->modes.menu_open)
             {
                 open_menu(app);
             }
@@ -75,7 +75,7 @@ void run_web_commands(App* app)
                 close_menu(app);
                 // The page's DEVICES is a tab of its menu, so it closes with
                 // it: left open it kept the pad from being sent (send_pad).
-                app->nav.devices_open = false;
+                app->modes.devices_open = false;
             }
             break;
         case WebCommand::pair_lan:
@@ -168,8 +168,8 @@ void run_web_commands(App* app)
             handle_action(app, NavAction::pause);
             break;
         case WebCommand::devices:
-            app->nav.devices_open = command.a != 0 && on_pads && selected_full_access(app);
-            if (app->nav.devices_open)
+            app->modes.devices_open = command.a != 0 && on_pads && selected_full_access(app);
+            if (app->modes.devices_open)
             {
                 hosts_request_devices(hosts);
             }
@@ -204,8 +204,8 @@ void publish_web_state(App* app)
     web_shell_begin(web);
     web_shell_string(web, "version", PICCOLETTO_VERSION);
     web_shell_string(web, "screen", screen_name(app->screen));
-    web_shell_bool(web, "menu", app->nav.menu_open);
-    web_shell_bool(web, "devices_open", app->nav.devices_open);
+    web_shell_bool(web, "menu", app->modes.menu_open);
+    web_shell_bool(web, "devices_open", app->modes.devices_open);
     web_shell_bool(web, "network", hosts->ok);
     web_shell_bool(web, "lan", hosts->lan);
     web_shell_int(web, "selected", guest_mode(app) ? -1 : app->screens.home.selected);
@@ -318,7 +318,7 @@ void publish_web_state(App* app)
     web_shell_close(web, ']');
     web_shell_close(web, '}');
 
-    const AppSettings* settings = &app->settings;
+    const PiccolettoSettings* settings = &app->settings;
     web_shell_open(web, "settings", '{');
     web_shell_string(web, "name", settings->phone_name);
     web_shell_bool(web, "vibrate", settings->vibrate);

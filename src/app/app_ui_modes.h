@@ -3,13 +3,13 @@
 // Which screen is up: going to one (and what leaving and entering each does:
 // saving, connecting, the stream), what a tap asked for (NavAction), back,
 // the quick menu open and closed, links, turning the screen.
-// (app_nav.cpp; each function's comment is at its definition.)
+// (app_ui_modes.cpp; each function's comment is at its definition.)
 
 #include "app_includes.h"
 
 struct App;
 
-struct AppNav
+struct AppModes
 {
     bool           menu_open = false;   // the quick menu over GAMEPAD / REMOTE PLAY
     QuickMenu      quick_menu = {};

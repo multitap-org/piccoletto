@@ -1,7 +1,7 @@
 // piccoletto's own settings to and from settings/piccoletto.cfg
-// (app_settings.h has the struct and its defaults).
+// (piccoletto_settings.h has the struct and its defaults).
 
-#include "app_settings.h"
+#include "piccoletto_settings.h"
 
 #include <cmath>
 #include <cstdio>
@@ -49,10 +49,10 @@ static const char* shader_key(bool gl)
     return gl ? "remote_play_shader_gl" : "remote_play_shader";
 }
 
-void app_settings_load(AppSettings* settings, const SettingsFile* file)
+void piccoletto_settings_load(PiccolettoSettings* settings, const SettingsFile* file)
 {
     bool gl = settings->shader_gl;
-    *settings = AppSettings{};
+    *settings = PiccolettoSettings{};
     settings->shader_gl = gl;
     const char* name = settings_file_get(file, "", "phone_name");
     if (name != nullptr && name[0] != '\0')
@@ -81,7 +81,7 @@ void app_settings_load(AppSettings* settings, const SettingsFile* file)
     settings->shader = shader != nullptr ? shader_preset_find(settings->shader_gl, shader) : 0;
 }
 
-void app_settings_save(const AppSettings* settings, SettingsFile* file)
+void piccoletto_settings_save(const PiccolettoSettings* settings, SettingsFile* file)
 {
     settings_file_set(file, "", "phone_name", settings->phone_name);
     settings_file_set(file, "", "theme", retro_ui_theme_key(settings->theme));

@@ -73,7 +73,7 @@ static float label(const TouchUi* ui, float x, float y, const char* text)
     return y + LABEL_HEIGHT;
 }
 
-NavAction quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const QuickMenuInput* input, AppSettings* settings)
+NavAction quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const QuickMenuInput* input, PiccolettoSettings* settings)
 {
     const RetroUiPalette* palette = &ui->palette;
     float width = touch_ui_width(ui);

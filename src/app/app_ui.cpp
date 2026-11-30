@@ -6,7 +6,7 @@
 #include "app.h"
 
 #include "app_hosts.h"
-#include "app_nav.h"
+#include "app_ui_modes.h"
 #include "app_pair.h"
 #include "app_shaders.h"
 #include "app_stream.h"
@@ -243,7 +243,7 @@ struct ScreenTaps
 {
     NavAction         action = NavAction::none;
     int32_t           forget = -1;                       // SETTINGS: FORGET this host
-    PortsOverlayMove  move;                              // DEVICES: put a device on a port
+    PortsWidgetMove  move;                              // DEVICES: put a device on a port
     bool              move_example = false;              // ... in the example list (--screen devices)
     ShaderCheckChoice answer = ShaderCheckChoice::none;  // KEEP / REVERT
 };
@@ -287,7 +287,7 @@ void draw_screen(App* app)
     ScreenTaps taps;
     NavAction action = NavAction::none;
     // The pads take fingers only while nothing covers them.
-    bool covered = app->nav.menu_open || app->nav.devices_open || (app->screen == Screen::home && app->screens.home.sidebar_open);
+    bool covered = app->modes.menu_open || app->modes.devices_open || (app->screen == Screen::home && app->screens.home.sidebar_open);
     app->ui.fingers = covered ? nullptr : &app->input.fingers;
     // A real gamepad lights the pads' parts too (retroui's touch pad takes it as a RetroPad).
     real_gamepad_retropad(&app->input.gamepad, &app->input.gamepad_pad);
@@ -356,12 +356,12 @@ void draw_screen(App* app)
         bool known = false;
         std::vector<NetDevice>* list = ports_list(app, &known);
         uint64_t now_ms = SDL_GetTicks();
-        ports_overlay_update(&app->screens.ports, list, known, &link, now_ms);
-        ports_overlay_draw_tabs(&app->screens.ports, &app->ui, app->nav.menu_open || app->nav.devices_open, now_ms);
+        ports_widget_update(&app->screens.ports, list, known, &link, now_ms);
+        ports_widget_draw_tabs(&app->screens.ports, &app->ui, app->modes.menu_open || app->modes.devices_open, now_ms);
     }
     else if (app->screens.ports.known)
     {
-        ports_overlay_reset(&app->screens.ports);
+        ports_widget_reset(&app->screens.ports);
     }
     // SETTINGS' THEME list above SETTINGS.
     if (app->screen == Screen::settings && app->screens.settings.theme_list_open)
@@ -377,7 +377,7 @@ void draw_screen(App* app)
     }
     // DEVICES over the pads (the game shows through, dimmed). A window under
     // it takes the taps away from the screen; the board reads them itself.
-    if (app->nav.devices_open && !app->nav.menu_open)
+    if (app->modes.devices_open && !app->modes.menu_open)
     {
         touch_ui_begin_overlay(&app->ui, "##devices_window");
         // The pads dimmed behind it (the board doesn't dim on its own).
@@ -385,12 +385,12 @@ void draw_screen(App* app)
         touch_ui_end_screen();
         bool known = false;
         std::vector<NetDevice>* list = ports_list(app, &known);
-        NavAction board = ports_overlay_draw_board(&app->screens.ports, &app->ui, SDL_GetTicks(), list, known, &taps.move);
+        NavAction board = ports_widget_draw_board(&app->screens.ports, &app->ui, SDL_GetTicks(), list, known, &taps.move);
         action = board != NavAction::none ? board : action;
         taps.move_example = list == &app->screens.example_devices;
     }
     // The quick menu in its own window above the screen: the screen behind takes no taps.
-    if (app->nav.menu_open)
+    if (app->modes.menu_open)
     {
         touch_ui_begin_overlay(&app->ui, "##quick_menu_window");
         QuickMenuInput input;
@@ -415,7 +415,7 @@ void draw_screen(App* app)
         uint32_t pause_causes = 0;
         input.pause = hosts_pause(&app->hosts, &pause_causes);
         input.paused = (pause_causes & NET_PAUSE_USER) != 0;
-        action = quick_menu_draw(&app->nav.quick_menu, &app->ui, &input, &app->settings);
+        action = quick_menu_draw(&app->modes.quick_menu, &app->ui, &input, &app->settings);
         touch_ui_end_screen();
     }
     // A preset too slow for this phone: KEEP / REVERT above everything (the
