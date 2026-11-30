@@ -3,6 +3,8 @@
 
 #include "app_files.h"
 
+#include "platform.h"
+
 // --- The folder -------------------------------------------------------------
 
 // piccoletto's folder, like piccolo's (frontends-common's app_paths.h):
@@ -12,10 +14,11 @@ void find_files(App* app)
 {
     std::string root;
     bool found = false;
-#if !defined(SDL_PLATFORM_ANDROID)
-    // (Android apps may have a HOME that isn't theirs: only SDL's folder there.)
-    found = app_paths_xdg_root(std::getenv("XDG_DATA_HOME"), std::getenv("HOME"), "piccoletto", &root);
-#endif
+    if (PICCOLETTO_FOLDER_UNDER_HOME)
+    {
+        // (Android apps may have a HOME that isn't theirs: only SDL's folder there.)
+        found = app_paths_xdg_root(std::getenv("XDG_DATA_HOME"), std::getenv("HOME"), "piccoletto", &root);
+    }
     if (!found)
     {
         char* pref = SDL_GetPrefPath("multitap", "piccoletto");

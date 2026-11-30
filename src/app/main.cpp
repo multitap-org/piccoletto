@@ -11,6 +11,7 @@
 #include "app_stream.h"
 #include "app_ui.h"
 #include "app_web.h"
+#include "platform.h"
 
 // --- The options ------------------------------------------------------------
 
@@ -145,14 +146,10 @@ int main(int argc, char** argv)
 
     App* app = new App{};
     web_shell_attach(&app->web);
-#if defined(SDL_PLATFORM_EMSCRIPTEN)
     // The browser: the page has the controls (web_shell.h), unless it was
     // opened with ?ui=app (piccoletto's own screens in the canvas, as before).
-    {
-        const char* search = emscripten_run_script_string("location.search");
-        app->web.active = search == nullptr || std::strstr(search, "ui=app") == nullptr;
-    }
-#endif
+    // Elsewhere false, which is WebShell's default.
+    app->web.active = platform_page_has_controls();
     pad_layouts_init(&app->layouts);
 
     Screen first = Screen::home;
@@ -272,14 +269,15 @@ int main(int argc, char** argv)
     ImGui::GetIO().IniFilename = nullptr;   // no window layout to remember: every screen is full screen
     // Gamepads for navigation are handed over by hand (update_gamepad_ui), none until then.
     ImGui_ImplSDL3_SetGamepadMode(ImGui_ImplSDL3_GamepadMode_Manual, nullptr, 0);
-#if defined(SDL_PLATFORM_ANDROID)
-    // Full screen on a phone: SDL's activity hides the status and navigation
-    // bars (immersive) only for a fullscreen window.
-    if (!SDL_SetWindowFullscreen(app->shell.window, true))
+    if (PICCOLETTO_FULL_SCREEN_ALWAYS)
     {
-        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "SDL_SetWindowFullscreen failed: %s", SDL_GetError());
+        // Full screen on a phone: SDL's activity hides the status and navigation
+        // bars (immersive) only for a fullscreen window.
+        if (!SDL_SetWindowFullscreen(app->shell.window, true))
+        {
+            SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "SDL_SetWindowFullscreen failed: %s", SDL_GetError());
+        }
     }
-#endif
     find_files(app);
     // The shader list follows the GPU path (OpenGL ES: .glpreset).
     app->settings.shader_gl = app->shell.api == GpuApi::gl;
@@ -302,35 +300,33 @@ int main(int argc, char** argv)
             app->presets_dir = std::string(base) + "shaders/" + shader_presets_folder(app->settings.shader_gl);
         }
         shader_library_load(&app->shader_library, folders);
-#if defined(SDL_PLATFORM_ANDROID)
         // The presets live in the APK; librashader reads plain files.
-        if (!app->settings_dir.empty())
+        if (PICCOLETTO_PRESETS_IN_APK && !app->settings_dir.empty())
         {
             std::string root = app->settings_dir + "/../";
             const char* const asset_folders[1] = {"shaders"};
             app_assets_unpack(asset_folders, 1, root.c_str(), app_assets_apk_stamp());
             app->presets_dir = root + "shaders/" + shader_presets_folder(app->settings.shader_gl);
         }
-#endif
     }
 
-#if defined(SDL_PLATFORM_EMSCRIPTEN)
-    // The browser: a page opened with a link after '#' (open_link) opens PAIR.
+    if (PICCOLETTO_BROWSER)
     {
-        const char* hash = emscripten_run_script_string("location.hash");
-        if (hash != nullptr && net_guest_link_looks_like(hash))
+        // The browser: a page opened with a link after '#' (open_link) opens PAIR.
+        char hash[2048];
+        bool have_link = platform_start_link(hash, sizeof(hash));
+        if (have_link && net_guest_link_looks_like(hash))
         {
             // A guest link from the join page (#join=<room>.<token>): taken,
             // then the '#' cleared so a reload or a bookmark doesn't keep the token.
             join_link = hash;
-            emscripten_run_script("history.replaceState(null, '', location.pathname + location.search)");
+            platform_clear_start_link();
         }
-        else if (hash != nullptr && hosts_link_beacon(hash, &link_beacon))
+        else if (have_link && hosts_link_beacon(hash, &link_beacon))
         {
             first = Screen::pair;
         }
     }
-#endif
     go_to(app, first);
     app->pair_beacon = link_beacon;
     if (!join_link.empty())

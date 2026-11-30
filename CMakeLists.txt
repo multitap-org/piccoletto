@@ -167,6 +167,7 @@ set(PICCOLETTO_SOURCE_FOLDERS
     "${CMAKE_CURRENT_SOURCE_DIR}/src/input"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/settings"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ui"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/platform"
 )
 # What talks to the hosts, no GUI: the app and its test (below) build the same list.
 set(PICCOLETTO_NET_SOURCES
@@ -206,8 +207,13 @@ set(PICCOLETTO_SOURCES
     src/settings/app_settings.cpp
     src/settings/shader_presets.cpp
     src/ui/web_shell.cpp
+    src/platform/platform.cpp
     ${PICCOLETTO_NET_SOURCES}
 )
+if(EMSCRIPTEN)
+    # The functions the page calls (web_shell.h's bridge): browser only.
+    list(APPEND PICCOLETTO_SOURCES src/platform/web_shell_web.cpp)
+endif()
 if(ANDROID)
     # Android (hosts-common's cmake/android-toolchain.cmake, android/build-apk.sh):
     # the same piccoletto as libmain.so, which SDL's Java activity loads and

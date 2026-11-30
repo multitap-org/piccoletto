@@ -3,15 +3,16 @@
 #include <cstdio>
 #include <cstring>
 
-#if defined(__EMSCRIPTEN__)
-#include <emscripten/emscripten.h>
-#endif
-
 static WebShell* g_shell = nullptr;   // the exported functions' (one app per page)
 
 void web_shell_attach(WebShell* shell)
 {
     g_shell = shell;
+}
+
+WebShell* web_shell_attached()
+{
+    return g_shell;
 }
 
 bool web_shell_next(WebShell* shell, WebShellCommand* out)
@@ -149,47 +150,3 @@ void web_shell_end(WebShell* shell)
         std::memcpy(shell->published, shell->state, shell->used + 1);
     }
 }
-
-// --- what the page calls ----------------------------------------------------
-
-#if defined(__EMSCRIPTEN__)
-extern "C" EMSCRIPTEN_KEEPALIVE int32_t piccoletto_web_command(int32_t command, int32_t a, int32_t b, const char* text)
-{
-    if (g_shell == nullptr || !g_shell->active || g_shell->count >= WEB_SHELL_QUEUE)
-    {
-        return 0;
-    }
-    WebShellCommand* item = &g_shell->queue[g_shell->count];
-    *item = WebShellCommand{};
-    item->command = static_cast<WebCommand>(command);
-    item->a = a;
-    item->b = b;
-    std::snprintf(item->text, sizeof(item->text), "%s", text != nullptr ? text : "");
-    g_shell->count++;
-    return 1;
-}
-
-extern "C" EMSCRIPTEN_KEEPALIVE void piccoletto_web_pad(int32_t bits)
-{
-    if (g_shell != nullptr)
-    {
-        g_shell->pad_bits = static_cast<uint32_t>(bits);
-    }
-}
-
-extern "C" EMSCRIPTEN_KEEPALIVE const char* piccoletto_web_state()
-{
-    return g_shell != nullptr ? g_shell->published : "{}";
-}
-
-// 1: the page has the controls; 0: it doesn't (?ui=app); -1: main() hasn't
-// started yet (ask again).
-extern "C" EMSCRIPTEN_KEEPALIVE int32_t piccoletto_web_active()
-{
-    if (g_shell == nullptr)
-    {
-        return -1;
-    }
-    return g_shell->active ? 1 : 0;
-}
-#endif

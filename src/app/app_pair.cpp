@@ -3,6 +3,8 @@
 
 #include "app_pair.h"
 
+#include "platform.h"
+
 // --- Words for a device -----------------------------------------------------
 
 // PICCOLO / PICCOLETTO / PICCOLINO: a device's kind, as the screens show it.
@@ -49,30 +51,7 @@ static void send_code(const char* code)
     std::snprintf(text, sizeof(text),
                   "PICCOLETTO PAIRING CODE: %.3s %.3s %.3s. TYPE IT ON THE PICCOLO IN PAIR... > PAIR A DEVICE > ENTER A CODE.",
                   code, code + 3, code + 6);
-#if defined(SDL_PLATFORM_ANDROID)
-    JNIEnv* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
-    jobject activity = static_cast<jobject>(SDL_GetAndroidActivity());
-    if (env != nullptr && activity != nullptr)
-    {
-        jclass type = env->GetObjectClass(activity);
-        jmethodID method = env->GetMethodID(type, "shareText", "(Ljava/lang/String;)V");
-        if (method != nullptr)
-        {
-            jstring value = env->NewStringUTF(text);
-            env->CallVoidMethod(activity, method, value);
-            env->DeleteLocalRef(value);
-        }
-        if (env->ExceptionCheck())
-        {
-            env->ExceptionClear();
-            SDL_Log("SEND CODE: the share sheet failed");
-        }
-        env->DeleteLocalRef(type);
-        env->DeleteLocalRef(activity);
-    }
-#else
-    SDL_SetClipboardText(text);
-#endif
+    platform_share_text(text);
 }
 
 // --- PAIR's view ------------------------------------------------------------

@@ -9,13 +9,6 @@
 
 #include <SDL3/SDL.h>
 
-#if defined(SDL_PLATFORM_EMSCRIPTEN)
-#include <emscripten/emscripten.h>
-#endif
-#if defined(SDL_PLATFORM_ANDROID)
-#include <jni.h>
-#endif
-
 #include "imgui.h"
 #include "imgui_impl_sdl3.h"
 

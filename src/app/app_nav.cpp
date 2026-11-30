@@ -6,6 +6,7 @@
 
 #include "app_files.h"
 #include "app_hosts.h"
+#include "platform.h"
 
 // --- The quick menu ---------------------------------------------------------
 
@@ -27,30 +28,10 @@ void open_menu(App* app)
 
 // --- Turning the screen -----------------------------------------------------
 
-// Turns the screen. On the desktop it swaps the window's width and height.
-// On a phone the screen follows the phone by itself (unless the system's
-// rotation lock is on: SDL asks Android for "full user"); ROTATE locks it to
-// the other side, whatever the sensor and the system lock say, until the next
-// ROTATE. SDL only passes SDL_HINT_ORIENTATIONS on to Android when the
-// window's resizable flag changes, hence the toggle.
+// Turns the screen (what that means differs by platform: platform.h).
 static void rotate(App* app)
 {
-    int width = 0;
-    int height = 0;
-    SDL_GetWindowSize(app->shell.window, &width, &height);
-#if defined(SDL_PLATFORM_ANDROID)
-    const char* other = (width > height) ? "Portrait" : "LandscapeLeft LandscapeRight";
-    SDL_SetHint(SDL_HINT_ORIENTATIONS, other);
-    SDL_SetWindowResizable(app->shell.window, false);
-    SDL_SetWindowResizable(app->shell.window, true);
-#elif defined(SDL_PLATFORM_EMSCRIPTEN)
-    // The browser: the page locks the screen's orientation (phones, and only
-    // in full screen; elsewhere the browser says no and nothing turns).
-    (void)app;
-    emscripten_run_script(width > height ? "piccoletto_page_rotate('portrait')" : "piccoletto_page_rotate('landscape')");
-#else
-    SDL_SetWindowSize(app->shell.window, height, width);
-#endif
+    platform_rotate_window(app->shell.window);
 }
 
 // --- Going to a screen ------------------------------------------------------

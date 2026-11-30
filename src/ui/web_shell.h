@@ -77,6 +77,10 @@ struct WebShell
 // The bridge's exported functions talk to this one (the one in App, app.h).
 void web_shell_attach(WebShell* shell);
 
+// The one attached (nullptr before main attaches it): what the page's exported
+// functions (platform/web_shell_web.cpp) talk to.
+WebShell* web_shell_attached();
+
 // The next command the page queued, oldest first. False when none is left.
 bool web_shell_next(WebShell* shell, WebShellCommand* out);
 

@@ -2,6 +2,7 @@
 // the frame's update, which takes what the connection reported.
 
 #include "hosts_parts.h"
+#include "platform.h"
 #include "beacon_lookup.h"
 #include "discovery.h"
 #include "host_link.h"
@@ -60,11 +61,7 @@ bool hosts_create(Hosts* hosts, const char* settings_dir, const NetDeviceInfo* i
     }
     // The LAN (discovery, ENet): not in a browser, which has only WebRTC;
     // there every host is met through its beacon.
-#if defined(SDL_PLATFORM_EMSCRIPTEN)
-    hosts->lan = false;
-#else
-    hosts->lan = net_host_create_client(&hosts->discovery);
-#endif
+    hosts->lan = PICCOLETTO_HAS_LAN && net_host_create_client(&hosts->discovery);
     if (!hosts->lan)
     {
         SDL_Log("Network: no LAN here: hosts are met across the internet (pair links)");
