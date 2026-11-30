@@ -5,7 +5,16 @@
 // the quick menu open and closed, links, turning the screen.
 // (app_nav.cpp; each function's comment is at its definition.)
 
-#include "app.h"
+#include "app_includes.h"
+
+struct App;
+
+struct AppNav
+{
+    bool           menu_open = false;   // the quick menu over GAMEPAD / REMOTE PLAY
+    QuickMenu      quick_menu = {};
+    bool           devices_open = false; // DEVICES over GAMEPAD / REMOTE PLAY (SETTINGS granted)
+};
 
 // The quick menu
 void close_menu(App* app);

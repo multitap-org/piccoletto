@@ -3,6 +3,7 @@
 // introduces itself.
 
 #include "app_hosts.h"
+#include "app.h"
 
 // --- The selected host ------------------------------------------------------
 
@@ -10,12 +11,12 @@
 // (HOSTS_GUEST) while one is open.
 static const KnownHost* selected_known(const App* app)
 {
-    return hosts_host(&app->hosts, app->home.selected);
+    return hosts_host(&app->hosts, app->screens.home.selected);
 }
 
 bool guest_mode(const App* app)
 {
-    return app->home.selected == HOSTS_GUEST && app->hosts.has_guest;
+    return app->screens.home.selected == HOSTS_GUEST && app->hosts.has_guest;
 }
 
 const char* selected_host(const App* app)
@@ -108,9 +109,9 @@ void device_info(const App* app, NetDeviceInfo* info)
         SDL_Log("Network: this build is unsigned");
         return;
     }
-    if (!net_build_proof_load(&build, app->settings_dir.c_str(), false, info))
+    if (!net_build_proof_load(&build, app->files.settings_dir.c_str(), false, info))
     {
-        net_build_proof_fetch_later(&build, app->settings_dir.c_str());
+        net_build_proof_fetch_later(&build, app->files.settings_dir.c_str());
     }
     SDL_Log("Network: this build is %s", info->record_size > 0 ? "signed" : "unsigned");
 }

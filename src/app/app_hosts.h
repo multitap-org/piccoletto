@@ -5,7 +5,9 @@
 // introduces itself.
 // (app_hosts.cpp; each function's comment is at its definition.)
 
-#include "app.h"
+#include "app_includes.h"
+
+struct App;
 
 // The selected host
 bool guest_mode(const App* app);

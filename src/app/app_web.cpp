@@ -2,6 +2,7 @@
 // for runs here, and the app's state goes back to it once a frame.
 
 #include "app_web.h"
+#include "app.h"
 
 #include "app_files.h"
 #include "app_hosts.h"
@@ -60,11 +61,11 @@ void run_web_commands(App* app)
         case WebCommand::select:
             if (command.a >= 0 && command.a < known && !on_pads)
             {
-                app->home.selected = command.a;
+                app->screens.home.selected = command.a;
             }
             break;
         case WebCommand::menu:
-            if (command.a != 0 && on_pads && !app->menu_open)
+            if (command.a != 0 && on_pads && !app->nav.menu_open)
             {
                 open_menu(app);
             }
@@ -87,18 +88,18 @@ void run_web_commands(App* app)
             PairTap tap = PairTap::cancel;
             if (command.command == WebCommand::pair_lan)
             {
-                app->pair.selected = command.a;   // found_count: ENTER A CODE
+                app->pairing.screen.selected = command.a;   // found_count: ENTER A CODE
                 tap = PairTap::pair;
             }
             else if (command.command == WebCommand::pair_enter)
             {
                 // The page's field: ENTER A CODE right away (no list in a browser).
-                if (app->pair_step == PairStep::list)
+                if (app->pairing.step == PairStep::list)
                 {
-                    app->pair.selected = found_count;
+                    app->pairing.screen.selected = found_count;
                     pair_tap(app, PairTap::pair, found_count);
                 }
-                std::snprintf(app->pair.typed, sizeof(app->pair.typed), "%.9s", command.text);
+                std::snprintf(app->pairing.screen.typed, sizeof(app->pairing.screen.typed), "%.9s", command.text);
                 tap = PairTap::submit;
             }
             else if (command.command == WebCommand::pair_done)
@@ -107,7 +108,7 @@ void run_web_commands(App* app)
             }
             else if (command.command == WebCommand::pair_mode)
             {
-                app->pair.mode = command.a == 1 ? PairMode::code : PairMode::device;
+                app->pairing.screen.mode = command.a == 1 ? PairMode::code : PairMode::device;
                 tap = PairTap::mode;
             }
             handle_action(app, pair_tap(app, tap, found_count));
@@ -118,7 +119,7 @@ void run_web_commands(App* app)
             {
                 SDL_Log("FORGET: %s", hosts->known[static_cast<size_t>(command.a)].name.c_str());
                 hosts_forget(hosts, command.a);
-                app->home.selected = 0;
+                app->screens.home.selected = 0;
             }
             break;
         case WebCommand::measure:
@@ -165,8 +166,8 @@ void run_web_commands(App* app)
             handle_action(app, NavAction::pause);
             break;
         case WebCommand::devices:
-            app->devices_open = command.a != 0 && on_pads && selected_full_access(app);
-            if (app->devices_open)
+            app->nav.devices_open = command.a != 0 && on_pads && selected_full_access(app);
+            if (app->nav.devices_open)
             {
                 hosts_request_devices(hosts);
             }
@@ -179,7 +180,7 @@ void run_web_commands(App* app)
             }
             break;
         case WebCommand::shader_answer:
-            if (app->shader_check.state == ShaderCheckState::asking)
+            if (app->shaders.check.state == ShaderCheckState::asking)
             {
                 shader_check_answer(app, command.a != 0 ? ShaderCheckChoice::keep : ShaderCheckChoice::revert);
             }
@@ -201,11 +202,11 @@ void publish_web_state(App* app)
     web_shell_begin(web);
     web_shell_string(web, "version", PICCOLETTO_VERSION);
     web_shell_string(web, "screen", screen_name(app->screen));
-    web_shell_bool(web, "menu", app->menu_open);
-    web_shell_bool(web, "devices_open", app->devices_open);
+    web_shell_bool(web, "menu", app->nav.menu_open);
+    web_shell_bool(web, "devices_open", app->nav.devices_open);
     web_shell_bool(web, "network", hosts->ok);
     web_shell_bool(web, "lan", hosts->lan);
-    web_shell_int(web, "selected", guest_mode(app) ? -1 : app->home.selected);
+    web_shell_int(web, "selected", guest_mode(app) ? -1 : app->screens.home.selected);
 
     web_shell_open(web, "hosts", '[');
     for (size_t i = 0; i < hosts->known.size(); i++)
@@ -235,12 +236,12 @@ void publish_web_state(App* app)
         pair_view(app, &view, &lists);
         static const char* const STEPS[3] = {"list", "typing", "done"};
         static const char* const CODE_STEPS[4] = {"starting", "showing", "chosen", "done"};
-        web_shell_string(web, "mode", app->pair.mode == PairMode::code ? "code" : "device");
+        web_shell_string(web, "mode", app->pairing.screen.mode == PairMode::code ? "code" : "device");
         web_shell_string(web, "step", STEPS[static_cast<int32_t>(view.step)]);
         web_shell_string(web, "code_step", CODE_STEPS[static_cast<int32_t>(view.code_step)]);
         web_shell_string(web, "error", view.error);
         web_shell_string(web, "host", view.host_name);
-        web_shell_bool(web, "internet", app->pair_internet);
+        web_shell_bool(web, "internet", app->pairing.internet);
         web_shell_bool(web, "code_ready", view.code_ready);
         web_shell_bool(web, "checking", view.checking);
         web_shell_bool(web, "wrong", view.wrong);
@@ -274,9 +275,9 @@ void publish_web_state(App* app)
     web_shell_int(web, "lost", link.lost);
     web_shell_int(web, "audio_gaps", link.audio_gaps);
     web_shell_int(web, "delay_ms", link.delay_ms);
-    web_shell_bool(web, "picture", app->stream_view.has_picture);
-    web_shell_string(web, "status", app->stream.status);
-    web_shell_number(web, "aspect", static_cast<double>(app->stream.aspect));
+    web_shell_bool(web, "picture", app->stream.view.has_picture);
+    web_shell_string(web, "status", app->stream.shape.status);
+    web_shell_number(web, "aspect", static_cast<double>(app->stream.shape.aspect));
     web_shell_int(web, "game_running", hosts_game_running(hosts));
     web_shell_bool(web, "remote_play", selected_allows(app, NET_CAP_STREAM));
     web_shell_bool(web, "watch_only", watch_only(app));
@@ -327,11 +328,11 @@ void publish_web_state(App* app)
     web_shell_close(web, ']');
     web_shell_close(web, '}');
 
-    bool asking = app->shader_check.state == ShaderCheckState::asking;
+    bool asking = app->shaders.check.state == ShaderCheckState::asking;
     web_shell_open(web, "shader_check", '{');
     web_shell_bool(web, "asking", asking);
     web_shell_string(web, "name", asking ? shader_preset(settings->shader_gl, settings->shader)->label : "");
-    web_shell_number(web, "fps", asking && app->shader_check.measured_ns > 0.0 ? 1e9 / app->shader_check.measured_ns : 0.0);
+    web_shell_number(web, "fps", asking && app->shaders.check.measured_ns > 0.0 ? 1e9 / app->shaders.check.measured_ns : 0.0);
     web_shell_number(web, "target", display_hz(app));
     web_shell_close(web, '}');
     web_shell_end(web);

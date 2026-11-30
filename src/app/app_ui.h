@@ -5,7 +5,21 @@
 // the quick menu, KEEP / REVERT).
 // (app_ui.cpp; each function's comment is at its definition.)
 
-#include "app.h"
+#include "app_includes.h"
+
+struct App;
+
+struct AppScreens
+{
+    HomeScreen     home       = {};
+    SettingsScreen settings = {};
+    PortsOverlay   ports      = {};   // the ports' tabs over the pads, and DEVICES
+    std::vector<NetDevice> example_devices;   // --screen devices without a host
+    PadLayouts     layouts    = {};
+    PadEditor      editor     = {};
+    uint64_t       guest_ready_at = 0;   // a guest's REMOTE PLAY: when what it may do was last shown
+    uint32_t       guest_shown_what = 0xffffffffu;
+};
 
 // The frame
 void draw_screen(App* app);

@@ -2,6 +2,7 @@
 // for this phone asks KEEP / REVERT.
 
 #include "app_shaders.h"
+#include "app.h"
 
 #include "app_files.h"
 
@@ -18,10 +19,10 @@ double display_hz(App* app)
 void measure_shader_check(App* app, bool drawing)
 {
     double hz = display_hz(app);
-    if (shader_check_loop(&app->shader_check, drawing, SDL_GetTicksNS(), 1e9 / hz))
+    if (shader_check_loop(&app->shaders.check, drawing, SDL_GetTicksNS(), 1e9 / hz))
     {
-        app->shader_check_asked_ms = SDL_GetTicks();
-        SDL_Log("Shader preset too slow: %.1f fps, target %.1f", 1e9 / app->shader_check.measured_ns, hz);
+        app->shaders.check_asked_ms = SDL_GetTicks();
+        SDL_Log("Shader preset too slow: %.1f fps, target %.1f", 1e9 / app->shaders.check.measured_ns, hz);
     }
 }
 
@@ -29,16 +30,16 @@ void measure_shader_check(App* app, bool drawing)
 // last preset that was fine, saved.
 void shader_check_answer(App* app, ShaderCheckChoice choice)
 {
-    shader_check_stop(&app->shader_check);
+    shader_check_stop(&app->shaders.check);
     if (choice == ShaderCheckChoice::revert)
     {
-        app->settings.shader = app->shader_kept;
-        app->shader_reverted = true;
+        app->settings.shader = app->shaders.kept;
+        app->shaders.reverted = true;
         save_settings(app);
         SDL_Log("Shader preset too slow: reverted");
     }
     else
     {
-        app->shader_kept = app->settings.shader;
+        app->shaders.kept = app->settings.shader;
     }
 }

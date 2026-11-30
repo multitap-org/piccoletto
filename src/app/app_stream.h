@@ -4,7 +4,18 @@
 // the stream's last second for the pads' status.
 // (app_stream.cpp; each function's comment is at its definition.)
 
-#include "app.h"
+#include "app_includes.h"
+
+struct App;
+
+struct AppStream
+{
+    RemoteStream   shape     = {};   // the stream's shape (placeholder until there's one)
+    StreamView     view = {};  // REMOTE PLAY's picture
+    NetClientStreamStats last = {};   // the stream's counts a second ago
+    double         sampled = 0.0;     // when they were taken
+    PadLink        rates = {};        // the last second's fps, rate, losses
+};
 
 // The stream each frame
 void update_stream(App* app);

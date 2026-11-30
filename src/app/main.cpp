@@ -73,7 +73,7 @@ static bool app_frame(void* data)
     const ImGuiIO& io = ImGui::GetIO();
     app->ui.scale = touch_ui_scale_for(io.DisplaySize.x, io.DisplaySize.y);
     apply_settings(app);
-    real_gamepad_update(&app->gamepad);
+    real_gamepad_update(&app->input.gamepad);
     double now = static_cast<double>(SDL_GetTicks()) / 1000.0;
     update_gamepad_ui(app, SDL_GetTicks());
     hosts_update(&app->hosts, now);
@@ -96,19 +96,19 @@ static bool app_frame(void* data)
         SDL_Log("Network: %s took REMOTE PLAY away: GAMEPAD", selected_host(app));
         go_to(app, Screen::gamepad);
     }
-    if (app->devices_open && !selected_full_access(app) && !app->testing)
+    if (app->nav.devices_open && !selected_full_access(app) && !app->testing)
     {
-        app->devices_open = false;
+        app->nav.devices_open = false;
     }
     update_stream(app);
     draw_screen(app);
-    stream_view_record(&app->stream_view, &app->shell);
+    stream_view_record(&app->stream.view, &app->shell);
     send_pad(app);
-    if (app->fingers.presses > 0 && app->settings.vibrate)
+    if (app->input.fingers.presses > 0 && app->settings.vibrate)
     {
-        haptics_buzz(&app->haptics);
+        haptics_buzz(&app->input.haptics);
     }
-    touch_fingers_end_frame(&app->fingers);
+    touch_fingers_end_frame(&app->input.fingers);
     if (app->web.active)
     {
         publish_web_state(app);
@@ -150,7 +150,7 @@ int main(int argc, char** argv)
     // opened with ?ui=app (piccoletto's own screens in the canvas, as before).
     // Elsewhere false, which is WebShell's default.
     app->web.active = platform_page_has_controls();
-    pad_layouts_init(&app->layouts);
+    pad_layouts_init(&app->screens.layouts);
 
     Screen first = Screen::home;
     std::string link_beacon;   // opened with a link: its beacon (open_link)
@@ -187,7 +187,7 @@ int main(int argc, char** argv)
             static const char* const EXAMPLES[3] = {"pair-typing", "pair-code", "pair-paired"};
             for (int32_t e = 0; e < 3; e++)
             {
-                app->pair_example = SDL_strcmp(argv[i + 1], EXAMPLES[e]) == 0 ? e + 1 : app->pair_example;
+                app->pairing.example = SDL_strcmp(argv[i + 1], EXAMPLES[e]) == 0 ? e + 1 : app->pairing.example;
             }
             first = Screen::pair;
             app->testing = true;
@@ -204,7 +204,7 @@ int main(int argc, char** argv)
         else if (SDL_strcmp(argv[i], "--screen") == 0 && i + 1 < argc && SDL_strcmp(argv[i + 1], "settings-themes") == 0)
         {
             first = Screen::settings;   // SETTINGS with THEME's list open
-            app->settings_screen.theme_list_open = true;
+            app->screens.settings.theme_list_open = true;
             i++;
         }
         else if (SDL_strcmp(argv[i], "--pair-link") == 0 && i + 1 < argc && hosts_link_beacon(argv[i + 1], &link_beacon))
@@ -220,7 +220,7 @@ int main(int argc, char** argv)
             join_link = argv[i + 1];
             i++;
         }
-        else if (SDL_strcmp(argv[i], "--aspect") == 0 && i + 1 < argc && parse_aspect(argv[i + 1], &app->stream))
+        else if (SDL_strcmp(argv[i], "--aspect") == 0 && i + 1 < argc && parse_aspect(argv[i + 1], &app->stream.shape))
         {
             i++;
         }
@@ -282,13 +282,13 @@ int main(int argc, char** argv)
     // The shader list follows the GPU path (OpenGL ES: .glpreset).
     app->settings.shader_gl = app->shell.api == GpuApi::gl;
     load_files(app);
-    if (!app->settings_dir.empty())
+    if (!app->files.settings_dir.empty())
     {
         NetDeviceInfo info;
         device_info(app, &info);
-        hosts_create(&app->hosts, app->settings_dir.c_str(), &info);
+        hosts_create(&app->hosts, app->files.settings_dir.c_str(), &info);
     }
-    haptics_open(&app->haptics);
+    haptics_open(&app->input.haptics);
     // librashader (REMOTE PLAY SHADER): next to the program, or where the
     // system finds it (Android: the APK's lib folder). Without it, no shaders.
     {
@@ -297,16 +297,16 @@ int main(int argc, char** argv)
         if (base != nullptr)
         {
             folders.push_back(base);
-            app->presets_dir = std::string(base) + "shaders/" + shader_presets_folder(app->settings.shader_gl);
+            app->shaders.presets_dir = std::string(base) + "shaders/" + shader_presets_folder(app->settings.shader_gl);
         }
-        shader_library_load(&app->shader_library, folders);
+        shader_library_load(&app->shaders.library, folders);
         // The presets live in the APK; librashader reads plain files.
-        if (PICCOLETTO_PRESETS_IN_APK && !app->settings_dir.empty())
+        if (PICCOLETTO_PRESETS_IN_APK && !app->files.settings_dir.empty())
         {
-            std::string root = app->settings_dir + "/../";
+            std::string root = app->files.settings_dir + "/../";
             const char* const asset_folders[1] = {"shaders"};
             app_assets_unpack(asset_folders, 1, root.c_str(), app_assets_apk_stamp());
-            app->presets_dir = root + "shaders/" + shader_presets_folder(app->settings.shader_gl);
+            app->shaders.presets_dir = root + "shaders/" + shader_presets_folder(app->settings.shader_gl);
         }
     }
 
@@ -328,23 +328,23 @@ int main(int argc, char** argv)
         }
     }
     go_to(app, first);
-    app->pair_beacon = link_beacon;
+    app->pairing.beacon = link_beacon;
     if (!join_link.empty())
     {
         open_link(app, join_link.c_str());
     }
-    app->editor.active = edit && (first == Screen::gamepad || first == Screen::remote_play);
-    app->devices_open = open_devices;
+    app->screens.editor.active = edit && (first == Screen::gamepad || first == Screen::remote_play);
+    app->nav.devices_open = open_devices;
     app->running = true;
     app_loop_on_leave(app_save_on_leave, app);
     app_loop_run(app_frame, app);   // the browser: never returns
 
     go_to(app, Screen::home);   // saves what the current screen holds (settings, a layout being edited)
-    haptics_close(&app->haptics);
+    haptics_close(&app->input.haptics);
     hosts_destroy(&app->hosts);
-    stream_view_destroy(&app->stream_view, &app->shell);
-    shader_library_unload(&app->shader_library);
-    real_gamepad_close(&app->gamepad);
+    stream_view_destroy(&app->stream.view, &app->shell);
+    shader_library_unload(&app->shaders.library);
+    real_gamepad_close(&app->input.gamepad);
     app_shell_destroy(&app->shell);
     delete app;
     return 0;

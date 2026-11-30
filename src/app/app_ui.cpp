@@ -3,6 +3,7 @@
 // the quick menu, KEEP / REVERT).
 
 #include "app_ui.h"
+#include "app.h"
 
 #include "app_hosts.h"
 #include "app_nav.h"
@@ -86,14 +87,14 @@ static void draw_watch_card(App* app)
     {
         if (!watch_only(app) || (app->hosts.link != LinkStatus::ready && !app->testing))
         {
-            app->guest_ready_at = 0;
+            app->screens.guest_ready_at = 0;
             return;
         }
-        if (app->guest_ready_at == 0)
+        if (app->screens.guest_ready_at == 0)
         {
-            app->guest_ready_at = SDL_GetTicks();
+            app->screens.guest_ready_at = SDL_GetTicks();
         }
-        if (SDL_GetTicks() - app->guest_ready_at > 4000)
+        if (SDL_GetTicks() - app->screens.guest_ready_at > 4000)
         {
             return;
         }
@@ -110,24 +111,24 @@ static void draw_watch_card(App* app)
     {
         title = "JOINING";
         line = "CONNECTING TO THE HOST...";
-        app->guest_ready_at = 0;
+        app->screens.guest_ready_at = 0;
     }
     else
     {
-        if (app->guest_ready_at == 0)
+        if (app->screens.guest_ready_at == 0)
         {
-            app->guest_ready_at = SDL_GetTicks();
+            app->screens.guest_ready_at = SDL_GetTicks();
         }
         bool play = app->hosts.guest_level == NetGuestLevel::play;
         bool port = app->hosts.guest_port != NET_GUEST_NO_PORT;
         // Shown 4 s after joining, and again whenever it changes.
         uint32_t what = play ? (port ? 2u : 1u) : 0u;
-        if (what != app->guest_shown_what)
+        if (what != app->screens.guest_shown_what)
         {
-            app->guest_shown_what = what;
-            app->guest_ready_at = SDL_GetTicks();
+            app->screens.guest_shown_what = what;
+            app->screens.guest_ready_at = SDL_GetTicks();
         }
-        if (SDL_GetTicks() - app->guest_ready_at > 4000)
+        if (SDL_GetTicks() - app->screens.guest_ready_at > 4000)
         {
             return;
         }
@@ -197,7 +198,7 @@ static void draw_watch_card(App* app)
 // testing without a host (--screen devices) an example list.
 static std::vector<NetDevice>* ports_list(App* app, bool* known)
 {
-    std::vector<NetDevice>* example = &app->example_devices;
+    std::vector<NetDevice>* example = &app->screens.example_devices;
     if (!(app->testing && app->hosts.link != LinkStatus::ready))
     {
         *known = app->hosts.devices_known;
@@ -231,7 +232,7 @@ static void draw_web_screen(App* app)
     touch_ui_begin_screen(&app->ui, "##screen");
     if (app->screen == Screen::remote_play)
     {
-        remote_play_screen_draw_picture(&app->ui, &app->stream);
+        remote_play_screen_draw_picture(&app->ui, &app->stream.shape);
     }
     touch_ui_end_screen();
 }
@@ -246,22 +247,22 @@ void draw_screen(App* app)
     NavAction action = NavAction::none;
     int32_t forget = -1;
     // The pads take fingers only while nothing covers them.
-    bool covered = app->menu_open || app->devices_open || (app->screen == Screen::home && app->home.sidebar_open);
-    app->ui.fingers = covered ? nullptr : &app->fingers;
+    bool covered = app->nav.menu_open || app->nav.devices_open || (app->screen == Screen::home && app->screens.home.sidebar_open);
+    app->ui.fingers = covered ? nullptr : &app->input.fingers;
     // A real gamepad lights the pads' parts too (retroui's touch pad takes it as a RetroPad).
-    real_gamepad_retropad(&app->gamepad, &app->gamepad_pad);
+    real_gamepad_retropad(&app->input.gamepad, &app->input.gamepad_pad);
     RetroPad keyboard;   // the keyboard lights them too
     real_gamepad_keyboard_retropad(ImGui::GetIO().WantTextInput, &keyboard);
-    retropad_merge(&app->gamepad_pad, &keyboard);
-    app->ui.lit = &app->gamepad_pad;
-    app->ui.action_lit = real_gamepad_held(&app->gamepad, SDL_GAMEPAD_BUTTON_GUIDE);
-    app->focus = TouchFocus{};
-    app->ui.focus = &app->focus;
-    app->touch_pad = RetroPad{};
-    app->ui.pad = &app->touch_pad;
+    retropad_merge(&app->input.gamepad_pad, &keyboard);
+    app->ui.lit = &app->input.gamepad_pad;
+    app->ui.action_lit = real_gamepad_held(&app->input.gamepad, SDL_GAMEPAD_BUTTON_GUIDE);
+    app->input.focus = TouchFocus{};
+    app->ui.focus = &app->input.focus;
+    app->input.touch_pad = RetroPad{};
+    app->ui.pad = &app->input.touch_pad;
     // REMOTE PLAY: the touch controls hide while a real gamepad is connected (unless shown from the sheet).
-    bool gamepad_connected = real_gamepad_connected(&app->gamepad);
-    bool show_touch = !gamepad_connected || app->touch_with_gamepad || app->editor.active;
+    bool gamepad_connected = real_gamepad_connected(&app->input.gamepad);
+    bool show_touch = !gamepad_connected || app->input.touch_with_gamepad || app->screens.editor.active;
     if (watch_only(app))
     {
         show_touch = false;   // only watching (a guest, or no GAMEPAD from this host): no pad there
@@ -273,19 +274,19 @@ void draw_screen(App* app)
     switch (app->screen)
     {
         case Screen::home:
-            action = home_screen_draw(&app->home, &app->ui, shown, shown_count, hosts_unpaired_count(&app->hosts));
+            action = home_screen_draw(&app->screens.home, &app->ui, shown, shown_count, hosts_unpaired_count(&app->hosts));
             break;
         case Screen::pair:
             action = draw_pair(app);
             break;
         case Screen::gamepad:
             action = gamepad_screen_draw(&app->ui, hosts_pad_port(&app->hosts), &link,
-                                         selected_allows(app, NET_CAP_STREAM), &app->layouts, &app->editor);
+                                         selected_allows(app, NET_CAP_STREAM), &app->screens.layouts, &app->screens.editor);
             break;
         case Screen::remote_play:
             action = remote_play_screen_draw(&app->ui, selected_host(app), hosts_pad_port(&app->hosts), &link,
-                                             selected_allows(app, NET_CAP_STREAM), show_touch, &app->stream, &app->layouts,
-                                             &app->editor);
+                                             selected_allows(app, NET_CAP_STREAM), show_touch, &app->stream.shape, &app->screens.layouts,
+                                             &app->screens.editor);
             break;
         case Screen::settings:
         {
@@ -294,18 +295,18 @@ void draw_screen(App* app)
             {
                 names[i] = shown[i].name;
             }
-            action = settings_screen_draw(&app->settings_screen, &app->ui, &app->settings, PICCOLETTO_VERSION, names, shown_count,
+            action = settings_screen_draw(&app->screens.settings, &app->ui, &app->settings, PICCOLETTO_VERSION, names, shown_count,
                                           &forget);
             if (forget >= 0)
             {
                 SDL_Log("FORGET: %s", names[forget]);
                 hosts_forget(&app->hosts, forget);
-                app->home.selected = 0;
+                app->screens.home.selected = 0;
             }
             break;
         }
     }
-    if ((app->screen == Screen::gamepad || app->screen == Screen::remote_play) && !app->editor.active)
+    if ((app->screen == Screen::gamepad || app->screen == Screen::remote_play) && !app->screens.editor.active)
     {
         draw_pause_banner(app);
     }
@@ -321,28 +322,28 @@ void draw_screen(App* app)
         bool known = false;
         std::vector<NetDevice>* list = ports_list(app, &known);
         uint64_t now_ms = SDL_GetTicks();
-        ports_overlay_update(&app->ports, list, known, &link, now_ms);
-        ports_overlay_draw_tabs(&app->ports, &app->ui, app->menu_open || app->devices_open, now_ms);
+        ports_overlay_update(&app->screens.ports, list, known, &link, now_ms);
+        ports_overlay_draw_tabs(&app->screens.ports, &app->ui, app->nav.menu_open || app->nav.devices_open, now_ms);
     }
-    else if (app->ports.known)
+    else if (app->screens.ports.known)
     {
-        ports_overlay_reset(&app->ports);
+        ports_overlay_reset(&app->screens.ports);
     }
     // SETTINGS' THEME list above SETTINGS.
-    if (app->screen == Screen::settings && app->settings_screen.theme_list_open)
+    if (app->screen == Screen::settings && app->screens.settings.theme_list_open)
     {
-        settings_screen_draw_theme_list(&app->settings_screen, &app->ui, &app->settings);
+        settings_screen_draw_theme_list(&app->screens.settings, &app->ui, &app->settings);
     }
     // HOME's sidebar (landscape) the same way, above HOME.
-    if (app->screen == Screen::home && app->home.sidebar_open)
+    if (app->screen == Screen::home && app->screens.home.sidebar_open)
     {
         touch_ui_begin_overlay(&app->ui, "##sidebar_window");
-        home_sidebar_draw(&app->home, &app->ui, shown, shown_count);
+        home_sidebar_draw(&app->screens.home, &app->ui, shown, shown_count);
         touch_ui_end_screen();
     }
     // DEVICES over the pads (the game shows through, dimmed). A window under
     // it takes the taps away from the screen; the board reads them itself.
-    if (app->devices_open && !app->menu_open)
+    if (app->nav.devices_open && !app->nav.menu_open)
     {
         touch_ui_begin_overlay(&app->ui, "##devices_window");
         // The pads dimmed behind it (the board doesn't dim on its own).
@@ -351,9 +352,9 @@ void draw_screen(App* app)
         bool known = false;
         std::vector<NetDevice>* list = ports_list(app, &known);
         PortsOverlayMove move;
-        NavAction board = ports_overlay_draw_board(&app->ports, &app->ui, SDL_GetTicks(), list, known, &move);
+        NavAction board = ports_overlay_draw_board(&app->screens.ports, &app->ui, SDL_GetTicks(), list, known, &move);
         action = board != NavAction::none ? board : action;
-        if (move.move && list == &app->example_devices)
+        if (move.move && list == &app->screens.example_devices)
         {
             // The example list: moved here (-1 = on no port: out of the list's ports).
             (*list)[static_cast<size_t>(move.index)].ports = static_cast<uint8_t>(move.port < 0 ? 0u : 1u << move.port);
@@ -364,7 +365,7 @@ void draw_screen(App* app)
         }
     }
     // The quick menu in its own window above the screen: the screen behind takes no taps.
-    if (app->menu_open)
+    if (app->nav.menu_open)
     {
         touch_ui_begin_overlay(&app->ui, "##quick_menu_window");
         QuickMenuInput input;
@@ -388,17 +389,17 @@ void draw_screen(App* app)
         uint32_t pause_causes = 0;
         input.pause = hosts_pause(&app->hosts, &pause_causes);
         input.paused = (pause_causes & NET_PAUSE_USER) != 0;
-        action = quick_menu_draw(&app->quick_menu, &app->ui, &input, &app->settings);
+        action = quick_menu_draw(&app->nav.quick_menu, &app->ui, &input, &app->settings);
         touch_ui_end_screen();
     }
     // A preset too slow for this phone: KEEP / REVERT above everything (the
     // quick menu too: the preset may have been stepped to from it).
-    if (app->screen == Screen::remote_play && app->shader_check.state == ShaderCheckState::asking)
+    if (app->screen == Screen::remote_play && app->shaders.check.state == ShaderCheckState::asking)
     {
         ShaderCheckText words;   // (piccoletto's UI is English for now)
         const char* name = shader_preset(app->settings.shader_gl, app->settings.shader)->label;
-        ShaderCheckChoice answer = shader_check_view_draw_sheet(&app->ui, &words, name, 1e9 / app->shader_check.measured_ns,
-                                                                display_hz(app), app->shader_check_asked_ms, SDL_GetTicks());
+        ShaderCheckChoice answer = shader_check_view_draw_sheet(&app->ui, &words, name, 1e9 / app->shaders.check.measured_ns,
+                                                                display_hz(app), app->shaders.check_asked_ms, SDL_GetTicks());
         if (answer != ShaderCheckChoice::none)
         {
             shader_check_answer(app, answer);

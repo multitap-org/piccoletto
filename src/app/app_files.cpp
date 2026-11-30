@@ -2,6 +2,7 @@
 // settings/layouts.cfg), and what follows the settings every frame.
 
 #include "app_files.h"
+#include "app.h"
 
 #include "platform.h"
 
@@ -36,45 +37,45 @@ void find_files(App* app)
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Can't create %s: nothing will be saved", settings.c_str());
         return;
     }
-    app->settings_dir = settings;
-    app->settings_path = settings + "/piccoletto.cfg";
-    app->layouts_path = settings + "/layouts.cfg";
+    app->files.settings_dir = settings;
+    app->files.settings_path = settings + "/piccoletto.cfg";
+    app->files.layouts_path = settings + "/layouts.cfg";
 }
 
 // --- Loading and saving -----------------------------------------------------
 
 void save_settings(App* app)
 {
-    if (app->settings_path.empty())
+    if (app->files.settings_path.empty())
     {
         return;
     }
-    app_settings_save(&app->settings, &app->settings_file);
-    settings_file_save(&app->settings_file, app->settings_path.c_str(), "piccoletto's settings");
+    app_settings_save(&app->settings, &app->files.settings_file);
+    settings_file_save(&app->files.settings_file, app->files.settings_path.c_str(), "piccoletto's settings");
 }
 
 void save_layouts(App* app)
 {
-    if (app->layouts_path.empty())
+    if (app->files.layouts_path.empty())
     {
         return;
     }
-    pad_layouts_save_file(&app->layouts, &app->layouts_file);
-    settings_file_save(&app->layouts_file, app->layouts_path.c_str(), "piccoletto's pad layouts (EDIT LAYOUT)");
+    pad_layouts_save_file(&app->screens.layouts, &app->files.layouts_file);
+    settings_file_save(&app->files.layouts_file, app->files.layouts_path.c_str(), "piccoletto's pad layouts (EDIT LAYOUT)");
 }
 
 void load_files(App* app)
 {
-    if (!app->settings_path.empty())
+    if (!app->files.settings_path.empty())
     {
-        settings_file_load(&app->settings_file, app->settings_path.c_str());
+        settings_file_load(&app->files.settings_file, app->files.settings_path.c_str());
     }
-    app_settings_load(&app->settings, &app->settings_file);
-    if (!app->layouts_path.empty())
+    app_settings_load(&app->settings, &app->files.settings_file);
+    if (!app->files.layouts_path.empty())
     {
-        settings_file_load(&app->layouts_file, app->layouts_path.c_str());
+        settings_file_load(&app->files.layouts_file, app->files.layouts_path.c_str());
     }
-    pad_layouts_load_file(&app->layouts, &app->layouts_file);
+    pad_layouts_load_file(&app->screens.layouts, &app->files.layouts_file);
 }
 
 // --- Following the settings -------------------------------------------------
@@ -90,6 +91,6 @@ void apply_settings(App* app)
     PadLayoutId overlays[2] = {PadLayoutId::remote_overlay_portrait, PadLayoutId::remote_overlay_landscape};
     for (int32_t i = 0; i < 2; i++)
     {
-        pad_layout_set_default_alpha(pad_layouts_get(&app->layouts, overlays[i]), app->settings.overlay_opacity);
+        pad_layout_set_default_alpha(pad_layouts_get(&app->screens.layouts, overlays[i]), app->settings.overlay_opacity);
     }
 }

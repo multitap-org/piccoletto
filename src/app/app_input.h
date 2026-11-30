@@ -4,7 +4,25 @@
 // HOME and the quick menu), and this phone's pad sent to the host.
 // (app_input.cpp; each function's comment is at its definition.)
 
-#include "app.h"
+#include "app_includes.h"
+
+struct App;
+
+struct AppInput
+{
+    InputHold      start_hold = {};   // the pads: holding START opens the quick menu
+    InputHold      back_hold = {};              // the pads: holding BACK goes to HOME
+    TouchFingers   fingers    = {};   // every finger, for the pads
+    TouchFocus     focus      = {};   // the gamepad's focus this frame (SETTINGS scrolls to it)
+    RetroPad       touch_pad  = {};   // the touch pad's parts held this frame (pad_layout_draw)
+    RetroPad       gamepad_pad = {};  // what the real gamepads hold, as a RetroPad (lights the pads' parts)
+    bool           join_sent  = false;   // START was tapped for this connection (the pad joins a port)
+    int32_t        start_frames = 0;     // frames START is still held for that tap
+    Haptics        haptics    = {};   // VIBRATE ON PRESS
+    RealGamepad    gamepad    = {};   // gamepads connected to the phone
+    bool           touch_with_gamepad = false;   // REMOTE PLAY: touch controls shown although a gamepad is connected
+    uint32_t       web_pad_last = 0;  // the HTML pad's bits last frame (its QUICK button opens the menu once)
+};
 
 // Events
 void handle_events(App* app);

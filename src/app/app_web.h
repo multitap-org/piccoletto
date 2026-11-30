@@ -4,7 +4,9 @@
 // for runs here, and the app's state goes back to it once a frame.
 // (app_web.cpp; each function's comment is at its definition.)
 
-#include "app.h"
+#include "app_includes.h"
+
+struct App;
 
 // Commands from the page
 void run_web_commands(App* app);
