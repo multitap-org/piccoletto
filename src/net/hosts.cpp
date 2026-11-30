@@ -261,6 +261,15 @@ static void on_message(Hosts* hosts, const NetClientEvent* event)
     }
 }
 
+// An event of the connection that was closed to make room for a new one:
+// the new one (`linked`) hasn't been started yet (connect_pending: it waits
+// for the old one to be gone), so what the client reports is still the old
+// one's. (Not while FORGET or a pairing has the client: those are theirs.)
+static bool stale_event(const Hosts* hosts)
+{
+    return hosts->connect_pending && hosts->pending_unpair < 0 && hosts->pair != PairStatus::busy;
+}
+
 static void update_locked(Hosts* hosts, double now)
 {
     discover(hosts, now);
@@ -276,6 +285,10 @@ static void update_locked(Hosts* hosts, double now)
             on_message(hosts, &event);
             break;
         case NetClientEventType::ready:
+            if (stale_event(hosts))
+            {
+                break;   // the connection being closed got through just before: it is on its way out
+            }
             if (hosts->pending_unpair >= 0)
             {
                 // FORGET reached the host: tell it, then it's gone here too.
@@ -381,6 +394,14 @@ static void update_locked(Hosts* hosts, double now)
             }
             break;
         case NetClientEventType::refused:
+            if (stale_event(hosts))
+            {
+                // The connection we closed while it was still connecting
+                // reports its end: not the new host's failure (it was taken
+                // for it: back to HOME, or a needless try through the beacon).
+                SDL_Log("Network: the connection left before it was up has closed");
+                break;
+            }
             SDL_Log("Network: refused (%s)", hosts_refusal_text(event.refusal));
             if (hosts->pending_unpair >= 0)
             {

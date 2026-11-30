@@ -638,8 +638,13 @@ int main(int argc, char** argv)
     {
         net_access_set_grants(access, 0, NET_CAPS_ALL);
     }
-    check(hosts_connect(hosts, 0), "connect again");
-    check(pump_until_link_done(&pump) && hosts->link == LinkStatus::ready, "connected again");
+    // Left while still connecting, and back right away: the connection that
+    // was closed reports its end later, and that isn't the new one failing.
+    check(hosts_connect(hosts, 0), "connect");
+    hosts_disconnect(hosts);
+    check(hosts_connect(hosts, 0), "connect again right away");
+    check(pump_until_link_done(&pump) && hosts->link == LinkStatus::ready,
+          "connected again (the closed connection's refusal isn't the new one's)");
     check(!hosts->known.empty() && hosts->known[0].granted == PHONE_USES,
           "what the host grants, as far as the phone uses it");
     check(!hosts->speed.running, "measured once per run: not again on its own");
