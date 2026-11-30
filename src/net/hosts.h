@@ -319,6 +319,9 @@ bool hosts_link_beacon(const char* text, std::string* beacon);
 // forgets it (leaving REMOTE PLAY).
 bool hosts_set_guest(Hosts* hosts, const char* text);
 void hosts_clear_guest(Hosts* hosts);
+// `text` is the guest link that is set now (in any of its forms): opening it
+// again changes nothing, opening another one leaves this one.
+bool hosts_guest_is(const Hosts* hosts, const char* text);
 // The host at `index` (HOSTS_GUEST included), or nullptr.
 const KnownHost* hosts_host(const Hosts* hosts, int32_t index);
 // Connect to a paired host (entering GAMEPAD...) / leave it. The speed test

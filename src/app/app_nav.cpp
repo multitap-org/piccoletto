@@ -240,9 +240,11 @@ void open_link(App* app, const char* link)
 {
     // A guest link (design-notes "Guest links"): straight into REMOTE PLAY,
     // watching (and playing when the host gives a seat and a port is free).
+    // (Asked before the link is set: setting another one drops the one open.)
+    bool same = hosts_guest_is(&app->hosts, link);
     if (hosts_set_guest(&app->hosts, link))
     {
-        if (app->screen == Screen::remote_play && guest_mode(app))
+        if (same && app->screen == Screen::remote_play && guest_mode(app))
         {
             return;   // the same link again
         }

@@ -3,6 +3,19 @@
 #include "hosts_parts.h"
 #include "host_link.h"
 
+bool hosts_guest_is(const Hosts* hosts, const char* text)
+{
+    NetGuestLink link;
+    char beacon[NET_GUEST_MAX_BEACON];
+    if (!hosts->has_guest || !net_guest_link_parse(text, &link, beacon, sizeof(beacon)))
+    {
+        return false;
+    }
+    bool same = std::strcmp(link.token, hosts->guest_link.token) == 0;
+    net_guest_link_wipe(&link);
+    return same;
+}
+
 void hosts_clear_guest(Hosts* hosts)
 {
     if (!hosts->has_guest)
