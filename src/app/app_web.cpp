@@ -40,6 +40,23 @@ static const char* link_name(LinkStatus status)
 
 // --- Commands from the page -------------------------------------------------
 
+// A command that acts on a host or a device carries the index the page read
+// from its last poll AND the name it saw there (`text`): the list may have
+// changed since (a host forgotten or found, a device plugged), and then the
+// index points at another one. Acting only when the name still matches
+// refuses a stale index (two hosts of the same name are the one case it
+// can't tell apart).
+static bool web_names_it(const WebShellCommand* command, const std::string* name)
+{
+    if (std::strcmp(command->text, name->c_str()) != 0)
+    {
+        SDL_Log("Page command %d refused: its host or device changed (it saw '%s', now '%s')",
+                static_cast<int32_t>(command->command), command->text, name->c_str());
+        return false;
+    }
+    return true;
+}
+
 // What the page asked for since the last frame, through the same functions
 // the app's own screens use.
 void run_web_commands(App* app)
@@ -60,7 +77,8 @@ void run_web_commands(App* app)
             }
             break;
         case WebCommand::select:
-            if (command.a >= 0 && command.a < known && !on_pads)
+            if (command.a >= 0 && command.a < known && !on_pads &&
+                web_names_it(&command, &hosts->known[static_cast<size_t>(command.a)].name))
             {
                 app->screens.home.selected = command.a;
             }
@@ -119,13 +137,15 @@ void run_web_commands(App* app)
             break;
         }
         case WebCommand::forget:
-            if (command.a >= 0 && command.a < known && !on_pads)
+            if (command.a >= 0 && command.a < known && !on_pads &&
+                web_names_it(&command, &hosts->known[static_cast<size_t>(command.a)].name))
             {
                 forget_host(app, command.a);
             }
             break;
         case WebCommand::measure:
-            if (command.a >= 0 && command.a < known)
+            if (command.a >= 0 && command.a < known &&
+                web_names_it(&command, &hosts->known[static_cast<size_t>(command.a)].name))
             {
                 hosts_measure(hosts, command.a);
             }
@@ -176,7 +196,8 @@ void run_web_commands(App* app)
             break;
         case WebCommand::move_device:
             if (command.a >= 0 && command.a < static_cast<int32_t>(hosts->devices.size()) && command.b >= -1 &&
-                command.b < 8 && selected_full_access(app))
+                command.b < 8 && selected_full_access(app) &&
+                web_names_it(&command, &hosts->devices[static_cast<size_t>(command.a)].name))
             {
                 hosts_move_device(hosts, &hosts->devices[static_cast<size_t>(command.a)], static_cast<int8_t>(command.b));
             }
