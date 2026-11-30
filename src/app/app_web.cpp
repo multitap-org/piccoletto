@@ -72,6 +72,9 @@ void run_web_commands(App* app)
             else if (command.a == 0)
             {
                 close_menu(app);
+                // The page's DEVICES is a tab of its menu, so it closes with
+                // it: left open it kept the pad from being sent (send_pad).
+                app->nav.devices_open = false;
             }
             break;
         case WebCommand::pair_lan:
