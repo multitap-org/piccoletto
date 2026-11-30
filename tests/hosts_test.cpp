@@ -936,6 +936,17 @@ int main(int argc, char** argv)
     // Ticked GAMEPAD and REMOTE PLAY this time: PAIR shows and keeps both.
     pump.grant = NET_CAP_GAMEPAD | NET_CAP_STREAM;
     check(pair_lan(&pump, address) && hosts->pair == PairStatus::paired, "paired again");
+    // The list was rebuilt: the host still answering discovery is paired and
+    // online at once, not offered for pairing until its next reply.
+    {
+        bool still_offered = false;
+        for (int32_t i = 0; i < hosts_unpaired_count(hosts); i++)
+        {
+            still_offered = still_offered || hosts_unpaired(hosts, i)->address.port == TEST_PORT;
+        }
+        check(!still_offered && hosts->known.size() == 1 && hosts->known[0].online,
+              "paired again: online at once, no longer offered for pairing");
+    }
     check(hosts->known.size() == 1 && hosts->known[0].granted == (NET_CAP_GAMEPAD | NET_CAP_STREAM),
           "given REMOTE PLAY: the phone keeps it");
     pump.grant = NET_CAP_GAMEPAD;

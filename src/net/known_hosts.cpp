@@ -4,6 +4,7 @@
 
 #include "known_hosts.h"
 
+#include "discovery.h"
 #include "host_link.h"
 
 // --- hosts.cfg --------------------------------------------------------------
@@ -122,10 +123,7 @@ void rebuild_known(Hosts* hosts)
         hosts->known.push_back(host);
     }
     hosts->known_generation = hosts->net.client.trust_generation;
-    for (int32_t i = 0; i < hosts->found_count; i++)
-    {
-        hosts->found[i].known = -1;
-    }
+    found_match_known(hosts);
 }
 
 // After the device file changed: the same devices in the same order get

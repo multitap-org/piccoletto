@@ -5,6 +5,7 @@
 #include "host_link.h"
 
 #include "beacon_lookup.h"
+#include "discovery.h"
 #include "known_hosts.h"
 
 // --- Leaving ----------------------------------------------------------------
@@ -177,6 +178,7 @@ void on_ready(Hosts* hosts, const NetClientEvent* event, NetAddress address)
     host->kind = event->host.kind;
     host->signed_build = event->host_signed;
     write_info(hosts, host);
+    found_match_known(hosts);   // (a host just paired on the LAN: answering at the address learnt now)
     // Pairing with a host that already knows us (and we it): it welcomes us
     // without asking for the code. Paired all the same.
     if (event->newly_paired || hosts->pair == PairStatus::busy)

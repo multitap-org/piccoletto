@@ -6,6 +6,38 @@
 
 // --- Asking and what answered -----------------------------------------------
 
+// The paired host whose last address is `address`, or -1.
+static int32_t known_at(const Hosts* hosts, NetAddress address)
+{
+    int32_t index = -1;
+    for (size_t i = 0; i < hosts->known.size(); i++)
+    {
+        if (same_address(hosts->known[i].address, address))
+        {
+            index = static_cast<int32_t>(i);
+        }
+    }
+    return index;
+}
+
+// The found list matched again against the paired one, after that changed
+// (rebuilt: a pairing, FORGET, a host unpairing us; or a host's address
+// learnt): a paired host still answering stays paired and online now, not
+// unpaired and offline (and offered for pairing) until its next reply.
+void found_match_known(Hosts* hosts)
+{
+    for (int32_t i = 0; i < hosts->found_count; i++)
+    {
+        FoundHost* found = &hosts->found[i];
+        found->known = known_at(hosts, found->address);
+        if (found->known >= 0)
+        {
+            hosts->known[static_cast<size_t>(found->known)].online = true;
+            hosts->known[static_cast<size_t>(found->known)].unreachable = false;
+        }
+    }
+}
+
 // A discovery reply: the host's listening address is the sender's IP with
 // the port it announces.
 static void on_discovered(Hosts* hosts, const NetEvent* event, double now)
@@ -37,14 +69,7 @@ static void on_discovered(Hosts* hosts, const NetEvent* event, double now)
     NetAppKind kind = NetAppKind::piccolo;
     found->kind = event->discovered.kind < NET_APP_KIND_COUNT ? static_cast<NetAppKind>(event->discovered.kind) : kind;
     found->seen_at = now;
-    found->known = -1;
-    for (size_t i = 0; i < hosts->known.size(); i++)
-    {
-        if (same_address(hosts->known[i].address, address))
-        {
-            found->known = static_cast<int32_t>(i);
-        }
-    }
+    found->known = known_at(hosts, address);
 }
 
 void discover(Hosts* hosts, double now)

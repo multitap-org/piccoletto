@@ -7,3 +7,4 @@
 
 // Asking and what answered
 void discover(Hosts* hosts, double now);
+void found_match_known(Hosts* hosts);
