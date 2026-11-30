@@ -100,6 +100,8 @@ struct KnownHost
     NetCaps        granted = 0;             // what it lets this phone use (its last word)
     bool           signed_build = false;    // its build was signed when last met
     bool           online = false;          // answering discovery now
+    bool           unreachable = false;     // this run: the last try to reach it (the LAN, then its beacon) found
+                                            // nobody; until it answers again HOME says OFFLINE
     uint32_t       down_kbps = 0;           // last speed test: what got through, host -> phone (0 = never measured)
     uint32_t       up_kbps = 0;             // phone -> host
     bool           measured = false;        // speed-tested since the app started
@@ -344,12 +346,12 @@ int32_t hosts_pad_port(const Hosts* hosts);
 // that host already: right away; else it connects, measures and leaves.
 // False when it can't (no such host, offline, busy).
 bool hosts_measure(Hosts* hosts, int32_t index);
-// A host that isn't on the LAN now can still be met across the internet
-// through its beacon. It can when networking runs and either there is no LAN
-// here (a browser: everything goes through a beacon) or this host has been met
-// across the internet (KnownHost::internet, the same fact start_connect goes
-// by to try the beacon first). A host only ever met on the LAN and not
-// answering is OFFLINE; so is every host while networking is down.
+// A host that isn't on the LAN now may still be met across the internet:
+// every paired host has a beacon (the default one for a LAN pairing; the
+// phone left home, Andrés 2026-11-21), so it is INTERNET until proven
+// otherwise. OFFLINE is what is known: networking is down here, or the last
+// try to reach this host found nobody (KnownHost::unreachable, until it
+// answers discovery or a connection gets through).
 bool hosts_over_internet(const Hosts* hosts, const KnownHost* host);
 // A speed test for that host is running (or connecting to run one).
 bool hosts_measuring(const Hosts* hosts, int32_t index);

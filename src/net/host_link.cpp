@@ -168,6 +168,7 @@ void on_ready(Hosts* hosts, const NetClientEvent* event, NetAddress address)
         host->address = address;
     }
     host->internet = internet;
+    host->unreachable = false;
     if (event->newly_paired && internet)
     {
         host->beacon = hosts->pair_beacon;

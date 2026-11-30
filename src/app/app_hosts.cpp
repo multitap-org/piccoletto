@@ -98,7 +98,8 @@ int32_t home_hosts(const App* app, HomeHost* out)
         shown->access.remote_play = (host->granted & NET_CAP_STREAM) != 0;
         shown->down_kbps = host->down_kbps;
         shown->up_kbps = host->up_kbps;
-        shown->can_measure = host->online || shown->internet;
+        // The refresh is offered whenever networking runs: for an OFFLINE host it is the way to try again.
+        shown->can_measure = app->hosts.ok;
         shown->measuring = hosts_measuring(&app->hosts, static_cast<int32_t>(i));
         count++;
     }

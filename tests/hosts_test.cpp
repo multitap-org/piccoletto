@@ -503,19 +503,17 @@ int main(int argc, char** argv)
         hosts->known.clear();
         // Which hosts HOME may call INTERNET (hosts_over_internet).
         {
-            KnownHost lan_only;
-            KnownHost met_online;
-            met_online.internet = true;
+            KnownHost away;        // paired, not on the LAN now: through its beacon until proven otherwise
+            KnownHost nobody;      // the last try found nobody
+            nobody.unreachable = true;
             bool was_ok = hosts->ok;
             bool was_lan = hosts->lan;
             hosts->ok = true;
             hosts->lan = true;
-            check(!hosts_over_internet(hosts, &lan_only) && hosts_over_internet(hosts, &met_online),
-                  "internet: with a LAN only a host met across the internet is reachable that way");
-            hosts->lan = false;
-            check(hosts_over_internet(hosts, &lan_only), "internet: with no LAN (a browser) every host is");
+            check(hosts_over_internet(hosts, &away), "internet: a paired host away from the LAN is met through its beacon");
+            check(!hosts_over_internet(hosts, &nobody), "internet: one the last try found nobody at is OFFLINE");
             hosts->ok = false;
-            check(!hosts_over_internet(hosts, &met_online), "internet: with networking down none is");
+            check(!hosts_over_internet(hosts, &away), "internet: with networking down none is");
             hosts->ok = was_ok;
             hosts->lan = was_lan;
         }

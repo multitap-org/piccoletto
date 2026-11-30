@@ -442,6 +442,17 @@ static void update_locked(Hosts* hosts, double now)
             }
             if (hosts->link == LinkStatus::connecting)
             {
+                // Nobody there, on the LAN or through its beacon: OFFLINE on
+                // HOME until it answers again. (A host that answered and said
+                // no is there.)
+                bool nobody = event.refusal == NetClientRefusal::connection ||
+                              event.refusal == NetClientRefusal::beacon_unreachable ||
+                              event.refusal == NetClientRefusal::host_offline ||
+                              event.refusal == NetClientRefusal::no_route;
+                if (nobody && hosts->linked >= 0 && hosts->linked < static_cast<int32_t>(hosts->known.size()))
+                {
+                    hosts->known[static_cast<size_t>(hosts->linked)].unreachable = true;
+                }
                 hosts->link = LinkStatus::failed;
                 hosts->measure_wanted = false;
                 hosts->measure_only = false;

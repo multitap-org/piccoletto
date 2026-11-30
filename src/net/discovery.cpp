@@ -94,6 +94,7 @@ void discover(Hosts* hosts, double now)
         if (known >= 0 && known < static_cast<int32_t>(hosts->known.size()))
         {
             hosts->known[static_cast<size_t>(known)].online = true;
+            hosts->known[static_cast<size_t>(known)].unreachable = false;
         }
     }
 }
