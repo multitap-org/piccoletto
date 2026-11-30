@@ -413,6 +413,14 @@ void pairing_submit_code(Pairing* pairing, Hosts* hosts, const char* typed)
     }
     else if (pairing->internet && hosts->pair != PairStatus::busy)
     {
+        // The last connection is still closing (CANCEL, then ENTER A CODE at
+        // once): not a failure of the beacon, so nothing is blamed on it. The
+        // code stays typed and the next tap goes through.
+        if (client_busy(hosts))
+        {
+            SDL_Log("Pairing: the last connection is still closing, try again");
+            return;
+        }
         pairing->entered = hosts_pair_internet(hosts, typed, pairing->beacon.c_str());
         if (!pairing->entered)
         {
