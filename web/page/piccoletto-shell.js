@@ -28,6 +28,7 @@ const piccoletto_shell = {
   tab: 'play',          // the quick menu's
   picked: -1,           // DEVICES: the device picked to move (index in the host's list)
   forget_asked: -1,     // a host whose FORGET was pressed once (pressed again: forgotten)
+  vibrate_sent: null,   // the "Vibrate on press" value the HTML pad was last given
   join_link: '',        // a guest link the page was opened with, until JOIN
   wait_step: 0,         // the waiting lights' turn
 };
@@ -81,6 +82,13 @@ function piccoletto_poll() {
     piccoletto_shell.state = JSON.parse(text);
   } catch (error) {
     return;   // not written yet
+  }
+  // The pad's buzz follows the setting: given at the first state (the
+  // saved value) and whenever it changes (multitap-pad.js starts with true).
+  const vibrate = piccoletto_shell.state.settings.vibrate;
+  if (vibrate !== piccoletto_shell.vibrate_sent && typeof multitap_pad_set_vibrate === 'function') {
+    multitap_pad_set_vibrate(vibrate);
+    piccoletto_shell.vibrate_sent = vibrate;
   }
   piccoletto_render();
 }
