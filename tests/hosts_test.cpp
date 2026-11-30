@@ -411,6 +411,16 @@ static bool pump_until_link_done(Pump* pump)
     return false;
 }
 
+// The connection went through the beacon. The client is the service
+// thread's: read under its lock, as the app does.
+static bool via_beacon(Hosts* hosts)
+{
+    net_client_service_lock(&hosts->net);
+    bool through = hosts->net.client.via_beacon;
+    net_client_service_unlock(&hosts->net);
+    return through;
+}
+
 // What the phone uses; everything it can get from a piccolo.
 constexpr NetCaps PHONE_USES = NET_CAP_GAMEPAD | NET_CAP_STREAM | NET_CAP_SETTINGS;
 
@@ -963,7 +973,7 @@ int main(int argc, char** argv)
     {
         pump_once(&pump);
     }
-    check(hosts->link == LinkStatus::ready && hosts->net.client.via_beacon, "connected across the internet");
+    check(hosts->link == LinkStatus::ready && via_beacon(hosts), "connected across the internet");
     hosts_disconnect(hosts);
 
     // A host last met on the LAN that doesn't answer there (the phone left
@@ -986,7 +996,7 @@ int main(int argc, char** argv)
         pump_once(&pump);
     }
     check(hosts->lan_failed, "no answer on the LAN");
-    check(hosts->link == LinkStatus::ready && hosts->net.client.via_beacon, "then connected through the beacon");
+    check(hosts->link == LinkStatus::ready && via_beacon(hosts), "then connected through the beacon");
     hosts_disconnect(hosts);
     hosts_destroy(hosts);
     delete hosts;
