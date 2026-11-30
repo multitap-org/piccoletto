@@ -1066,7 +1066,6 @@ static void update_locked(Hosts* hosts, double now)
             hosts->pair_code_needed = true;
             hosts->pair_retry = event.retry;
             hosts->pair_host = event.host;
-            hosts->pair_host_signed = event.host_signed;
             SDL_Log("Network: %s shows a code%s", event.host.name, event.retry ? " (the last one was wrong)" : "");
             break;
         case NetClientEventType::closed:
@@ -1306,7 +1305,6 @@ static void start_pairing(Hosts* hosts)
     hosts->pair_code_needed = false;
     hosts->pair_retry = false;
     hosts->pair_host = NetDeviceInfo{};
-    hosts->pair_host_signed = false;
     hosts->refusal = NetClientRefusal::none;
     hosts->refusal_still_known = false;
 }
@@ -1550,17 +1548,6 @@ bool hosts_pair_internet(Hosts* hosts, const char* code, const char* beacon)
     return started;
 }
 
-bool hosts_pair_checking(Hosts* hosts)
-{
-    net_client_service_lock(&hosts->net);
-    NetClientState state = hosts->net.client.state;
-    bool checking = hosts->pair == PairStatus::busy && !hosts->pair_code_needed &&
-                    (state == NetClientState::pairing || state == NetClientState::confirming ||
-                     state == NetClientState::meeting || (hosts->net.client.has_code && state != NetClientState::idle));
-    net_client_service_unlock(&hosts->net);
-    return checking;
-}
-
 bool hosts_connect(Hosts* hosts, int32_t index)
 {
     net_client_service_lock(&hosts->net);
@@ -1589,14 +1576,6 @@ void hosts_send_pad(Hosts* hosts, const RetroPad* pad)
     net_client_service_lock(&hosts->net);
     send_pad_locked(hosts, pad);
     net_client_service_unlock(&hosts->net);
-}
-
-bool hosts_pair_connecting(Hosts* hosts)
-{
-    net_client_service_lock(&hosts->net);
-    NetClientState state = hosts->net.client.state;
-    net_client_service_unlock(&hosts->net);
-    return state == NetClientState::connecting || state == NetClientState::waiting;
 }
 
 // --- remote play -------------------------------------------------------------------

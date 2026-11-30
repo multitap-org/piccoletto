@@ -79,12 +79,6 @@ NavAction title_bar_icons(const TouchUi* ui, bool pair_enabled, int32_t found_co
     return action;
 }
 
-bool title_bar_back(const TouchUi* ui)
-{
-    return touch_ui_button(ui, "##title_back", TITLE_BAR_MARGIN - 2.0f, title_bar_y(ui), TITLE_BAR_ICON, TITLE_BAR_ICON,
-                           PIXEL_FONT_UTF8_ARROW_LEFT, TouchButton::plain, TouchText::big);
-}
-
 // The LEDs and the ping bars: retroui's port_indicators.h (piccolo's tabs draw the same).
 float title_bar_port_leds(const TouchUi* ui, float x, float y, int32_t port)
 {
@@ -92,13 +86,6 @@ float title_bar_port_leds(const TouchUi* ui, float x, float y, int32_t port)
     float width = port_indicators_draw_leds(std::floor(x * block), std::floor((y + 2.0f) * block), block, TITLE_BAR_PORTS, port - 1,
                                             ui->palette.panel_dark);
     return width / block;
-}
-
-void title_bar_host(const TouchUi* ui, const char* host, uint32_t text_argb)
-{
-    float x = std::floor((touch_ui_width(ui) - touch_ui_text_width(ui, host, TouchText::normal)) * 0.5f);
-    float y = touch_ui_centered_text_y(ui, title_bar_y(ui), TITLE_BAR_ICON, TouchText::normal);
-    touch_ui_text(ui, x, y, host, text_argb, TouchText::normal);
 }
 
 // The text after the bars.

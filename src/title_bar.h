@@ -24,16 +24,10 @@ float title_bar_icons_x(const TouchUi* ui);
 // taps. `found_count` > 0 puts that number by the +.
 NavAction title_bar_icons(const TouchUi* ui, bool pair_enabled, int32_t found_count);
 
-// The back arrow at the title bar's left: true when tapped.
-bool title_bar_back(const TouchUi* ui);
-
 // Four LEDs, the port's one lit (ports 1..4), like a console pad's player
 // lights. (x, y) is the top left; returns their width.
 constexpr int32_t TITLE_BAR_PORTS = 4;
 float title_bar_port_leds(const TouchUi* ui, float x, float y, int32_t port);
-
-// The pads' title: the host in the middle of the title bar's row.
-void title_bar_host(const TouchUi* ui, const char* host, uint32_t text_argb);
 
 // The ping as three bars (Andrés): under 16 ms three green, under 48 ms two
 // yellow, else one red; all dim while connecting or offline. Then the ms

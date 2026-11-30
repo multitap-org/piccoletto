@@ -84,11 +84,6 @@ void web_shell_begin(WebShell* shell)
     put_text(shell, "{");
 }
 
-void web_shell_raw(WebShell* shell, const char* text)
-{
-    put_text(shell, text);
-}
-
 void web_shell_key(WebShell* shell, const char* key)
 {
     if (!shell->first)

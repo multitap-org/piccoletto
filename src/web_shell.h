@@ -83,7 +83,6 @@ bool web_shell_next(WebShell* shell, WebShellCommand* out);
 // Writing the state: begin, the pieces, end (which makes it the published
 // one if it all fit). Strings are escaped for JSON; keys aren't (ours).
 void web_shell_begin(WebShell* shell);
-void web_shell_raw(WebShell* shell, const char* text);                  // as it is: '{', ',', "\"key\":"...
 void web_shell_key(WebShell* shell, const char* key);                   // "key": (a comma before it if needed)
 void web_shell_string(WebShell* shell, const char* key, const char* value);
 void web_shell_int(WebShell* shell, const char* key, int64_t value);

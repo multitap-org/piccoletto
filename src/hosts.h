@@ -109,7 +109,6 @@ struct HostsSpeedTest
     NetSpeedDirection direction = NetSpeedDirection::down;
     uint32_t          step = 0;             // into the rates
     uint32_t          next_id = 1;
-    uint32_t          best_kbps = 0;        // the best rate that got through, this direction
     double            asked_at = 0.0;       // a report that never comes ends the test
     NetSpeedReceiver  receiver;             // down
     NetSpeedSender    sender;               // up
@@ -187,7 +186,6 @@ struct Hosts
     bool                   pair_code_needed = false;   // the device popped its code up: type it
     bool                   pair_retry = false;         // ... a new one: the last was wrong
     NetDeviceInfo          pair_host;                  // what the device said about itself (name, kind)
-    bool                   pair_host_signed = false;
     // GENERATE PAIRING CODE: a listener of our own while the code is up.
     CodeStatus             code = CodeStatus::idle;
     char                   code_digits[NET_PAIR_CODE_DIGITS + 1] = {};
@@ -282,8 +280,6 @@ bool hosts_pair_enter(Hosts* hosts, const char* code);
 // there), met in its pairing room on `beacon` ("" = the default). A wrong code
 // sets pair_code_needed with pair_retry (type it again).
 bool hosts_pair_internet(Hosts* hosts, const char* code, const char* beacon);
-// The code typed is being checked (WAITING FOR <NAME>).
-bool hosts_pair_checking(Hosts* hosts);
 // GENERATE PAIRING CODE: shows a new code on `beacon` ("" = the default) for
 // 5 minutes (hosts->code, hosts->code_digits). False if networking is off.
 // hosts_end_code takes it down (CANCEL, leaving PAIR, DONE).
@@ -370,9 +366,6 @@ void hosts_move_device(Hosts* hosts, const NetDevice* device, int8_t port);
 void hosts_go_headless(Hosts* hosts, bool on);
 // Whether REMOTE PLAY's stream is running now (asked for and connected).
 bool hosts_streaming(const Hosts* hosts);
-
-// PAIR's progress line: still connecting (true), or the device answered.
-bool hosts_pair_connecting(Hosts* hosts);
 
 // The pads' status: offline, connecting, or ready with the last ping and loss.
 PadLink hosts_pad_link(const Hosts* hosts);
