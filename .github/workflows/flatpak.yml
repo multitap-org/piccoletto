@@ -39,10 +39,16 @@ jobs:
           git config --global --add safe.directory "$PWD"   # the Flatpak job's container
           tools/snapshot-suffix.sh | tee .multitap-version-suffix
 
+      # Only the submodules the build uses (mbedtls is Android's).
+      # deps/librashader without --recursive: its own submodules are tests.
       - name: Submodules
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          git submodule update --init --recursive --depth 1
+          git submodule update --init --recursive --depth 1 \
+            deps/SDL deps/imgui deps/libsamplerate deps/gamemode deps/enet deps/monocypher deps/7zip deps/beacon \
+            deps/common/hosts-common deps/common/multitap-net deps/common/frontends-common deps/common/retroui \
+            deps/piccolo-shaders deps/piccolo-shaders-legacy deps/libdatachannel
+          git submodule update --init --depth 1 deps/librashader
 
       # The image comes with the SDK installed, and flatpak-builder updates it.
       # On the x86_64 runners that update fails with "Invalid cross-device
