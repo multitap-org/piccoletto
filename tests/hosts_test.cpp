@@ -501,6 +501,24 @@ int main(int argc, char** argv)
         hosts->known.erase(hosts->known.begin() + 2);
         check(pairing_host_index(&pairing, hosts) == -1, "pairing: a host forgotten before DONE is none");
         hosts->known.clear();
+        // Which hosts HOME may call INTERNET (hosts_over_internet).
+        {
+            KnownHost lan_only;
+            KnownHost met_online;
+            met_online.internet = true;
+            bool was_ok = hosts->ok;
+            bool was_lan = hosts->lan;
+            hosts->ok = true;
+            hosts->lan = true;
+            check(!hosts_over_internet(hosts, &lan_only) && hosts_over_internet(hosts, &met_online),
+                  "internet: with a LAN only a host met across the internet is reachable that way");
+            hosts->lan = false;
+            check(hosts_over_internet(hosts, &lan_only), "internet: with no LAN (a browser) every host is");
+            hosts->ok = false;
+            check(!hosts_over_internet(hosts, &met_online), "internet: with networking down none is");
+            hosts->ok = was_ok;
+            hosts->lan = was_lan;
+        }
         // Back to the list stops what was running.
         pairing_back_to_list(&pairing, hosts);
         check(pairing.step == PairStep::list && !pairing.internet && pairing.name.empty() && hosts->pair == PairStatus::idle,

@@ -92,6 +92,11 @@ void forget_info(Hosts* hosts, const uint8_t* key)
 
 // --- The list ---------------------------------------------------------------
 
+bool hosts_over_internet(const Hosts* hosts, const KnownHost* host)
+{
+    return hosts->ok && (!hosts->lan || host->internet);
+}
+
 // The known list from the client's trusted hosts (after loading, pairing, forgetting).
 void rebuild_known(Hosts* hosts)
 {

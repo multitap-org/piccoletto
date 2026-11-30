@@ -91,9 +91,9 @@ int32_t home_hosts(const App* app, HomeHost* out)
         *shown = HomeHost{};
         shown->name = host->name.c_str();
         shown->online = host->online;
-        // Not on the LAN now: met across the internet through its beacon
-        // (every paired host has one: the default beacon for LAN pairings).
-        shown->internet = !host->online;
+        // Not on the LAN now: can it be met across the internet through its
+        // beacon (hosts_over_internet)? Neither: HOME says OFFLINE.
+        shown->internet = !host->online && hosts_over_internet(&app->hosts, host);
         shown->access.gamepad = (host->granted & NET_CAP_GAMEPAD) != 0;
         shown->access.remote_play = (host->granted & NET_CAP_STREAM) != 0;
         shown->down_kbps = host->down_kbps;

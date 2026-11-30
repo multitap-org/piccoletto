@@ -145,7 +145,7 @@ function piccoletto_host_where(host) {
   if (host.online) {
     return 'On the LAN';
   }
-  return host.internet ? 'Internet' : 'Through the beacon';
+  return host.internet ? 'Internet' : 'Offline';
 }
 
 // --- drawing the page ------------------------------------------------------------

@@ -238,7 +238,7 @@ void publish_web_state(App* app)
         web_shell_open(web, nullptr, '{');
         web_shell_string(web, "name", host->name.c_str());
         web_shell_bool(web, "online", host->online);
-        web_shell_bool(web, "internet", host->internet);
+        web_shell_bool(web, "internet", !host->online && hosts_over_internet(hosts, host));
         web_shell_string(web, "kind", kind_label(host->kind));
         web_shell_bool(web, "gamepad", (host->granted & NET_CAP_GAMEPAD) != 0);
         web_shell_bool(web, "remote_play", (host->granted & NET_CAP_STREAM) != 0);
