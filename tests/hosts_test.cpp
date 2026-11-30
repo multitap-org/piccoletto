@@ -25,6 +25,7 @@
 #include "beacon_server.h"
 #include "host_fs.h"
 #include "hosts.h"
+#include "known_hosts.h"
 #include "pairing.h"
 #include "net_access.h"
 #include "net_client.h"
@@ -515,6 +516,23 @@ int main(int argc, char** argv)
         hosts->found[0] = hosts->found[1];
         check(pairing_pick_row(hosts, &second) == -1, "pick: a device that left is no longer picked");
         hosts->found_count = 0;
+
+        // A host leaving the list (FORGET): what holds another host by its
+        // place follows it, so a second FORGET, a connection or a lookup
+        // running never end up on the wrong host.
+        hosts->pending_unpair = 2;
+        hosts->paired_index = 1;
+        hosts->linked = 3;
+        hosts->resolve.index = HOSTS_GUEST;
+        known_removed(hosts, 1);
+        check(hosts->pending_unpair == 1 && hosts->linked == 2, "forget: hosts after the one that left move up");
+        check(hosts->paired_index == -1, "forget: the one that left is held no more");
+        check(hosts->resolve.index == HOSTS_GUEST, "forget: the guest link's host isn't in the list");
+        known_removed(hosts, 2);
+        check(hosts->linked == -1 && hosts->link == LinkStatus::idle && hosts->pending_unpair == 1,
+              "forget: a connection to the host that left is closed, hosts before it stay");
+        hosts->pending_unpair = -1;
+        hosts->resolve.index = -1;
     }
 
     // A guest link: the host at HOSTS_GUEST, outside the paired list, never saved.

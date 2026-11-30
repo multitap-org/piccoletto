@@ -4,6 +4,8 @@
 
 #include "known_hosts.h"
 
+#include "host_link.h"
+
 // --- hosts.cfg --------------------------------------------------------------
 
 static std::string key_section(const uint8_t* key)
@@ -159,6 +161,33 @@ void refresh_known(Hosts* hosts, bool may_rebuild)
     hosts->known_generation = hosts->net.client.trust_generation;
 }
 
+// Where a host held by its place in the list is once the one at `removed` left.
+static int32_t place_after_removal(int32_t held, int32_t removed)
+{
+    if (held == removed)
+    {
+        return -1;
+    }
+    return held > removed ? held - 1 : held;   // (-1 and HOSTS_GUEST stay)
+}
+
+// The host at `removed` left the list (FORGET, or it unpaired us) and the
+// hosts after it moved up: whatever holds a host by its place follows it. A
+// connection to the host that left is closed; a FORGET waiting to tell
+// another host, a lookup or a connection running to another, and a speed
+// test's host stay on their own host.
+void known_removed(Hosts* hosts, int32_t removed)
+{
+    if (hosts->linked == removed)
+    {
+        hosts_disconnect(hosts);
+    }
+    hosts->linked = place_after_removal(hosts->linked, removed);
+    hosts->resolve.index = place_after_removal(hosts->resolve.index, removed);
+    hosts->pending_unpair = place_after_removal(hosts->pending_unpair, removed);
+    hosts->paired_index = place_after_removal(hosts->paired_index, removed);
+}
+
 void forget_here(Hosts* hosts, int32_t index)
 {
     uint8_t key[NET_KEY_SIZE];
@@ -166,4 +195,5 @@ void forget_here(Hosts* hosts, int32_t index)
     net_client_unpair(&hosts->net.client, static_cast<uint32_t>(index));   // not connected: only our list
     forget_info(hosts, key);
     rebuild_known(hosts);
+    known_removed(hosts, index);
 }

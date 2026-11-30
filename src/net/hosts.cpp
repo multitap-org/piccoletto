@@ -288,6 +288,7 @@ static void update_locked(Hosts* hosts, double now)
                     net_client_unpair(&hosts->net.client, static_cast<uint32_t>(index));
                     forget_info(hosts, key);
                     rebuild_known(hosts);
+                    known_removed(hosts, index);
                     SDL_Log("Network: unpaired on both sides");
                 }
                 break;
@@ -340,9 +341,14 @@ static void update_locked(Hosts* hosts, double now)
             {
                 forget_info(hosts, hosts->known[static_cast<size_t>(hosts->linked)].key);
             }
+            int32_t gone = hosts->linked;
             rebuild_known(hosts);
             hosts->link = LinkStatus::failed;
             hosts->linked = -1;
+            if (gone >= 0)
+            {
+                known_removed(hosts, gone);   // (its connection is already over)
+            }
             hosts->refusal = NetClientRefusal::not_paired;
             break;
         }

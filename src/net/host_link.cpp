@@ -200,6 +200,10 @@ static void forget_locked(Hosts* hosts, int32_t index)
     {
         return;
     }
+    if (hosts->pending_unpair == index)
+    {
+        return;   // FORGET tapped again while the first is on its way to this host
+    }
     // Connected to it now: tell it right away.
     if (hosts->link == LinkStatus::ready && hosts->linked == index)
     {
@@ -210,6 +214,7 @@ static void forget_locked(Hosts* hosts, int32_t index)
         hosts->linked = -1;
         forget_info(hosts, key);
         rebuild_known(hosts);
+        known_removed(hosts, index);
         return;
     }
     // Reachable: connect to tell it (hosts_update finishes it); else only here.

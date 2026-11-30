@@ -15,4 +15,5 @@ void forget_info(Hosts* hosts, const uint8_t* key);
 // The list
 void rebuild_known(Hosts* hosts);
 void refresh_known(Hosts* hosts, bool may_rebuild);
+void known_removed(Hosts* hosts, int32_t removed);
 void forget_here(Hosts* hosts, int32_t index);
