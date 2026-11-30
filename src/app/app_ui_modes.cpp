@@ -53,6 +53,7 @@ void go_to(App* app, Screen screen)
     {
         hosts_cancel(&app->hosts);   // leaving PAIR stops a pairing that's still running
         hosts_end_code(&app->hosts); // and takes a shown code down
+        app->pair.pairing.beacon.clear();   // a link's beacon is for the PAIR visit the link opened
     }
     // The modes talk to the selected host: connected while one is open.
     bool mode = screen == Screen::gamepad || screen == Screen::remote_play;
