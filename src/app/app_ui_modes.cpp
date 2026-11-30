@@ -39,6 +39,10 @@ static void rotate(App* app)
 
 void go_to(App* app, Screen screen)
 {
+    if (app->screen == Screen::remote_play && screen != Screen::remote_play)
+    {
+        shader_check_end(app);   // an unanswered KEEP / REVERT is REVERT, before any save
+    }
     if (app->screen == Screen::settings && screen != Screen::settings)
     {
         save_settings(app);

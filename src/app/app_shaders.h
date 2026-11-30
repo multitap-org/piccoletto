@@ -27,3 +27,4 @@ struct AppShaders
 double display_hz(App* app);
 void measure_shader_check(App* app, bool drawing);
 void shader_check_answer(App* app, ShaderCheckChoice choice);
+void shader_check_end(App* app);

@@ -43,3 +43,15 @@ void shader_check_answer(App* app, ShaderCheckChoice choice)
         app->shaders.kept = app->settings.shader;
     }
 }
+
+// Leaving REMOTE PLAY (or quitting from it) with the question still up
+// reverts the preset NOW, before anything else saves the settings: left to
+// update_stream's own check it would run after the quit had already saved
+// the slow preset, and the next run would never check it again.
+void shader_check_end(App* app)
+{
+    if (app->shaders.check.state == ShaderCheckState::asking)
+    {
+        shader_check_answer(app, ShaderCheckChoice::revert);
+    }
+}
