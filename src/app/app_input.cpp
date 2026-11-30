@@ -4,6 +4,7 @@
 #include "app_input.h"
 #include "app.h"
 
+#include "app_files.h"
 #include "app_hosts.h"
 #include "app_ui_modes.h"
 
@@ -22,6 +23,14 @@ void handle_events(App* app)
         if (event.type == SDL_EVENT_QUIT)
         {
             app->running = false;
+        }
+        // Android may kill the app in the background without a word: what
+        // is only written when a screen is left (SETTINGS, EDIT LAYOUT) goes
+        // to disk now.
+        if (event.type == SDL_EVENT_DID_ENTER_BACKGROUND)
+        {
+            save_settings(app);
+            save_layouts(app);
         }
         // A link handed to the app while it runs (Android: piccoletto://pair,
         // PiccolettoActivity; the desktop: text dropped on the window).
