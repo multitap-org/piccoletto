@@ -214,11 +214,20 @@ static void parse_options(App* app, int argc, char** argv, AppOptions* options)
             app->screens.settings.theme_list_open = true;
             i++;
         }
-        else if (SDL_strcmp(argv[i], "--pair-link") == 0 && i + 1 < argc && hosts_link_beacon(argv[i + 1], &link_beacon))
+        else if (SDL_strcmp(argv[i], "--pair-link") == 0 && i + 1 < argc)
         {
             // Opened with a link (Android: piccoletto://pair): PAIR, its
-            // beacon the one INTERNET goes through (open_link).
-            first = Screen::pair;
+            // beacon the one INTERNET goes through (open_link). A link that
+            // isn't one is still the option's argument: taken and said, not
+            // left to the usage branch as a stray argument.
+            if (hosts_link_beacon(argv[i + 1], &link_beacon))
+            {
+                first = Screen::pair;
+            }
+            else
+            {
+                SDL_Log("--pair-link: that isn't a pairing link, ignored");
+            }
             i++;
         }
         else if (SDL_strcmp(argv[i], "--join") == 0 && i + 1 < argc)
