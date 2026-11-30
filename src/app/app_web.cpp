@@ -88,18 +88,18 @@ void run_web_commands(App* app)
             PairTap tap = PairTap::cancel;
             if (command.command == WebCommand::pair_lan)
             {
-                app->pairing.screen.selected = command.a;   // found_count: ENTER A CODE
+                app->pair.screen.selected = command.a;   // found_count: ENTER A CODE
                 tap = PairTap::pair;
             }
             else if (command.command == WebCommand::pair_enter)
             {
                 // The page's field: ENTER A CODE right away (no list in a browser).
-                if (app->pairing.step == PairStep::list)
+                if (app->pair.pairing.step == PairStep::list)
                 {
-                    app->pairing.screen.selected = found_count;
+                    app->pair.screen.selected = found_count;
                     pair_tap(app, PairTap::pair, found_count);
                 }
-                std::snprintf(app->pairing.screen.typed, sizeof(app->pairing.screen.typed), "%.9s", command.text);
+                std::snprintf(app->pair.screen.typed, sizeof(app->pair.screen.typed), "%.9s", command.text);
                 tap = PairTap::submit;
             }
             else if (command.command == WebCommand::pair_done)
@@ -108,7 +108,7 @@ void run_web_commands(App* app)
             }
             else if (command.command == WebCommand::pair_mode)
             {
-                app->pairing.screen.mode = command.a == 1 ? PairMode::code : PairMode::device;
+                app->pair.screen.mode = command.a == 1 ? PairMode::code : PairMode::device;
                 tap = PairTap::mode;
             }
             handle_action(app, pair_tap(app, tap, found_count));
@@ -236,12 +236,12 @@ void publish_web_state(App* app)
         pair_view(app, &view, &lists);
         static const char* const STEPS[3] = {"list", "typing", "done"};
         static const char* const CODE_STEPS[4] = {"starting", "showing", "chosen", "done"};
-        web_shell_string(web, "mode", app->pairing.screen.mode == PairMode::code ? "code" : "device");
+        web_shell_string(web, "mode", app->pair.screen.mode == PairMode::code ? "code" : "device");
         web_shell_string(web, "step", STEPS[static_cast<int32_t>(view.step)]);
         web_shell_string(web, "code_step", CODE_STEPS[static_cast<int32_t>(view.code_step)]);
         web_shell_string(web, "error", view.error);
         web_shell_string(web, "host", view.host_name);
-        web_shell_bool(web, "internet", app->pairing.internet);
+        web_shell_bool(web, "internet", app->pair.pairing.internet);
         web_shell_bool(web, "code_ready", view.code_ready);
         web_shell_bool(web, "checking", view.checking);
         web_shell_bool(web, "wrong", view.wrong);

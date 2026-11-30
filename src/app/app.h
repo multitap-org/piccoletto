@@ -29,7 +29,7 @@ struct App
     AppFiles   files;   // settings/ and the files in it (app_files.h)
     AppNav     nav;     // what is open over the pads (app_nav.h)
     AppInput   input;   // fingers, the real gamepads, the pad sent (app_input.h)
-    AppPair    pairing; // PAIR: its screen and where the pairing is (app_pair.h)
+    AppPair    pair;    // PAIR: its screen, the pairing it shows (app_pair.h)
     AppShaders shaders; // REMOTE PLAY SHADER: the library, the preset, KEEP / REVERT (app_shaders.h)
     AppStream  stream;  // REMOTE PLAY's picture and its last second (app_stream.h)
     AppScreens screens; // the screens' own state (app_ui.h)

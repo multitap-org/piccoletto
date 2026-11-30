@@ -84,13 +84,9 @@ void go_to(App* app, Screen screen)
     }
     if (screen == Screen::pair)
     {
-        pair_screen_reset(&app->pairing.screen);
-        app->pairing.screen.mode = PairMode::device;
-        app->pairing.step = PairStep::list;
-        app->pairing.internet = false;
-        app->pairing.entered = false;
-        app->pairing.name.clear();
-        app->pairing.host = -1;
+        pair_screen_reset(&app->pair.screen);
+        app->pair.screen.mode = PairMode::device;
+        pairing_reset(&app->pair.pairing);
         app->hosts.pair = PairStatus::idle;   // an old failure isn't this visit's
     }
     if (!mode)
@@ -268,5 +264,5 @@ void open_link(App* app, const char* link)
     {
         go_to(app, Screen::pair);
     }
-    app->pairing.beacon = beacon;
+    app->pair.pairing.beacon = beacon;
 }

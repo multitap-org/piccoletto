@@ -4,6 +4,7 @@
 
 #include "pairing.h"
 
+#include "hosts_parts.h"
 #include "beacon_lookup.h"
 #include "host_link.h"
 
@@ -235,4 +236,111 @@ bool hosts_show_code(Hosts* hosts, const char* beacon)
     hosts->code_error = "";
     SDL_Log("Network: showing a pairing code on %s", server);
     return true;
+}
+
+// --- PAIR A DEVICE's steps --------------------------------------------------
+
+// PAIR was opened: the list, nothing picked. (The beacon stays: a link set it.)
+void pairing_reset(Pairing* pairing)
+{
+    pairing->last = PairStatus::idle;
+    pairing->step = PairStep::list;
+    pairing->internet = false;
+    pairing->entered = false;
+    pairing->name.clear();
+    pairing->host = -1;
+}
+
+// Once a frame while PAIR is open: takes what hosts.pair reported since the
+// last one (paired, failed, a code to type, a wrong code).
+PairingFollowed pairing_follow(Pairing* pairing, Hosts* hosts)
+{
+    PairingFollowed followed;
+    if (hosts->pair == PairStatus::paired)
+    {
+        pairing->step = PairStep::done;
+        pairing->host = hosts->paired_index;
+        hosts->pair = PairStatus::idle;
+    }
+    if (hosts->pair == PairStatus::failed && pairing->last != PairStatus::failed)
+    {
+        // Back to the list, saying why (a new try starts over).
+        pairing->step = PairStep::list;
+        pairing->entered = false;
+        followed.back_to_list = true;
+    }
+    pairing->last = hosts->pair;
+    // A wrong code: the device shows a new one, typed again.
+    if (hosts->pair_code_needed && pairing->entered)
+    {
+        pairing->entered = false;
+        followed.type_again = true;
+    }
+    if (hosts->pair_code_needed && hosts->pair_host.name[0] != '\0')
+    {
+        pairing->name = hosts->pair_host.name;   // ENTER A CODE: now we know who
+    }
+    return followed;
+}
+
+// PAIR A DEVICE back to its list: a pairing still running is stopped.
+void pairing_back_to_list(Pairing* pairing, Hosts* hosts)
+{
+    hosts_cancel(hosts);
+    pairing->step = PairStep::list;
+    pairing->internet = false;
+    pairing->entered = false;
+    pairing->name.clear();
+}
+
+// PAIR was tapped: whatever the last try left is gone.
+void pairing_new_try(Pairing* pairing, Hosts* hosts)
+{
+    hosts->pair = PairStatus::idle;
+    pairing->entered = false;
+}
+
+// A device on this network (its index among the unpaired ones): it pops its
+// code up for us to type. False if the request couldn't go out (the try
+// failed: hosts.pair says so).
+bool pairing_start_with_device(Pairing* pairing, Hosts* hosts, int32_t unpaired_index)
+{
+    const FoundHost* found = hosts_unpaired(hosts, unpaired_index);
+    pairing->internet = false;
+    pairing->name = found->name;
+    if (!hosts_pair(hosts, found->address))
+    {
+        hosts->pair = PairStatus::failed;
+        hosts->refusal = NetClientRefusal::connection;
+        return false;
+    }
+    pairing->step = PairStep::typing;
+    return true;
+}
+
+// ENTER A CODE: the code first, then the beacon.
+void pairing_start_with_code(Pairing* pairing)
+{
+    pairing->internet = true;
+    pairing->name.clear();
+    pairing->step = PairStep::typing;
+}
+
+// The code typed (a whole one: net_pair_code_valid): to the device that
+// asked for it, or, for ENTER A CODE, to the beacon to find who shows it.
+void pairing_submit_code(Pairing* pairing, Hosts* hosts, const char* typed)
+{
+    if (hosts->pair_code_needed)
+    {
+        pairing->entered = hosts_pair_enter(hosts, typed);
+    }
+    else if (pairing->internet && hosts->pair != PairStatus::busy)
+    {
+        pairing->entered = hosts_pair_internet(hosts, typed, pairing->beacon.c_str());
+        if (!pairing->entered)
+        {
+            hosts->pair = PairStatus::failed;
+            hosts->refusal = NetClientRefusal::beacon_unreachable;
+        }
+    }
 }

@@ -24,6 +24,7 @@
 #include <cstdint>
 
 #include "net_pairing.h"
+#include "pairing.h"
 #include "screens.h"
 #include "touch_ui.h"
 
@@ -31,13 +32,6 @@ enum class PairMode
 {
     device,   // PAIR A DEVICE
     code,     // GENERATE PAIRING CODE
-};
-
-enum class PairStep
-{
-    list,
-    typing,
-    done,
 };
 
 // GENERATE PAIRING CODE's steps, as the app follows them (hosts' CodeStatus).

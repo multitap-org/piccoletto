@@ -25,6 +25,7 @@
 #include "beacon_server.h"
 #include "host_fs.h"
 #include "hosts.h"
+#include "pairing.h"
 #include "net_access.h"
 #include "net_client.h"
 #include "net_content.h"
@@ -449,6 +450,48 @@ int main(int argc, char** argv)
     Hosts* hosts = new Hosts{};
     check(hosts_create(hosts, phone_dir.c_str(), &phone_info), "hosts_create");
     check(hosts->known.empty(), "nothing paired at first");
+
+    // PAIR A DEVICE's steps (net/pairing.h), with no device: what a follow
+    // takes from hosts.pair, and what it tells the screen to drop.
+    {
+        Pairing pairing;
+        pairing.beacon = "a.beacon";
+        pairing_reset(&pairing);
+        check(pairing.step == PairStep::list && pairing.host == -1 && pairing.beacon == "a.beacon",
+              "pairing: reset is the list, the link's beacon stays");
+        PairingFollowed followed = pairing_follow(&pairing, hosts);
+        check(!followed.back_to_list && !followed.type_again && pairing.step == PairStep::list, "pairing: nothing to follow");
+        pairing_new_try(&pairing, hosts);
+        pairing_start_with_code(&pairing);
+        check(pairing.step == PairStep::typing && pairing.internet && pairing.name.empty(), "pairing: ENTER A CODE types first");
+        // The device asks for its code, by name; a code went out and was wrong.
+        hosts->pair = PairStatus::busy;
+        hosts->pair_code_needed = true;
+        std::snprintf(hosts->pair_host.name, sizeof(hosts->pair_host.name), "%s", "KITCHEN PC");
+        pairing.entered = true;
+        followed = pairing_follow(&pairing, hosts);
+        check(followed.type_again && !followed.back_to_list && !pairing.entered && pairing.name == "KITCHEN PC",
+              "pairing: a wrong code is typed again, and now we know who");
+        // The try fails: back to the list, once.
+        hosts->pair_code_needed = false;
+        hosts->pair = PairStatus::failed;
+        followed = pairing_follow(&pairing, hosts);
+        check(followed.back_to_list && pairing.step == PairStep::list, "pairing: a failure goes back to the list");
+        followed = pairing_follow(&pairing, hosts);
+        check(!followed.back_to_list, "pairing: ... once");
+        // Paired: done, with the new host; hosts.pair is taken.
+        pairing.step = PairStep::typing;
+        hosts->pair = PairStatus::paired;
+        hosts->paired_index = 0;
+        followed = pairing_follow(&pairing, hosts);
+        check(pairing.step == PairStep::done && pairing.host == 0 && hosts->pair == PairStatus::idle, "pairing: paired is done");
+        // Back to the list stops what was running.
+        pairing_back_to_list(&pairing, hosts);
+        check(pairing.step == PairStep::list && !pairing.internet && pairing.name.empty() && hosts->pair == PairStatus::idle,
+              "pairing: back to the list");
+        hosts->pair_host = NetDeviceInfo{};
+        hosts->paired_index = -1;
+    }
 
     // A guest link: the host at HOSTS_GUEST, outside the paired list, never saved.
     check(!hosts_set_guest(hosts, "https://beacon.get-piccolo.app/join/7hqelxhbgx2e4#abcdefghijklmnopqrstuvwxyz"),

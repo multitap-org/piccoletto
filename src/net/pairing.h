@@ -3,9 +3,53 @@
 // Pairing from this phone: PAIR A DEVICE on the LAN, ENTER A CODE through a
 // beacon, and GENERATE PAIRING CODE (a listener of its own while the code is
 // up).
+//
+// And PAIR A DEVICE's steps as the phone's user goes through them (Pairing):
+// the process PAIR's screen shows, without GUI. The app follows it once a
+// frame while PAIR is open (pairing_follow) and tells it what was tapped;
+// the screen (pair_screen.h) and the browser's page only show it.
 // (pairing.cpp; each function's comment is at its definition.)
 
-#include "hosts_parts.h"
+#include <cstdint>
+#include <string>
+
+#include "hosts.h"
+
+// --- PAIR A DEVICE's steps --------------------------------------------------
+
+enum class PairStep
+{
+    list,
+    typing,
+    done,
+};
+
+struct Pairing
+{
+    PairStatus  last     = PairStatus::idle;   // hosts.pair at the last follow (a failure goes back to the list)
+    PairStep    step     = PairStep::list;
+    bool        internet = false;              // typing: ENTER A CODE (else a device on this network)
+    bool        entered  = false;              // typing: the code went out (checking it)
+    std::string name;                          // typing: the device picked ("" = THE OTHER DEVICE)
+    int32_t     host     = -1;                 // done: the new host (index in hosts.known)
+    std::string beacon;                        // ENTER A CODE and GENERATE PAIRING CODE go through it
+                                               // ("" = the default; a link's)
+};
+
+// What a follow changed that the one showing it must act on.
+struct PairingFollowed
+{
+    bool back_to_list = false;   // the try failed: the list again (the selection and the typed code go)
+    bool type_again   = false;   // the code was wrong: the device shows a new one (the typed code goes)
+};
+
+void pairing_reset(Pairing* pairing);
+PairingFollowed pairing_follow(Pairing* pairing, Hosts* hosts);
+void pairing_back_to_list(Pairing* pairing, Hosts* hosts);
+void pairing_new_try(Pairing* pairing, Hosts* hosts);
+bool pairing_start_with_device(Pairing* pairing, Hosts* hosts, int32_t unpaired_index);
+void pairing_start_with_code(Pairing* pairing);
+void pairing_submit_code(Pairing* pairing, Hosts* hosts, const char* typed);
 
 // GENERATE PAIRING CODE
 void code_update(Hosts* hosts);

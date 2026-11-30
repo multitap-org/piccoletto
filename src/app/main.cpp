@@ -8,6 +8,7 @@
 #include "app_hosts.h"
 #include "app_input.h"
 #include "app_nav.h"
+#include "app_pair.h"
 #include "app_stream.h"
 #include "app_ui.h"
 #include "app_web.h"
@@ -101,6 +102,10 @@ static bool app_frame(void* data)
         app->nav.devices_open = false;
     }
     update_stream(app);
+    if (app->screen == Screen::pair)
+    {
+        pair_update(app);   // before PAIR is shown, by the screen or by the page
+    }
     draw_screen(app);
     stream_view_record(&app->stream.view, &app->shell);
     send_pad(app);
@@ -187,7 +192,7 @@ int main(int argc, char** argv)
             static const char* const EXAMPLES[3] = {"pair-typing", "pair-code", "pair-paired"};
             for (int32_t e = 0; e < 3; e++)
             {
-                app->pairing.example = SDL_strcmp(argv[i + 1], EXAMPLES[e]) == 0 ? e + 1 : app->pairing.example;
+                app->pair.example = SDL_strcmp(argv[i + 1], EXAMPLES[e]) == 0 ? e + 1 : app->pair.example;
             }
             first = Screen::pair;
             app->testing = true;
@@ -328,7 +333,7 @@ int main(int argc, char** argv)
         }
     }
     go_to(app, first);
-    app->pairing.beacon = link_beacon;
+    app->pair.pairing.beacon = link_beacon;
     if (!join_link.empty())
     {
         open_link(app, join_link.c_str());
