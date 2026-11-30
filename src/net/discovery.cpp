@@ -1,0 +1,135 @@
+// Hosts found on the LAN: asking, what answered, and the ones PAIR can list.
+
+#include "discovery.h"
+
+#include "known_hosts.h"
+
+// --- Asking and what answered -----------------------------------------------
+
+// A discovery reply: the host's listening address is the sender's IP with
+// the port it announces.
+static void on_discovered(Hosts* hosts, const NetEvent* event, double now)
+{
+    NetAddress address = event->address;
+    address.port = event->discovered.port;
+    FoundHost* found = nullptr;
+    for (int32_t i = 0; i < hosts->found_count; i++)
+    {
+        if (same_address(hosts->found[i].address, address))
+        {
+            found = &hosts->found[i];
+        }
+    }
+    if (found == nullptr)
+    {
+        if (hosts->found_count >= HOSTS_MAX_FOUND)
+        {
+            return;
+        }
+        found = &hosts->found[hosts->found_count];
+        hosts->found_count++;
+        *found = FoundHost{};
+        found->address = address;
+    }
+    std::snprintf(found->name, sizeof(found->name), "%s", event->discovered.name);
+    found->offers_known = event->discovered.version >= 2;
+    found->offers = event->discovered.offers;
+    NetAppKind kind = NetAppKind::piccolo;
+    found->kind = event->discovered.kind < NET_APP_KIND_COUNT ? static_cast<NetAppKind>(event->discovered.kind) : kind;
+    found->seen_at = now;
+    found->known = -1;
+    for (size_t i = 0; i < hosts->known.size(); i++)
+    {
+        if (same_address(hosts->known[i].address, address))
+        {
+            found->known = static_cast<int32_t>(i);
+        }
+    }
+}
+
+void discover(Hosts* hosts, double now)
+{
+    if (!hosts->lan)
+    {
+        return;
+    }
+    if (now >= hosts->next_discovery)
+    {
+        hosts->next_discovery = now + DISCOVERY_SECONDS;
+        net_host_discover_devices(&hosts->discovery);   // piccolo's port and piccolino's
+        for (size_t i = 0; i < hosts->known.size(); i++)
+        {
+            if (hosts->known[i].address.port != 0)
+            {
+                net_host_discover_at(&hosts->discovery, hosts->known[i].address);
+            }
+        }
+    }
+    NetEvent event;
+    while (net_host_poll(&hosts->discovery, &event))
+    {
+        if (event.type == NetEventType::discovered)
+        {
+            on_discovered(hosts, &event, now);
+        }
+    }
+    // Drop the ones that stopped answering; the rest say who's online.
+    int32_t kept = 0;
+    for (int32_t i = 0; i < hosts->found_count; i++)
+    {
+        if (now - hosts->found[i].seen_at <= FOUND_SECONDS)
+        {
+            hosts->found[kept] = hosts->found[i];
+            kept++;
+        }
+    }
+    hosts->found_count = kept;
+    for (size_t i = 0; i < hosts->known.size(); i++)
+    {
+        hosts->known[i].online = false;
+    }
+    for (int32_t i = 0; i < hosts->found_count; i++)
+    {
+        int32_t known = hosts->found[i].known;
+        if (known >= 0 && known < static_cast<int32_t>(hosts->known.size()))
+        {
+            hosts->known[static_cast<size_t>(known)].online = true;
+        }
+    }
+}
+
+// --- The ones that can be paired --------------------------------------------
+
+// Found, not paired, and offering something this phone uses (an old device
+// that doesn't say what it offers is listed too).
+static bool pairable(const Hosts* hosts, const FoundHost* found)
+{
+    return found->known < 0 && (!found->offers_known || (found->offers & hosts->device_info.uses) != 0);
+}
+
+int32_t hosts_unpaired_count(const Hosts* hosts)
+{
+    int32_t count = 0;
+    for (int32_t i = 0; i < hosts->found_count; i++)
+    {
+        count += pairable(hosts, &hosts->found[i]) ? 1 : 0;
+    }
+    return count;
+}
+
+const FoundHost* hosts_unpaired(const Hosts* hosts, int32_t index)
+{
+    for (int32_t i = 0; i < hosts->found_count; i++)
+    {
+        if (!pairable(hosts, &hosts->found[i]))
+        {
+            continue;
+        }
+        if (index == 0)
+        {
+            return &hosts->found[i];
+        }
+        index--;
+    }
+    return nullptr;
+}

@@ -171,6 +171,16 @@ set(PICCOLETTO_SOURCE_FOLDERS
 # What talks to the hosts, no GUI: the app and its test (below) build the same list.
 set(PICCOLETTO_NET_SOURCES
     src/net/hosts.cpp
+    src/net/known_hosts.cpp
+    src/net/discovery.cpp
+    src/net/beacon_lookup.cpp
+    src/net/host_link.cpp
+    src/net/speed_test.cpp
+    src/net/pairing.cpp
+    src/net/remote_stream.cpp
+    src/net/host_ports.cpp
+    src/net/guest_link.cpp
+    src/net/host_texts.cpp
 )
 set(PICCOLETTO_SOURCES
     src/app/main.cpp
