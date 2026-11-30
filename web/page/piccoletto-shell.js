@@ -742,9 +742,13 @@ function piccoletto_shell_pad_shown(shown) {
 // Before the module: a guest link in the address (#join=...) is kept for
 // JOIN and taken out of the address (the app would join at once, before a
 // click; a reload or a bookmark shouldn't keep the token either).
+//
+// With ?ui=app the page has no JOIN card: the link stays in the address for
+// the app's own start (platform_start_link reads it from there).
 function piccoletto_shell_start() {
   const hash = location.hash;
-  if (hash.indexOf('join=') >= 0) {
+  const app_ui = location.search.indexOf('ui=app') >= 0;   // (platform_page_has_controls' own test)
+  if (hash.indexOf('join=') >= 0 && !app_ui) {
     piccoletto_shell.join_link = hash;
     history.replaceState(null, '', location.pathname + location.search);
   }
