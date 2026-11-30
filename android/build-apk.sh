@@ -129,6 +129,8 @@ echo "== package"
 # the TV banner, straight from assets/branding/android/res (one copy: no
 # exports kept here to fall behind).
 aapt2 compile --dir "$root/assets/branding/android/res" -o "$apk_dir/res.zip"
+# The backup rules (android/res/xml): the manifest's @xml/ references.
+aapt2 compile --dir "$here/res" -o "$apk_dir/res-backup.zip"
 # Assets: REMOTE PLAY's shader presets under shaders/, which the app copies
 # out to its own folder (librashader and gl_shader_chain read plain files,
 # not the APK; frontends-common's app_assets, again when the APK changes):
@@ -166,7 +168,7 @@ if [ "$legacy" = 1 ]; then
 fi
 # shellcheck disable=SC2086 # $variant_flags is a list of words without spaces
 # --replace-version: the version flags only fill in a missing version otherwise.
-aapt2 link --manifest "$manifest" -I "$AAPT_ANDROID_JAR" -R "$apk_dir/res.zip" $variant_flags --auto-add-overlay \
+aapt2 link --manifest "$manifest" -I "$AAPT_ANDROID_JAR" -R "$apk_dir/res.zip" -R "$apk_dir/res-backup.zip" $variant_flags --auto-add-overlay \
     -A "$apk_dir/assets" --replace-version --version-name "$version_name" --version-code "$version_code" -o "$apk_dir/unaligned.apk"
 cp "$native/libmain.so" "$apk_dir/lib/$ABI/libmain.so"
 # librashader (android/build-librashader.sh), loaded at run time: without it,

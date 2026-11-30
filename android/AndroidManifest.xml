@@ -31,11 +31,14 @@
     <!-- VIBRATE ON PRESS (SETTINGS). -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
-    <!-- Icon (adaptive) and TV banner: assets/branding/android/res. -->
+    <!-- Icon (adaptive) and TV banner: assets/branding/android/res. Backup:
+         everything but the phone's private key (android/res/xml). -->
     <application android:label="piccoletto"
         android:icon="@mipmap/ic_launcher"
         android:banner="@drawable/banner"
         android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:extractNativeLibs="true"
         android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
         android:hardwareAccelerated="true">
