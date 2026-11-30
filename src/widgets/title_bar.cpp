@@ -1,3 +1,6 @@
+// HOME's title bar icons and the pads' status (the port's LEDs and the ping)
+// in the bottom left corner (title_bar.h).
+
 #include "title_bar.h"
 
 #include <cmath>

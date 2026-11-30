@@ -1,3 +1,6 @@
+// REMOTE PLAY SHADER's two lists of presets, one per GPU path
+// (shader_presets.h).
+
 #include "shader_presets.h"
 
 #include <cstring>

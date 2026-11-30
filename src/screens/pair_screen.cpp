@@ -1,3 +1,7 @@
+// PAIR's screen: PAIR A DEVICE (the list, the number pad, PAIRED) and GENERATE
+// PAIRING CODE (pair_screen.h). Drawing and typing only: the pairing itself is
+// net/pairing.h, and a tap comes back as a PairTap.
+
 #include "pair_screen.h"
 
 #include <cstdio>

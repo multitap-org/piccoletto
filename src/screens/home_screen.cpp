@@ -1,3 +1,6 @@
+// HOME's screen: the selected host's card and the other hosts' sidebar
+// (home_screen.h). Drawing only: a tap comes back as a NavAction.
+
 #include "home_screen.h"
 
 #include <cmath>

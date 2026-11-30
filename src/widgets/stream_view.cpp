@@ -1,3 +1,6 @@
+// REMOTE PLAY's picture (stream_view.h): the newest frame into a texture,
+// drawn plain or through a shader preset.
+
 #include "stream_view.h"
 
 #include <cmath>

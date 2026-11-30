@@ -1,3 +1,6 @@
+// Who plays on the host's ports: the tabs over the pads and DEVICES' board
+// (ports_overlay.h), on retroui's ports_view.
+
 #include "ports_overlay.h"
 
 #include "retro_ui.h"

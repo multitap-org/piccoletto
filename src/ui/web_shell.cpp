@@ -1,3 +1,8 @@
+// The browser shell's two halves in the program (web_shell.h): the queue of
+// commands the page sent and the writer of the state it reads (JSON into a
+// fixed buffer). No platform code here: the functions the page calls are in
+// platform/web_shell_web.cpp.
+
 #include "web_shell.h"
 
 #include <cstdio>

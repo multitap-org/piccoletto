@@ -1,3 +1,6 @@
+// piccoletto's own settings to and from settings/piccoletto.cfg
+// (app_settings.h has the struct and its defaults).
+
 #include "app_settings.h"
 
 #include <cmath>

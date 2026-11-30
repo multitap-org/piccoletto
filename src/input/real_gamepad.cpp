@@ -1,3 +1,6 @@
+// The gamepads connected to the phone, as one RetroPad, and the keyboard as
+// a pad (real_gamepad.h says which devices count and how they are mapped).
+
 #include "real_gamepad.h"
 
 #include <SDL3/SDL.h>

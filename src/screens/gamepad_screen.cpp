@@ -1,3 +1,6 @@
+// GAMEPAD's screen: the pad in portrait and in landscape (gamepad_screen.h).
+// Drawing only: what is held is sent by the app.
+
 #include "gamepad_screen.h"
 
 #include <cstdio>

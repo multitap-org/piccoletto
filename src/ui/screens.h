@@ -1,5 +1,9 @@
 #pragma once
 
+// What the screens share: which screen is up (Screen), what a tap asks the
+// app to do (NavAction), and the connection as the pads' status shows it
+// (PadLink).
+
 #include <cstdint>
 
 // What a screen asks the app to do when something on it is tapped.

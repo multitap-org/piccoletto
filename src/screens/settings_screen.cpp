@@ -1,3 +1,7 @@
+// SETTINGS' screen: one column of settings, drag to scroll, THEME's list
+// (settings_screen.h). It writes the AppSettings it is given; the app saves
+// them when the screen is left.
+
 #include "settings_screen.h"
 
 #include <cmath>

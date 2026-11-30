@@ -1,3 +1,6 @@
+// REMOTE PLAY's screen: where the picture goes and the pad under or over it
+// (remote_play_screen.h). Drawing only.
+
 #include "remote_play_screen.h"
 
 #include <cmath>

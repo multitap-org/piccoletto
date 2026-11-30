@@ -1,3 +1,6 @@
+// The quick menu over GAMEPAD and REMOTE PLAY (quick_menu.h): its arrow, its
+// sidebar and what was picked in it.
+
 #include "quick_menu.h"
 
 #include <cmath>
