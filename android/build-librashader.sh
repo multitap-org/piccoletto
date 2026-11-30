@@ -40,9 +40,10 @@ mkdir -p "$out"
 cat > "$out/clang-android" <<EOF
 #!/bin/sh
 # Linking the library: libc++abi too (the static libc++ needs it; cc-rs only
-# asks for libc++_static).
+# asks for libc++_static), and 16 KB page alignment (Android 15+ devices with
+# 16 KB pages refuse a 4 KB-aligned library; target 35).
 case " \$* " in
-    *" -shared "*) exec "$MULTITAP_LLVM_ROOT/bin/clang" "\$@" --target=aarch64-linux-android$MIN_API --sysroot="$sysroot" -fuse-ld=lld -L"$unwind_dir" -lc++abi ;;
+    *" -shared "*) exec "$MULTITAP_LLVM_ROOT/bin/clang" "\$@" --target=aarch64-linux-android$MIN_API --sysroot="$sysroot" -fuse-ld=lld -L"$unwind_dir" -Wl,-z,max-page-size=16384 -lc++abi ;;
 esac
 exec "$MULTITAP_LLVM_ROOT/bin/clang" "\$@" --target=aarch64-linux-android$MIN_API --sysroot="$sysroot" -fuse-ld=lld -L"$unwind_dir"
 EOF
