@@ -266,7 +266,9 @@ void publish_web_state(App* app)
     web_shell_string(web, "refusal", hosts->link == LinkStatus::failed ? hosts_failure_text(hosts) : "");
     web_shell_int(web, "ping_ms", link.ping_ms);
     web_shell_number(web, "loss", static_cast<double>(link.loss));
-    web_shell_int(web, "port", hosts_pad_port(hosts));
+    // The port from 0, -1 = none, as guest.port below (hosts_pad_port counts
+    // from 1 with 0 = none, for the LEDs): the page adds 1 to show it.
+    web_shell_int(web, "port", hosts_pad_port(hosts) - 1);
     web_shell_bool(web, "streaming", link.streaming);
     web_shell_int(web, "fps", link.fps);
     web_shell_int(web, "kbps", link.kbps);
