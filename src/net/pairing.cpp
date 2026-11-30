@@ -260,7 +260,26 @@ void pairing_reset(Pairing* pairing)
     pairing->internet = false;
     pairing->entered = false;
     pairing->name.clear();
-    pairing->host = -1;
+    pairing->has_host = false;
+    std::memset(pairing->host_key, 0, sizeof(pairing->host_key));
+}
+
+// Where the host just paired is in hosts.known now; -1 when there is none or
+// it is gone (forgotten before DONE).
+int32_t pairing_host_index(const Pairing* pairing, const Hosts* hosts)
+{
+    if (!pairing->has_host)
+    {
+        return -1;
+    }
+    for (size_t i = 0; i < hosts->known.size(); i++)
+    {
+        if (std::memcmp(hosts->known[i].key, pairing->host_key, NET_KEY_SIZE) == 0)
+        {
+            return static_cast<int32_t>(i);
+        }
+    }
+    return -1;
 }
 
 // What the list's `row` is now: a device that can be paired, ENTER A CODE (the
@@ -311,7 +330,13 @@ PairingFollowed pairing_follow(Pairing* pairing, Hosts* hosts)
     if (hosts->pair == PairStatus::paired)
     {
         pairing->step = PairStep::done;
-        pairing->host = hosts->paired_index;
+        // Held by its key: the list may change before DONE.
+        int32_t index = hosts->paired_index;
+        pairing->has_host = index >= 0 && index < static_cast<int32_t>(hosts->known.size());
+        if (pairing->has_host)
+        {
+            std::memcpy(pairing->host_key, hosts->known[static_cast<size_t>(index)].key, NET_KEY_SIZE);
+        }
         hosts->pair = PairStatus::idle;
     }
     if (hosts->pair == PairStatus::failed && pairing->last != PairStatus::failed)

@@ -458,7 +458,7 @@ int main(int argc, char** argv)
         Pairing pairing;
         pairing.beacon = "a.beacon";
         pairing_reset(&pairing);
-        check(pairing.step == PairStep::list && pairing.host == -1 && pairing.beacon == "a.beacon",
+        check(pairing.step == PairStep::list && pairing_host_index(&pairing, hosts) == -1 && pairing.beacon == "a.beacon",
               "pairing: reset is the list, the link's beacon stays");
         PairingFollowed followed = pairing_follow(&pairing, hosts);
         check(!followed.back_to_list && !followed.type_again && pairing.step == PairStep::list, "pairing: nothing to follow");
@@ -483,9 +483,24 @@ int main(int argc, char** argv)
         // Paired: done, with the new host; hosts.pair is taken.
         pairing.step = PairStep::typing;
         hosts->pair = PairStatus::paired;
-        hosts->paired_index = 0;
+        KnownHost known_a;
+        known_a.key[0] = 1;
+        KnownHost known_b;
+        known_b.key[0] = 2;
+        hosts->known.push_back(known_a);
+        hosts->known.push_back(known_b);
+        hosts->paired_index = 1;
         followed = pairing_follow(&pairing, hosts);
-        check(pairing.step == PairStep::done && pairing.host == 0 && hosts->pair == PairStatus::idle, "pairing: paired is done");
+        check(pairing.step == PairStep::done && pairing_host_index(&pairing, hosts) == 1 && hosts->pair == PairStatus::idle,
+              "pairing: paired is done");
+        // The list changes before DONE: the new host is found by its key.
+        KnownHost newcomer;
+        newcomer.key[0] = 3;
+        hosts->known.insert(hosts->known.begin(), newcomer);
+        check(pairing_host_index(&pairing, hosts) == 2, "pairing: the new host is found by its key after the list moved");
+        hosts->known.erase(hosts->known.begin() + 2);
+        check(pairing_host_index(&pairing, hosts) == -1, "pairing: a host forgotten before DONE is none");
+        hosts->known.clear();
         // Back to the list stops what was running.
         pairing_back_to_list(&pairing, hosts);
         check(pairing.step == PairStep::list && !pairing.internet && pairing.name.empty() && hosts->pair == PairStatus::idle,

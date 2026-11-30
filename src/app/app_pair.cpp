@@ -110,10 +110,10 @@ void pair_view(App* app, PairView* view, PairLists* lists)
     view->code_ready = hosts->pair_code_needed || (app->pair.pairing.internet && hosts->pair != PairStatus::busy);
     view->checking = app->pair.pairing.entered && hosts->pair == PairStatus::busy && !hosts->pair_code_needed;
     view->wrong = hosts->pair_code_needed && hosts->pair_retry;
-    if (app->pair.pairing.step == PairStep::done && app->pair.pairing.host >= 0 &&
-        app->pair.pairing.host < static_cast<int32_t>(hosts->known.size()))
+    int32_t paired = pairing_host_index(&app->pair.pairing, hosts);
+    if (app->pair.pairing.step == PairStep::done && paired >= 0)
     {
-        const KnownHost* host = &hosts->known[static_cast<size_t>(app->pair.pairing.host)];
+        const KnownHost* host = &hosts->known[static_cast<size_t>(paired)];
         caps_label(host->granted, &app->pair.granted);
         view->done_name = host->name.c_str();
         view->done_kind = kind_label(host->kind);
@@ -211,7 +211,7 @@ NavAction pair_tap(App* app, PairTap tap, int32_t found_count)
         break;
     case PairTap::done:
     {
-        int32_t index = app->pair.pairing.host;
+        int32_t index = pairing_host_index(&app->pair.pairing, hosts);
         if (app->pair.screen.mode == PairMode::code)
         {
             // The device that typed our code, by its key (the list may have moved).
