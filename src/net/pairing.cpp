@@ -124,6 +124,10 @@ void code_update(Hosts* hosts)
     }
     bool done = false;
     NetAccessEvent event;
+    // The listener's thread adds to the queue under the service's lock, so
+    // taking from it needs the lock too (net_service.h: "Locked"). One lock
+    // around the loop: the mutex isn't recursive.
+    net_service_lock(&hosts->code_service);
     while (net_service_next(&hosts->code_service, &event))
     {
         switch (event.type)
@@ -132,14 +136,12 @@ void code_update(Hosts* hosts)
             hosts->code = CodeStatus::chosen;
             hosts->code_host = event.info.name;
             hosts->code_kind = event.info.kind;
-            net_service_lock(&hosts->code_service);
             if (event.device >= 0 &&
                 static_cast<size_t>(event.device) < hosts->code_service.access.trust.devices.size())
             {
                 std::memcpy(hosts->code_key, hosts->code_service.access.trust.devices[static_cast<size_t>(event.device)].key,
                             NET_KEY_SIZE);
             }
-            net_service_unlock(&hosts->code_service);
             SDL_Log("Network: %s typed our code: paired", event.info.name);
             break;
         case NetAccessEventType::granted:
@@ -164,14 +166,13 @@ void code_update(Hosts* hosts)
             done = true;
             break;
         case NetAccessEventType::pairing_requested:
-            net_service_lock(&hosts->code_service);
             net_access_refuse_pairing(&hosts->code_service.access, event.peer);
-            net_service_unlock(&hosts->code_service);
             break;
         default:
             break;
         }
     }
+    net_service_unlock(&hosts->code_service);
     if (done)
     {
         net_service_stop(&hosts->code_service);
