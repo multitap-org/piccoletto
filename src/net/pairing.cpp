@@ -166,6 +166,15 @@ void code_update(Hosts* hosts)
             hosts->code_error = "THE CODE TIMED OUT";
             done = true;
             break;
+        case NetAccessEventType::code_ended:
+            // Too many wrong guesses at the shown code in total (multitap-net
+            // ends it: NET_PAIR_SHOWN_CODE_MAX_FAILURES): it's gone; RETRY
+            // shows a new one.
+            hosts->code = CodeStatus::failed;
+            hosts->code_error = "TOO MANY WRONG CODES";
+            done = true;
+            SDL_Log("Network: our code was ended after too many wrong guesses");
+            break;
         case NetAccessEventType::pairing_requested:
             net_access_refuse_pairing(&hosts->code_service.access, event.peer);
             break;

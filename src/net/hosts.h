@@ -161,7 +161,7 @@ enum class CodeStatus
     showing,   // `code` is up, waiting for a device to type it
     chosen,    // a device typed it: paired, waiting for what it grants (`code_host`)
     paired,    // `code_granted` is what it lets us use
-    failed,    // `code_error` says why (timed out, no network)
+    failed,    // `code_error` says why (timed out, too many wrong codes, no network)
 };
 
 enum class LinkStatus
