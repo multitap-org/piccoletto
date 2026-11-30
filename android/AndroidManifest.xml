@@ -40,7 +40,7 @@
 
         <!-- No screenOrientation: SDL asks for "full user" (the screen follows
              the phone, unless the system's rotation lock is on) and ROTATE
-             locks it to the other side (see rotate() in src/app/main.cpp).
+             locks it to the other side (see rotate() in src/app/app_nav.cpp).
              configChanges: SDL handles turning and resizing itself, the
              activity isn't restarted. -->
         <activity android:name=".PiccolettoActivity"

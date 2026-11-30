@@ -7,12 +7,12 @@
 // bridge:
 //
 //   page -> app   piccoletto_web_command(command, a, b, text): queued here,
-//                 run by main.cpp at the start of the next frame through its
+//                 run by app_web.cpp at the start of the next frame through its
 //                 own go_to / handle_action (one path for both UIs);
 //                 piccoletto_web_pad(bits): the HTML touch pad, as RetroPad
 //                 bits (merged with the real gamepads like the touch pad).
 //   app -> page   piccoletto_web_state(): the app's state as JSON, written
-//                 by main.cpp into a fixed buffer every frame.
+//                 by app_web.cpp into a fixed buffer every frame.
 //
 // Natively the bridge is compiled but never active.
 
@@ -74,7 +74,7 @@ struct WebShell
     char            published[WEB_SHELL_STATE_SIZE] = {};   // the last whole state, what the page reads
 };
 
-// The bridge's exported functions talk to this one (main.cpp's App's).
+// The bridge's exported functions talk to this one (the one in App, app.h).
 void web_shell_attach(WebShell* shell);
 
 // The next command the page queued, oldest first. False when none is left.

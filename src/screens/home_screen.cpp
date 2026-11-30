@@ -10,7 +10,7 @@
 constexpr float MARGIN        = 8.0f;
 constexpr float CARD_PADDING  = 10.0f;
 constexpr float MAIN_BUTTON   = 36.0f;   // GAMEPAD
-constexpr float SMALL_BUTTON  = 28.0f;   // REMOTE PLAY, DEVICES
+constexpr float SMALL_BUTTON  = 28.0f;   // REMOTE PLAY
 constexpr float BUTTON_GAP    = 4.0f;
 constexpr float LAMP          = TOUCH_UI_LAMP;
 constexpr float TAB_WIDTH     = 14.0f;   // landscape: the sidebar's tab at the right edge
@@ -19,8 +19,6 @@ constexpr float SIDEBAR_MAX   = 0.8f;    // of the screen's width (landscape) or
 constexpr float SIDEBAR_CARD  = 64.0f;   // a host's column card
 constexpr float REFRESH_SIZE  = 24.0f;   // the bandwidth's refresh by the host's name
 
-// A light and a status word ("ONLINE"), the light level with the letters
-// (rows 2..6 of the font's cell).
 // The word under a host's lamp: on the LAN now, across the internet (its
 // beacon: whether it's there shows when connecting), or neither.
 static const char* status_word(const HomeHost* host)
@@ -32,6 +30,8 @@ static const char* status_word(const HomeHost* host)
     return host->internet ? "INTERNET" : "OFFLINE";
 }
 
+// A light and a status word ("ONLINE"), the light level with the letters
+// (rows 2..6 of the font's cell).
 static void draw_status(const TouchUi* ui, float x, float y, bool online, const char* word)
 {
     const RetroUiPalette* palette = &ui->palette;
@@ -158,7 +158,7 @@ static NavAction draw_card(const TouchUi* ui, const HomeHost* host, float x, flo
     return action;
 }
 
-// The card's height for a host: its text and buttons, at least `minimum`.
+// The card's height for a host: its text and buttons.
 static float card_height(const TouchUi* ui, const HomeHost* host)
 {
     float text = CARD_PADDING + touch_ui_text_height(ui, TouchText::normal) + 10.0f + touch_ui_text_height(ui, TouchText::big) +

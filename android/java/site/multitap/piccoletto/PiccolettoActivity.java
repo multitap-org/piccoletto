@@ -44,7 +44,7 @@ public class PiccolettoActivity extends SDLActivity {
     //   adb shell am start -S -n site.multitap.piccoletto/.PiccolettoActivity --es args "--screen gamepad"
     // Opened from piccoletto://pair: --pair-link (a link naming a piccolo and
     // its beacon; not used for pairing since 2026-11-22, kept for the links to
-    // come: main.cpp's open_link).
+    // come: app_nav.cpp's open_link).
     @Override
     protected String[] getArguments() {
         ArrayList<String> list = new ArrayList<String>();
@@ -66,7 +66,7 @@ public class PiccolettoActivity extends SDLActivity {
     }
 
     // Already running (singleInstance): the link reaches the app as dropped
-    // text (SDL_EVENT_DROP_FILE; main.cpp's open_link).
+    // text (SDL_EVENT_DROP_FILE; app_nav.cpp's open_link).
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
@@ -81,7 +81,7 @@ public class PiccolettoActivity extends SDLActivity {
     }
 
     // SEND CODE (PAIR across the internet): Android's share sheet with the
-    // code, to get it to whoever sits at the piccolo. Called from main.cpp
+    // code, to get it to whoever sits at the piccolo. Called from app_pair.cpp
     // through JNI on SDL's thread; the chooser opens on the UI thread.
     public void shareText(final String text) {
         runOnUiThread(new Runnable() {

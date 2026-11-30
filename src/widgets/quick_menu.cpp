@@ -10,10 +10,10 @@
 #include "pixel_font_imgui.h"
 #include "shader_presets.h"
 
-// Retro pixels (2 dp each on a phone).
 // Of the screen's width (Andrés): half in landscape, nearly all of it in portrait.
 constexpr float MENU_SHARE_LANDSCAPE = 0.5f;
 constexpr float MENU_SHARE_PORTRAIT  = 0.9f;
+// Retro pixels (2 dp each on a phone).
 constexpr float MENU_PADDING   = 7.0f;
 constexpr float MENU_GAP       = 4.0f;
 constexpr float ROW_LANDSCAPE  = 17.0f;    // 34 dp: the landscape screen is only 195 tall

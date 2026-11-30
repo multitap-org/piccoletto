@@ -3,8 +3,8 @@
 // GAMEPAD: the phone as a controller for the host. piccolo's pad picture at
 // phone size: portrait = a header line and the pad below; landscape = the
 // pad picture's own shape (shoulders on top, the body below). The pad's
-// groups can be moved and resized (EDIT LAYOUT).
-// Not sending anything yet (no networking).
+// groups can be moved and resized (EDIT LAYOUT). What is held goes to the
+// host from the app (send_pad), not from here.
 
 #include <cstdint>
 

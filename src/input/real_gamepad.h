@@ -8,8 +8,8 @@
 //
 // Every connected gamepad counts, their presses together. Devices SDL takes
 // for gamepads that aren't are left out: the known ones by SDL's ignore list
-// (main.cpp: the SHIELD's "virtual-search"), any without face buttons here. The same ones drive ImGui's gamepad navigation on the other
-// screens (main.cpp hands them to the ImGui backend). Mapped by
+// (the SHIELD's "virtual-search"), any without face buttons here. The same ones drive ImGui's gamepad navigation on the other
+// screens (app_input.cpp hands them to the ImGui backend). Mapped by
 // position to piccolo's pad picture (SNES names): A right, B bottom, X top,
 // Y left; HOTKEY is the guide button.
 

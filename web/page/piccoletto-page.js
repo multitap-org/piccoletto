@@ -34,7 +34,7 @@ async function piccoletto_page_fullscreen() {
   }
 }
 
-// ROTATE (main.cpp's rotate): lock the screen to the other side. Browsers
+// ROTATE (app_nav.cpp's rotate): lock the screen to the other side. Browsers
 // only lock in full screen, and only on phones; elsewhere nothing turns.
 async function piccoletto_page_rotate(orientation) {
   await piccoletto_page_fullscreen();

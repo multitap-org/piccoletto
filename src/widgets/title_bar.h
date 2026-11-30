@@ -1,10 +1,10 @@
 #pragma once
 
-// The title bar's icons, top right, in the same place on HOME, GAMEPAD and
-// REMOTE PLAY (Andrés, 2026-11-19): + (PAIR A DEVICE, with how many
-// unpaired devices were found), rotate, ☰. On the pads + is shown but off.
-// The left side is the screen's: the name on HOME (a logo later), the back
-// arrow on every other screen (Andrés: leaving never needs the ☰).
+// HOME's title bar icons, top right: + (PAIR A DEVICE, with how many unpaired
+// devices were found), rotate, ☰. The left side is the screen's (the name on
+// HOME). And the pads' status in the bottom left corner of GAMEPAD and REMOTE
+// PLAY: the port's LEDs and the ping. (The pads have no title bar: the quick
+// menu's arrow is theirs, quick_menu.h.)
 
 #include <cstdint>
 

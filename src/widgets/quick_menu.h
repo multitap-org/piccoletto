@@ -11,7 +11,7 @@
 //
 // Opened by the see-through arrow at the top right (quick_menu_arrow, drawn
 // by the pads instead of the title bar) or by holding START on a gamepad
-// (main.cpp; START reaches the host meanwhile, so the game may pause, which
+// (app_input.cpp; START reaches the host meanwhile, so the game may pause, which
 // fits a menu opening).
 
 #include <cstdint>

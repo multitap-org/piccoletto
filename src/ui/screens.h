@@ -8,7 +8,7 @@ enum class NavAction
 {
     none,
     home,          // back to HOME
-    menu,          // open the ☰ sheet
+    menu,          // the ☰: SETTINGS on HOME, the quick menu open / closed on the pads
     rotate,        // turn the screen (portrait <-> landscape)
     pair,
     gamepad,
