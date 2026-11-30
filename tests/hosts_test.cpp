@@ -82,6 +82,10 @@ struct Pump
     std::string      first_code;         // the code the first request of a pairing showed
     std::string      last_code;          // and the last one
     std::string      to_type;            // shown, not typed yet
+    // speed_result: what the phone made of each step (piccolo shows it).
+    uint32_t         speed_results = 0;
+    uint32_t         result_down_kbps = 0;   // the best of each direction
+    uint32_t         result_up_kbps = 0;
 };
 
 static void host_send_devices(Pump* pump, uint32_t peer, uint32_t id)
@@ -229,9 +233,17 @@ static void pump_once(Pump* pump)
         NetRetroPadState states[NET_INPUT_HISTORY];
         uint32_t count = 0;
         uint8_t flags = 0;
+        NetSpeedResult step;
         if (event.channel == NetChannel::control && event.size > 0 && event.data[0] == NET_SPEED_REQUEST)
         {
             host_speed_request(pump, &event);
+        }
+        else if (event.channel == NetChannel::control && event.size > 0 && event.data[0] == NET_SPEED_RESULT &&
+                 net_speed_read_result(event.data, event.size, &step))
+        {
+            pump->speed_results++;
+            uint32_t* best = step.direction == NetSpeedDirection::down ? &pump->result_down_kbps : &pump->result_up_kbps;
+            *best = step.got_kbps > *best ? step.got_kbps : *best;
         }
         else if (event.channel == NetChannel::control && event.size > 0 && event.data[0] == NET_STREAM_START &&
                  net_stream_read_start(event.data, event.size, &flags))
@@ -744,6 +756,14 @@ int main(int argc, char** argv)
     end_wait(&pump, 20.0);
     check(!hosts->speed.running, "the speed test ends");
     check(!hosts->known.empty() && hosts->known[0].down_kbps > 0 && hosts->known[0].up_kbps > 0, "speeds measured");
+    // Each step's result reached the host too (its SETTINGS > NETWORK).
+    double results_end = now_seconds() + 2.0;
+    while (now_seconds() < results_end && (pump.result_down_kbps == 0 || pump.result_up_kbps == 0))
+    {
+        pump_once(&pump);
+    }
+    check(pump.speed_results >= 2 && pump.result_down_kbps > 0 && pump.result_up_kbps > 0,
+          "speed_result: the host is told what each step got, down and up");
 
     // The host changes what it grants while we're connected: told at once.
     if (access->trust.devices.size() == 1)

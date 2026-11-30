@@ -122,6 +122,15 @@ void speed_report(Hosts* hosts, const NetSpeedReport* report)
     SDL_Log("Network: speed %s asked %.0f Mbit/s, got %.1f, loss %.1f%% (%u of %u packets)",
             report->direction == NetSpeedDirection::down ? "down" : "up", SPEED_RATES_KBPS[speed->step] / 1000.0,
             kbps / 1000.0, loss * 100.0, static_cast<unsigned>(received), static_cast<unsigned>(sent));
+    // The host shows it too (piccolo's SETTINGS > NETWORK): what we made of
+    // this step, as net_probe --speedtest sends it.
+    NetSpeedResult result;
+    result.direction = report->direction;
+    result.asked_kbps = SPEED_RATES_KBPS[speed->step];
+    result.got_kbps = kbps;
+    result.loss_per_mille = static_cast<uint16_t>(loss * 1000.0 + 0.5);
+    uint8_t out[32];
+    net_client_send(&hosts->net.client, NetChannel::control, out, net_speed_write_result(out, sizeof(out), &result));
     if (loss <= SPEED_MAX_LOSS && hosts->linked >= 0 && hosts->linked < static_cast<int32_t>(hosts->known.size()))
     {
         KnownHost* host = &hosts->known[static_cast<size_t>(hosts->linked)];
