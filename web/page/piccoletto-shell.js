@@ -1,6 +1,6 @@
 // piccoletto's controls in the page (Andrés, 2026-11-22: "the app remains
 // the same, the controls are outside"). The app runs as on a phone; this
-// reads its state (piccoletto_web_state, src/web_shell.h) about ten times a
+// reads its state (piccoletto_web_state, src/ui/web_shell.h) about ten times a
 // second and draws the strip, SETTINGS (a panel like piccolo's FILES), HOME's
 // card, GAMEPAD, the quick menu and the guest's card from it. Everything the
 // page does goes back as the app's own actions (piccoletto_web_command):

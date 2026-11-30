@@ -154,22 +154,40 @@ add_subdirectory(deps/common/retroui)
 # ---------------------------------------------------------------------------
 # piccoletto
 # ---------------------------------------------------------------------------
+# src/'s folders, named as piccolo's (screens/ is its windows/): files include
+# each other by name alone.
+# (src/ itself has app_icon.h and piccoletto.rc.in: hosts-common's
+# make_app_icon.py writes them there.)
+set(PICCOLETTO_SOURCE_FOLDERS
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/app"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/screens"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/widgets"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/net"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/input"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/settings"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/ui"
+)
+# What talks to the hosts, no GUI: the app and its test (below) build the same list.
+set(PICCOLETTO_NET_SOURCES
+    src/net/hosts.cpp
+)
 set(PICCOLETTO_SOURCES
-    src/main.cpp
-    src/home_screen.cpp
-    src/quick_menu.cpp
-    src/gamepad_screen.cpp
-    src/remote_play_screen.cpp
-    src/stream_view.cpp
-    src/shader_presets.cpp
-    src/pair_screen.cpp
-    src/ports_overlay.cpp
-    src/app_settings.cpp
-    src/settings_screen.cpp
-    src/title_bar.cpp
-    src/real_gamepad.cpp
-    src/hosts.cpp
-    src/web_shell.cpp
+    src/app/main.cpp
+    src/screens/home_screen.cpp
+    src/screens/pair_screen.cpp
+    src/screens/settings_screen.cpp
+    src/screens/gamepad_screen.cpp
+    src/screens/remote_play_screen.cpp
+    src/widgets/title_bar.cpp
+    src/widgets/quick_menu.cpp
+    src/widgets/ports_overlay.cpp
+    src/widgets/stream_view.cpp
+    src/input/real_gamepad.cpp
+    src/settings/app_settings.cpp
+    src/settings/shader_presets.cpp
+    src/ui/web_shell.cpp
+    ${PICCOLETTO_NET_SOURCES}
 )
 if(ANDROID)
     # Android (hosts-common's cmake/android-toolchain.cmake, android/build-apk.sh):
@@ -183,6 +201,7 @@ if(ANDROID)
 else()
     add_executable(piccoletto ${PICCOLETTO_SOURCES})
 endif()
+target_include_directories(piccoletto PRIVATE ${PICCOLETTO_SOURCE_FOLDERS})
 target_link_libraries(piccoletto PRIVATE frontend_common frontend_net retroui)
 
 set(PICCOLETTO_GENERATED "${CMAKE_CURRENT_BINARY_DIR}/generated")
@@ -261,10 +280,10 @@ endif()
 # multitap-net builds the beacon's server code only there (like its own
 # net_beacon test).
 if(MULTITAP_BUILD_TESTS AND NOT EMSCRIPTEN AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    # src/hosts.* against a host in the same process over loopback (pairing,
+    # src/net/hosts.* against a host in the same process over loopback (pairing,
     # connecting, discovery). Its scratch folder is emptied first.
-    add_executable(piccoletto_hosts_test tests/hosts_test.cpp src/hosts.cpp)
-    target_include_directories(piccoletto_hosts_test PRIVATE src)
+    add_executable(piccoletto_hosts_test tests/hosts_test.cpp ${PICCOLETTO_NET_SOURCES})
+    target_include_directories(piccoletto_hosts_test PRIVATE ${PICCOLETTO_SOURCE_FOLDERS})
     target_link_libraries(piccoletto_hosts_test PRIVATE frontend_common frontend_net)
     target_link_libraries(piccoletto_hosts_test PRIVATE retroui)   # (retropad)
     target_link_libraries(piccoletto_hosts_test PRIVATE beacon_core)   # a beacon in the test (pair links)
