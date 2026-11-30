@@ -85,6 +85,17 @@ int32_t home_hosts(const App* app, HomeHost* out)
     return count;
 }
 
+// --- FORGET -----------------------------------------------------------------
+
+// FORGET (SETTINGS, or the page): the host at `index` of hosts.known is
+// unpaired on both sides when it can be told; HOME goes back to the first.
+void forget_host(App* app, int32_t index)
+{
+    SDL_Log("FORGET: %s", app->hosts.known[static_cast<size_t>(index)].name.c_str());
+    hosts_forget(&app->hosts, index);
+    app->screens.home.selected = 0;
+}
+
 // --- This phone -------------------------------------------------------------
 
 // This phone as its hello tells it (net_pairing.h): its name, piccoletto,

@@ -19,5 +19,8 @@ bool watch_only(const App* app);
 // HOME's list
 int32_t home_hosts(const App* app, HomeHost* out);
 
+// FORGET
+void forget_host(App* app, int32_t index);
+
 // This phone
 void device_info(const App* app, NetDeviceInfo* info);

@@ -237,6 +237,46 @@ static void draw_web_screen(App* app)
     touch_ui_end_screen();
 }
 
+// What one frame's screens asked for: collected while drawing, done after it
+// (apply_taps), so nothing is sent, saved or forgotten from inside a draw.
+struct ScreenTaps
+{
+    NavAction         action = NavAction::none;
+    int32_t           forget = -1;                       // SETTINGS: FORGET this host
+    PortsOverlayMove  move;                              // DEVICES: put a device on a port
+    bool              move_example = false;              // ... in the example list (--screen devices)
+    ShaderCheckChoice answer = ShaderCheckChoice::none;  // KEEP / REVERT
+};
+
+static void apply_taps(App* app, const ScreenTaps* taps)
+{
+    if (taps->forget >= 0)
+    {
+        forget_host(app, taps->forget);
+    }
+    if (taps->move.move && taps->move_example)
+    {
+        // The example list: moved here (-1 = on no port: out of the list's ports).
+        app->screens.example_devices[static_cast<size_t>(taps->move.index)].ports =
+            static_cast<uint8_t>(taps->move.port < 0 ? 0u : 1u << taps->move.port);
+    }
+    else if (taps->move.move && taps->move.index >= 0 && taps->move.index < static_cast<int32_t>(app->hosts.devices.size()))
+    {
+        hosts_move_device(&app->hosts, &app->hosts.devices[static_cast<size_t>(taps->move.index)], taps->move.port);
+    }
+    if (taps->answer != ShaderCheckChoice::none)
+    {
+        shader_check_answer(app, taps->answer);
+    }
+    if (taps->action != NavAction::none)
+    {
+        SDL_Log("%s on %s", nav_action_name(taps->action), selected_host(app));
+    }
+    handle_action(app, taps->action);
+}
+
+// The frame's screens, top to bottom: what the pads are given, the screen
+// that is up, then what is over it. What was tapped is done last.
 void draw_screen(App* app)
 {
     if (app->web.active)
@@ -244,8 +284,8 @@ void draw_screen(App* app)
         draw_web_screen(app);
         return;
     }
+    ScreenTaps taps;
     NavAction action = NavAction::none;
-    int32_t forget = -1;
     // The pads take fingers only while nothing covers them.
     bool covered = app->nav.menu_open || app->nav.devices_open || (app->screen == Screen::home && app->screens.home.sidebar_open);
     app->ui.fingers = covered ? nullptr : &app->input.fingers;
@@ -296,13 +336,7 @@ void draw_screen(App* app)
                 names[i] = shown[i].name;
             }
             action = settings_screen_draw(&app->screens.settings, &app->ui, &app->settings, PICCOLETTO_VERSION, names, shown_count,
-                                          &forget);
-            if (forget >= 0)
-            {
-                SDL_Log("FORGET: %s", names[forget]);
-                hosts_forget(&app->hosts, forget);
-                app->screens.home.selected = 0;
-            }
+                                          &taps.forget);
             break;
         }
     }
@@ -351,18 +385,9 @@ void draw_screen(App* app)
         touch_ui_end_screen();
         bool known = false;
         std::vector<NetDevice>* list = ports_list(app, &known);
-        PortsOverlayMove move;
-        NavAction board = ports_overlay_draw_board(&app->screens.ports, &app->ui, SDL_GetTicks(), list, known, &move);
+        NavAction board = ports_overlay_draw_board(&app->screens.ports, &app->ui, SDL_GetTicks(), list, known, &taps.move);
         action = board != NavAction::none ? board : action;
-        if (move.move && list == &app->screens.example_devices)
-        {
-            // The example list: moved here (-1 = on no port: out of the list's ports).
-            (*list)[static_cast<size_t>(move.index)].ports = static_cast<uint8_t>(move.port < 0 ? 0u : 1u << move.port);
-        }
-        else if (move.move && move.index >= 0 && move.index < static_cast<int32_t>(app->hosts.devices.size()))
-        {
-            hosts_move_device(&app->hosts, &app->hosts.devices[static_cast<size_t>(move.index)], move.port);
-        }
+        taps.move_example = list == &app->screens.example_devices;
     }
     // The quick menu in its own window above the screen: the screen behind takes no taps.
     if (app->nav.menu_open)
@@ -398,16 +423,9 @@ void draw_screen(App* app)
     {
         ShaderCheckText words;   // (piccoletto's UI is English for now)
         const char* name = shader_preset(app->settings.shader_gl, app->settings.shader)->label;
-        ShaderCheckChoice answer = shader_check_view_draw_sheet(&app->ui, &words, name, 1e9 / app->shaders.check.measured_ns,
-                                                                display_hz(app), app->shaders.check_asked_ms, SDL_GetTicks());
-        if (answer != ShaderCheckChoice::none)
-        {
-            shader_check_answer(app, answer);
-        }
+        taps.answer = shader_check_view_draw_sheet(&app->ui, &words, name, 1e9 / app->shaders.check.measured_ns,
+                                                   display_hz(app), app->shaders.check_asked_ms, SDL_GetTicks());
     }
-    if (action != NavAction::none)
-    {
-        SDL_Log("%s on %s", nav_action_name(action), selected_host(app));
-    }
-    handle_action(app, action);
+    taps.action = action;
+    apply_taps(app, &taps);
 }

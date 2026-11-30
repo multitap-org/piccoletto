@@ -117,9 +117,7 @@ void run_web_commands(App* app)
         case WebCommand::forget:
             if (command.a >= 0 && command.a < known && !on_pads)
             {
-                SDL_Log("FORGET: %s", hosts->known[static_cast<size_t>(command.a)].name.c_str());
-                hosts_forget(hosts, command.a);
-                app->screens.home.selected = 0;
+                forget_host(app, command.a);
             }
             break;
         case WebCommand::measure:
