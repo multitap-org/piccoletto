@@ -93,6 +93,17 @@ cmake -S "$root" -B "$native" -G Ninja -DCMAKE_BUILD_TYPE="$BUILD_TYPE" \
     -DMULTITAP_BUILD_TESTS=OFF -DMULTITAP_WARNINGS_AS_ERRORS=ON >/dev/null
 cmake --build "$native" --target piccoletto
 
+# Version: piccoletto's (the build's piccoletto_version.h) as versionName; the
+# number of commits as versionCode, which only grows on one branch (CI checks
+# out the whole history for it). As piccolo's build-apk.sh.
+version_name=$(sed -n 's/^#define PICCOLETTO_VERSION "\(.*\)"$/\1/p' "$native/generated/piccoletto_version.h")
+version_code=$(git -C "$root" rev-list --count HEAD)
+if [ -z "$version_name" ] || [ -z "$version_code" ]; then
+    echo "no version (generated/piccoletto_version.h, git rev-list)" >&2
+    exit 1
+fi
+echo "piccoletto $version_name (versionCode $version_code)"
+
 echo "== java"
 rm -rf "$apk_dir"
 mkdir -p "$apk_dir/classes" "$apk_dir/dex" "$apk_dir/lib/$ABI"
@@ -149,8 +160,9 @@ if [ "$legacy" = 1 ]; then
     variant_flags="-R $apk_dir/res-legacy.zip --rename-manifest-package site.multitap.piccoletto.legacy"
 fi
 # shellcheck disable=SC2086 # $variant_flags is a list of words without spaces
+# --replace-version: the version flags only fill in a missing version otherwise.
 aapt2 link --manifest "$manifest" -I "$AAPT_ANDROID_JAR" -R "$apk_dir/res.zip" $variant_flags --auto-add-overlay \
-    -A "$apk_dir/assets" -o "$apk_dir/unaligned.apk"
+    -A "$apk_dir/assets" --replace-version --version-name "$version_name" --version-code "$version_code" -o "$apk_dir/unaligned.apk"
 cp "$native/libmain.so" "$apk_dir/lib/$ABI/libmain.so"
 # librashader (android/build-librashader.sh), loaded at run time: without it,
 # no shaders. It's arm64 and Vulkan only: never in the legacy APK.
