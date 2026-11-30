@@ -19,6 +19,11 @@
 // millisecond; remote play's stream decoded there, its audio played there);
 // the app's loop drains what it reported (hosts_update), never blocks. Every
 // hosts_* function takes the thread's lock while it uses the connection.
+// The lock guards only `net` (the client and its stream): every other member
+// of Hosts is read and written on the app's thread alone.
+//
+// One header for the app (this one), one file per topic in src/net/: Hosts'
+// members below are grouped by the file that works on them.
 //
 // Files, in piccoletto's settings folder (inside the app's own folder on
 // Android, not shared storage):
@@ -169,23 +174,55 @@ enum class LinkStatus
 
 struct Hosts
 {
+    // --- The whole (hosts.cpp): networking, this phone, the connection's service ---
     bool                   ok = false;          // networking runs (false: no identity, no socket)
     bool                   lan = false;         // LAN discovery and ENet work here (not in a browser)
-    std::string            pair_beacon;         // the beacon an internet pairing goes through ("" = the default)
     NetClientService       net;                 // the connection, on its thread (net.client under its lock)
-    NetHost                discovery;           // our own client host for discovery replies
+    NetDeviceInfo          device_info;         // this phone (hosts_create)
+    std::string            identity_path;       // net_identity.cfg (the listener loads the key itself)
+    std::string            trust_path;          // net_devices.cfg
+    uint32_t               next_request = 1;    // ids for requests to the host
+
+    // --- The paired hosts and hosts.cfg (known_hosts.cpp) ---
     std::vector<KnownHost> known;               // the same order as client.trust.devices
-    FoundHost              found[HOSTS_MAX_FOUND];
-    int32_t                found_count = 0;
-    double                 next_discovery = 0.0;
+    uint32_t               known_generation = 0;   // the device file's generation `known` was built from
     std::string            info_path;           // hosts.cfg
     SettingsFile           info;
 
+    // --- Found on the LAN (discovery.cpp) ---
+    NetHost                discovery;           // our own client host for discovery replies
+    FoundHost              found[HOSTS_MAX_FOUND];
+    int32_t                found_count = 0;
+    double                 next_discovery = 0.0;
+
+    // --- A beacon's addresses (beacon_lookup.cpp) ---
+    HostsResolve           resolve;             // the beacon being looked up (not in a browser)
+
+    // --- The connection to one host (host_link.cpp) ---
+    LinkStatus             link = LinkStatus::idle;
+    int32_t                linked = -1;         // the known host connecting / connected
+    NetAddress             connecting_to;       // the address of the connection running (kept when it's ready)
+    bool                   connect_pending = false;     // `linked` is connected to once the last connection has closed
+    bool                   lan_failed = false;  // this connection's LAN try got no answer: the beacon next
+    NetClientRefusal       refusal = NetClientRefusal::none;
+    bool                   has_stats = false;   // `stats` is the ready connection's
+    NetLinkStats           stats;
+    double                 next_stats = 0.0;    // when to read them again (every 5 s)
+    int32_t                pending_unpair = -1; // FORGET: connecting to tell this host, then forget it
+
+    // --- The speed test and HOME's refresh (speed_test.cpp) ---
+    HostsSpeedTest         speed;
+    bool                   measure_wanted = false;  // run the speed test when this connection is ready (HOME's refresh)
+    bool                   measure_only = false;    // connected only for that: leave once it's done
+
+    // --- Pairing (pairing.cpp) ---
     PairStatus             pair = PairStatus::idle;
     int32_t                paired_index = -1;
     bool                   pair_code_needed = false;   // the device popped its code up: type it
     bool                   pair_retry = false;         // ... a new one: the last was wrong
     NetDeviceInfo          pair_host;                  // what the device said about itself (name, kind)
+    std::string            pair_beacon;         // the beacon an internet pairing goes through ("" = the default)
+    bool                   refusal_still_known = false;   // pairing failed because the host still lists this phone
     // GENERATE PAIRING CODE: a listener of our own while the code is up.
     CodeStatus             code = CodeStatus::idle;
     char                   code_digits[NET_PAIR_CODE_DIGITS + 1] = {};
@@ -196,34 +233,15 @@ struct Hosts
     const char*            code_error = "";
     bool                   code_running = false;   // `code_service` runs
     NetService             code_service;
-    std::string            identity_path;       // net_identity.cfg (the listener loads the key itself)
-    std::string            trust_path;          // net_devices.cfg
-    NetDeviceInfo          device_info;         // this phone (hosts_create)
-    uint32_t               known_generation = 0;   // the device file's generation `known` was built from
-    LinkStatus             link = LinkStatus::idle;
-    int32_t                linked = -1;         // the known host connecting / connected
-    NetAddress             connecting_to;       // the address of the connection running (kept when it's ready)
-    bool                   connect_pending = false;     // `linked` is connected to once the last connection has closed
-    bool                   lan_failed = false;  // this connection's LAN try got no answer: the beacon next
-    HostsResolve           resolve;             // the beacon being looked up (not in a browser)
-    HostsSpeedTest         speed;
-    bool                   has_stats = false;   // `stats` is the ready connection's
-    NetLinkStats           stats;
-    double                 next_stats = 0.0;    // when to read them again (every 5 s)
-    int32_t                pending_unpair = -1; // FORGET: connecting to tell this host, then forget it
-    NetRetroPadSender      pad_sender;          // this phone's pad 0, to the connected host
-    int8_t                 pad_port = -1;       // the port pad 0 plays on there (controllers), -1 = none
-    bool                   controllers_known = false;   // the host has said where our pads play (pad_port is real)
-    uint32_t               next_request = 1;    // ids for requests to the host
-    bool                   measure_wanted = false;  // run the speed test when this connection is ready (HOME's refresh)
-    bool                   measure_only = false;    // connected only for that: leave once it's done
-    bool                   game_known = false;  // the host has said whether a game runs (game_state)
-    NetGameState           game;
+
+    // --- REMOTE PLAY and the host's game (remote_stream.cpp) ---
     uint8_t                stream_flags = 0;    // remote play wanted (NET_STREAM_WANT_*): asked for once ready
     NetStreamTuning        tuning;              // how the host should run while we stream (the pacing)
     bool                   tuning_wanted = false;
     NetStreamTuning        tuning_result;       // what the host applies (stream_tuning_result)
     bool                   has_tuning_result = false;
+    bool                   game_known = false;  // the host has said whether a game runs (game_state)
+    NetGameState           game;
     // GO HEADLESS (Andrés): this phone took the game, piccolo's window is
     // hidden (headless_state). Ends with the stream or the connection.
     bool                   headless_on = false;      // the host runs headless
@@ -232,24 +250,28 @@ struct Hosts
     // its action list (sent when connected and whenever it changes).
     bool                   pause_offered = false;
     uint32_t               pause_causes = 0;         // NET_PAUSE_* (net_settings.h): USER is the toggle
+
+    // --- This phone's pad and DEVICES (host_ports.cpp) ---
+    NetRetroPadSender      pad_sender;          // this phone's pad 0, to the connected host
+    int8_t                 pad_port = -1;       // the port pad 0 plays on there (controllers), -1 = none
+    bool                   controllers_known = false;   // the host has said where our pads play (pad_port is real)
     // DEVICES (SETTINGS granted): who plays on the host's ports. Asked for once
     // (hosts_request_devices); the host sends the list again whenever it changes.
     bool                   devices_wanted = false;
     bool                   devices_known = false;
     std::vector<NetDevice> devices;
-    NetClientRefusal       refusal = NetClientRefusal::none;
-    // A guest whose host ended the session after it had joined (a game or
-    // core change, the game stopping, STOP REMOTE PLAY): not a failure to
-    // join, so the guest card says the host ended the stream.
-    bool                   guest_ended = false;
-    bool                   refusal_still_known = false;   // pairing failed because the host still lists this phone
-    // Guest links.
+
+    // --- A guest link (guest_link.cpp) ---
     bool                   has_guest = false;   // a guest link is set (hosts_set_guest)
     KnownHost              guest_host;          // its host, as the screens see it (GAMEPAD, REMOTE PLAY)
     NetGuestLink           guest_link;
     std::string            guest_beacon;        // the link's beacon ("" = the default)
     NetGuestLevel          guest_level = NetGuestLevel::watch;   // what the host gives us now
     uint8_t                guest_port = NET_GUEST_NO_PORT;       // the port our pad plays on there
+    // A guest whose host ended the session after it had joined (a game or
+    // core change, the game stopping, STOP REMOTE PLAY): not a failure to
+    // join, so the guest card says the host ended the stream.
+    bool                   guest_ended = false;
 };
 
 // `settings_dir`: where the files above go; `info`: this phone (its name,
