@@ -48,6 +48,27 @@ static void add(RealGamepad* pads, SDL_JoystickID id)
             static_cast<int>(SDL_GetGamepadType(gamepad)), SDL_GamepadHasAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTX) ? 1 : 0);
 }
 
+// A removed pad's seat is free: SDL sent no ADDED event for a pad that
+// arrived while the four were taken, so the connected ones are looked at now
+// and the first that isn't open and passes add's filter takes the seat.
+static void fill_free_seats(RealGamepad* pads, SDL_JoystickID removed)
+{
+    int32_t connected = 0;
+    SDL_JoystickID* ids = SDL_GetGamepads(&connected);
+    if (ids == nullptr)
+    {
+        return;
+    }
+    for (int32_t i = 0; i < connected && pads->count < REAL_GAMEPAD_MAX; i++)
+    {
+        if (ids[i] != removed)
+        {
+            add(pads, ids[i]);   // (does nothing for one already open)
+        }
+    }
+    SDL_free(ids);
+}
+
 static void remove(RealGamepad* pads, SDL_JoystickID id)
 {
     for (int32_t i = 0; i < pads->count; i++)
@@ -65,6 +86,7 @@ static void remove(RealGamepad* pads, SDL_JoystickID id)
         }
         pads->count--;
         pads->changed = true;
+        fill_free_seats(pads, id);
         return;
     }
 }
