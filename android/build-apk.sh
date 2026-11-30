@@ -116,7 +116,12 @@ find "$root/deps/SDL/android-project/app/src/main/java" "$here/java" -name '*.ja
 
 echo "== dex"
 find "$apk_dir/classes" -name '*.class' > "$apk_dir/classes.txt"
-"$JAVA_HOME/bin/java" -cp "$D8_JAR" com.android.tools.r8.D8 --debug --min-api "$MIN_API" \
+# --release for a release build (CI), --debug otherwise (keeps what a debugger needs).
+dex_mode=--debug
+if [ "$BUILD_TYPE" = Release ]; then
+    dex_mode=--release
+fi
+"$JAVA_HOME/bin/java" -cp "$D8_JAR" com.android.tools.r8.D8 "$dex_mode" --min-api "$MIN_API" \
     --lib "$ANDROID_JAR" --output "$apk_dir/dex" @"$apk_dir/classes.txt"
 
 echo "== package"
