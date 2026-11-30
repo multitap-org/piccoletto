@@ -1,5 +1,5 @@
-// piccoletto: piccolo's companion app. For now: the window,
-// the theme and every screen with placeholder data; no networking yet.
+// piccoletto: piccolo's companion app (a pad, remote play and the devices'
+// ports for the piccolos it is paired with; it runs no games itself).
 
 #include <cstdlib>
 #include <cstring>
@@ -702,9 +702,10 @@ static void go_back(App* app)
 }
 
 // A link naming a piccolo (net_pair_link.h: the Android intent, a dropped
-// text, the browser's '#'). Not used for pairing since 2026-11-22 (the phone
-// shows its code); kept for the links to come (Andrés: a game to join). For
-// now it opens PAIR, and its beacon is the one INTERNET goes through.
+// text, the browser's '#'). A guest link opens REMOTE PLAY on its game. A
+// pair link no longer pairs by itself (since 2026-11-22 the phone shows its
+// code): it opens PAIR, and its beacon is the one ENTER A CODE and GENERATE
+// PAIRING CODE go through.
 static void open_link(App* app, const char* link)
 {
     // A guest link (design-notes "Guest links"): straight into REMOTE PLAY,
@@ -765,13 +766,13 @@ static void handle_events(App* app)
     }
 }
 
+constexpr uint64_t BACK_HOLD_MS = 1000;    // the pads: goes to HOME
+constexpr uint64_t START_HOLD_MS = 1000;   // opens the quick menu
+
 // The real gamepad outside play (Andrés: the SHIELD's touch can't be used):
 // ImGui's gamepad navigation on every screen but the pads (d-pad / stick
 // move the focus, A presses, B goes back); on GAMEPAD and REMOTE PLAY the
 // gamepad plays, and holding BACK for a second goes to HOME.
-constexpr uint64_t BACK_HOLD_MS = 1000;
-constexpr uint64_t START_HOLD_MS = 1000;   // opens the quick menu
-
 static void update_gamepad_ui(App* app, uint64_t now_ms)
 {
     RealGamepad* pads = &app->gamepad;
@@ -821,12 +822,12 @@ static void update_gamepad_ui(App* app, uint64_t now_ms)
     }
 }
 
+constexpr int32_t JOIN_START_FRAMES = 6;   // about 100 ms: a tap the host can't miss
+
 // This phone's pad to the connected host, once a frame: the touch pad's
 // parts held and the real gamepads, on GAMEPAD / REMOTE PLAY while they're
 // played (not under the sheet or in EDIT LAYOUT: then nothing is held, so
 // what was held is let go).
-constexpr int32_t JOIN_START_FRAMES = 6;   // about 100 ms: a tap the host can't miss
-
 static void send_pad(App* app)
 {
     bool playing = (app->screen == Screen::gamepad || app->screen == Screen::remote_play) && !app->menu_open &&
@@ -1700,7 +1701,7 @@ static void run_web_commands(App* app)
     }
 }
 
-// The app's state for the page, once a frame (a fixed buffer: nothing allocates).
+// The app's state for the page, once a frame, written into a fixed buffer.
 static void publish_web_state(App* app)
 {
     WebShell* web = &app->web;
@@ -1848,9 +1849,11 @@ static void publish_web_state(App* app)
     }
 }
 
-// Desktop testing: --screen <name> opens on that screen, --landscape starts
-// with the window turned, --aspect W:H sets the stream's shape (4:3, 8:7,
-// 2:3 for the DS...), --edit opens GAMEPAD / REMOTE PLAY in EDIT LAYOUT.
+// Desktop testing: --screen <name> opens on that screen (main has the names
+// that are a screen with example data: pair-typing, devices...), --landscape
+// starts with the window turned, --aspect W:H sets the stream's shape (4:3,
+// 8:7, 2:3 for the DS...), --edit opens GAMEPAD / REMOTE PLAY in EDIT LAYOUT.
+// --pair-link and --join open a link (Android's intents arrive that way).
 static bool parse_screen(const char* name, Screen* screen)
 {
     static const char* const NAMES[] = {"home", "pair", "gamepad", "remote_play", "settings"};
@@ -1866,8 +1869,6 @@ static bool parse_screen(const char* name, Screen* screen)
     return false;
 }
 
-// REMOTE PLAY: the newest picture uploaded; the stream's shape, or why
-// there's no picture.
 // REMOTE PLAY's pacing (SETTINGS), applied only while it's open: the
 // picture queue, frames in flight, whether the next frame starts late. Not
 // saved anywhere; leaving puts the defaults back.
@@ -1897,6 +1898,8 @@ static void apply_pacing(App* app)
     }
 }
 
+// REMOTE PLAY: the newest picture uploaded; the stream's shape, or why
+// there's no picture.
 static void update_stream(App* app)
 {
     RemoteStream* stream = &app->stream;

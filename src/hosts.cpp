@@ -377,8 +377,6 @@ static void on_ready(Hosts* hosts, const NetClientEvent* event, NetAddress addre
     SDL_Log("Network: connected to %s (may use: %s)", host->name.c_str(), net_caps_name(host->granted).c_str());
 }
 
-// Drops a host from what hosts.cfg keeps and rebuilds the list (after the
-// client's trust list lost it: net_client_unpair, or the host unpaired us).
 // After the device file changed: the same devices in the same order get
 // their names and grants refreshed in place (what only this run knows, as
 // `measured` and `online`, stays); otherwise the list is built again (when
@@ -417,6 +415,8 @@ static void refresh_known(Hosts* hosts, bool may_rebuild)
     hosts->known_generation = hosts->net.client.trust_generation;
 }
 
+// Drops a host from what hosts.cfg keeps (after the client's trust list lost
+// it: net_client_unpair, or the host unpaired us).
 static void forget_info(Hosts* hosts, const uint8_t* key)
 {
     std::string section = key_section(key);
@@ -912,7 +912,7 @@ static void update_locked(Hosts* hosts, double now)
         {
         case NetClientEventType::none:
             break;
-        case NetClientEventType::message:   // speed test; game state, controllers: later
+        case NetClientEventType::message:
             on_message(hosts, &event);
             break;
         case NetClientEventType::ready:
@@ -1522,7 +1522,8 @@ static void send_pad_locked(Hosts* hosts, const RetroPad* pad)
     }
 }
 
-// The public ones: the connection's lock around the work.
+// The public ones whose work is a *_locked function above: the connection's
+// lock around it.
 
 bool hosts_pair(Hosts* hosts, NetAddress address)
 {

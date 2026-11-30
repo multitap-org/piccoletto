@@ -19,7 +19,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// What the page can ask for (the numbers are the page's too: piccoletto-page.js).
+// What the page can ask for (the numbers are the page's too: PICCOLETTO_CMD in piccoletto-shell.js).
 enum class WebCommand : int32_t
 {
     go = 0,               // a: the screen (Screen: 0 home, 1 pair, 2 gamepad, 3 remote_play, 4 settings)
@@ -44,7 +44,7 @@ enum class WebCommand : int32_t
     pair_mode = 19,       // a: 0 PAIR A DEVICE, 1 GENERATE PAIRING CODE (shows a code)
 };
 
-// The page pad's own buttons past the RetroPad's 16 (piccolo-pad.js: QUICK, MENU):
+// The page pad's own buttons past the RetroPad's 16 (frontends-common's web/multitap-pad.js: QUICK, MENU):
 // both open the quick menu here.
 constexpr uint32_t WEB_PAD_QUICK_BIT = 1u << 16;
 constexpr uint32_t WEB_PAD_MENU_BIT  = 1u << 17;

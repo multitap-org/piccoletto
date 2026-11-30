@@ -281,14 +281,16 @@ bool hosts_pair_enter(Hosts* hosts, const char* code);
 // sets pair_code_needed with pair_retry (type it again).
 bool hosts_pair_internet(Hosts* hosts, const char* code, const char* beacon);
 // GENERATE PAIRING CODE: shows a new code on `beacon` ("" = the default) for
-// 5 minutes (hosts->code, hosts->code_digits). False if networking is off.
+// 5 minutes (hosts->code, hosts->code_digits). False if it can't (networking
+// is off, no identity, no listener: hosts->code_error then says NO NETWORK).
 // hosts_end_code takes it down (CANCEL, leaving PAIR, DONE).
 bool hosts_show_code(Hosts* hosts, const char* beacon);
 void hosts_end_code(Hosts* hosts);
 // A link that names a host and its beacon (net_pair_link.h; the Android
-// intent, the browser's '#'): not used for pairing since 2026-11-22, kept for
-// the links to come (a game to join). Its beacon ("" = the default), the one
-// PAIR's INTERNET goes through. False if `text` isn't one.
+// intent, the browser's '#'): it no longer pairs by itself (since 2026-11-22
+// the phone shows its code); it opens PAIR. Its beacon ("" = the default),
+// the one ENTER A CODE and GENERATE PAIRING CODE go through. False if `text`
+// isn't one.
 bool hosts_link_beacon(const char* text, std::string* beacon);
 // A guest link (any form, net_guest_link_parse): the host at HOSTS_GUEST, to
 // connect to with hosts_connect. False if `text` isn't one. hosts_clear_guest
