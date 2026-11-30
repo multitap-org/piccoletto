@@ -34,5 +34,9 @@ constexpr uint32_t SPEED_RATE_COUNT = sizeof(SPEED_RATES_KBPS) / sizeof(SPEED_RA
 constexpr uint32_t SPEED_TEST_MS    = 1000;
 constexpr double   SPEED_MAX_LOSS   = 0.02;
 constexpr double   SPEED_REPORT_WAIT_SECONDS = 4.0;
+// GENERATE PAIRING CODE: once a device typed the code, how long its user
+// has to tick what it grants (its DONE) before PAIR gives up. As piccolo's
+// pairing steps (PAIRING_WAIT_MS, src/net/pairing.h there): 5 minutes.
+constexpr double   CODE_CHOSEN_SECONDS = 5.0 * 60.0;
 // The ping is read this often (Andrés: every 5 s, on both sides).
 constexpr double   STATS_SECONDS = 5.0;

@@ -434,6 +434,57 @@ static NetDeviceInfo device_info(const char* name, NetAppKind kind, NetCaps offe
     return info;
 }
 
+// The phone shows its code; a piccolo elsewhere types it and its user then
+// does nothing: the phone stays `chosen` until its deadline, then fails with
+// a reason and stops its listener. (The deadline is minutes: moved to now.)
+static void code_typed_never_ticked(Pump* pump, const std::string& root, const char* beacon_name,
+                                    const NetAddress* beacon_address)
+{
+    Hosts* hosts = pump->hosts;
+    std::string dir = root + "/never_ticks";
+    check(host_fs_make_directories(dir.c_str()), "never ticks: its folder");
+    NetKeypair identity;
+    check(net_identity_load_or_create((dir + "/identity.cfg").c_str(), &identity), "never ticks: its identity");
+    NetDeviceInfo info = device_info("BOB'S DECK", NetAppKind::piccolo, NET_CAPS_ALL, NET_CAP_SHARE | NET_CAP_SETTINGS);
+    NetClient* other = new NetClient{};
+    check(net_client_create(other, &identity, &info, (dir + "/devices.cfg").c_str()), "never ticks: its client");
+    check(hosts_show_code(hosts, beacon_name) && hosts->code == CodeStatus::showing, "never ticks: the phone shows a code");
+    for (int32_t i = 0; i < 200; i++)   // its listener registers with the beacon
+    {
+        pump_once(pump);
+    }
+    check(net_client_pair_beacon(other, beacon_address, 1, hosts->code_digits), "never ticks: the piccolo types it");
+    double end = now_seconds() + 10.0;
+    while (now_seconds() < end && hosts->code != CodeStatus::chosen)
+    {
+        pump_once(pump);
+        NetClientEvent event;
+        while (net_client_poll(other, &event))
+        {
+        }
+    }
+    check(hosts->code == CodeStatus::chosen && hosts->code_running, "never ticks: typed, waiting for what it grants");
+    check(hosts->code_deadline > now_seconds() + CODE_CHOSEN_SECONDS - 60.0, "never ticks: minutes to tick");
+    for (int32_t i = 0; i < 20; i++)
+    {
+        pump_once(pump);
+        NetClientEvent event;
+        while (net_client_poll(other, &event))
+        {
+        }
+    }
+    check(hosts->code == CodeStatus::chosen, "never ticks: still waiting before the deadline");
+    hosts->code_deadline = now_seconds() - 1.0;
+    pump_once(pump);
+    check(hosts->code == CodeStatus::failed && std::strcmp(hosts->code_error, "PAIRING TIMED OUT") == 0,
+          "never ticks: past the deadline PAIR fails, saying it timed out");
+    check(!hosts->code_running, "never ticks: the listener stopped");
+    hosts_end_code(hosts);
+    net_client_destroy(other);
+    delete other;
+    net_keypair_wipe(&identity);
+}
+
 int main(int argc, char** argv)
 {
     if (argc < 2)
@@ -1004,6 +1055,10 @@ int main(int argc, char** argv)
     pump.hosts = hosts;
     check(hosts_create(hosts, internet_dir.c_str(), &internet_info), "hosts_create again (second phone)");
     check(hosts->known.size() == 1 && hosts->known[0].beacon == beacon_name, "the beacon saved");
+
+    // GENERATE PAIRING CODE typed by a piccolo whose user never ticks (never
+    // presses DONE): PAIR doesn't wait for it forever.
+    code_typed_never_ticked(&pump, root, beacon_name, &beacon_address);
 
     // The phone's own GENERATE PAIRING CODE: a piccolo elsewhere (a client
     // here, as piccolo's FILE TRANSFER connection is) types it in its ENTER A

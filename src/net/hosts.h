@@ -161,7 +161,7 @@ enum class CodeStatus
 {
     idle,
     showing,   // `code` is up, waiting for a device to type it
-    chosen,    // a device typed it: paired, waiting for what it grants (`code_host`)
+    chosen,    // a device typed it: paired, waiting for what it grants (`code_host`) until `code_deadline`
     paired,    // `code_granted` is what it lets us use
     failed,    // `code_error` says why (timed out, too many wrong codes, no network)
 };
@@ -233,6 +233,7 @@ struct Hosts
     NetAppKind             code_kind = NetAppKind::piccolo;
     NetCaps                code_granted = 0;
     const char*            code_error = "";
+    double                 code_deadline = 0.0;   // chosen: failed (timed out) at this time (hosts_update's clock)
     bool                   code_running = false;   // `code_service` runs
     NetService             code_service;
 

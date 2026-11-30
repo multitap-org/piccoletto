@@ -531,5 +531,5 @@ void hosts_update(Hosts* hosts, double now)
     net_client_service_lock(&hosts->net);
     update_locked(hosts, now);
     net_client_service_unlock(&hosts->net);
-    code_update(hosts);
+    code_update(hosts, now);
 }

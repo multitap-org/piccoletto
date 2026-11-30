@@ -116,8 +116,11 @@ bool hosts_link_beacon(const char* text, std::string* beacon)
 // device that typed it is paired (saved by the listener in the shared device
 // file; `known` follows); what it lets us use comes once its user ticked
 // (its DONE), and the listener stops then. A device asking without our code
-// (a LAN request) is refused: piccoletto offers nothing to grant.
-void code_update(Hosts* hosts)
+// (a LAN request) is refused: piccoletto offers nothing to grant. A device
+// whose user never ticks (never presses DONE, stays connected) would keep
+// PAIR waiting until CANCEL: after CODE_CHOSEN_SECONDS it gives up. The
+// device stays paired; what it lets us use comes with the next connection.
+void code_update(Hosts* hosts, double now)
 {
     if (!hosts->code_running)
     {
@@ -135,6 +138,7 @@ void code_update(Hosts* hosts)
         {
         case NetAccessEventType::paired:
             hosts->code = CodeStatus::chosen;
+            hosts->code_deadline = now + CODE_CHOSEN_SECONDS;
             hosts->code_host = event.info.name;
             hosts->code_kind = event.info.kind;
             if (event.device >= 0 &&
@@ -183,6 +187,15 @@ void code_update(Hosts* hosts)
         }
     }
     net_service_unlock(&hosts->code_service);
+    // (The shown code can't time out any more: one code, one device, and it
+    // ended when the device typed it. This is the step after.)
+    if (hosts->code == CodeStatus::chosen && now >= hosts->code_deadline)
+    {
+        hosts->code = CodeStatus::failed;
+        hosts->code_error = "PAIRING TIMED OUT";
+        done = true;
+        SDL_Log("Network: %s never said what it lets this phone use: pairing timed out", hosts->code_host.c_str());
+    }
     if (done)
     {
         net_service_stop(&hosts->code_service);
