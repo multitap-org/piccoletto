@@ -24,8 +24,26 @@ enum class PairStep
     done,
 };
 
+// What is picked in PAIR A DEVICE's list, held by what it is and not by its
+// row: the list changes while it is shown (devices come and go), and a row
+// kept as a number would come to mean another device, or turn ENTER A CODE
+// (the row after the last device) into a device.
+enum class PairPickKind
+{
+    none,
+    device,   // the device at `address`
+    code,     // ENTER A CODE
+};
+
+struct PairPick
+{
+    PairPickKind kind = PairPickKind::none;
+    NetAddress   address;
+};
+
 struct Pairing
 {
+    PairPick    pick;                          // the list's selection, by what it is (pairing_pick_at)
     PairStatus  last     = PairStatus::idle;   // hosts.pair at the last follow (a failure goes back to the list)
     PairStep    step     = PairStep::list;
     bool        internet = false;              // typing: ENTER A CODE (else a device on this network)
@@ -44,6 +62,8 @@ struct PairingFollowed
 };
 
 void pairing_reset(Pairing* pairing);
+PairPick pairing_pick_at(const Hosts* hosts, int32_t row);
+int32_t pairing_pick_row(const Hosts* hosts, const PairPick* pick);
 PairingFollowed pairing_follow(Pairing* pairing, Hosts* hosts);
 void pairing_back_to_list(Pairing* pairing, Hosts* hosts);
 void pairing_new_try(Pairing* pairing, Hosts* hosts);

@@ -7,6 +7,7 @@
 #include "hosts_parts.h"
 #include "beacon_lookup.h"
 #include "host_link.h"
+#include "known_hosts.h"
 
 // --- PAIR A DEVICE and ENTER A CODE -----------------------------------------
 
@@ -244,12 +245,53 @@ bool hosts_show_code(Hosts* hosts, const char* beacon)
 // PAIR was opened: the list, nothing picked. (The beacon stays: a link set it.)
 void pairing_reset(Pairing* pairing)
 {
+    pairing->pick = PairPick{};
     pairing->last = PairStatus::idle;
     pairing->step = PairStep::list;
     pairing->internet = false;
     pairing->entered = false;
     pairing->name.clear();
     pairing->host = -1;
+}
+
+// What the list's `row` is now: a device that can be paired, ENTER A CODE (the
+// row after the last one), or nothing.
+PairPick pairing_pick_at(const Hosts* hosts, int32_t row)
+{
+    PairPick pick;
+    int32_t count = hosts_unpaired_count(hosts);
+    if (row >= 0 && row < count)
+    {
+        pick.kind = PairPickKind::device;
+        pick.address = hosts_unpaired(hosts, row)->address;
+    }
+    else if (row == count)
+    {
+        pick.kind = PairPickKind::code;
+    }
+    return pick;
+}
+
+// The row `pick` is on in the list as it is now; -1 when nothing is picked
+// or the device picked is no longer there.
+int32_t pairing_pick_row(const Hosts* hosts, const PairPick* pick)
+{
+    int32_t count = hosts_unpaired_count(hosts);
+    if (pick->kind == PairPickKind::code)
+    {
+        return count;
+    }
+    if (pick->kind == PairPickKind::device)
+    {
+        for (int32_t i = 0; i < count; i++)
+        {
+            if (same_address(hosts_unpaired(hosts, i)->address, pick->address))
+            {
+                return i;
+            }
+        }
+    }
+    return -1;
 }
 
 // Once a frame while PAIR is open: takes what hosts.pair reported since the

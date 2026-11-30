@@ -491,6 +491,30 @@ int main(int argc, char** argv)
               "pairing: back to the list");
         hosts->pair_host = NetDeviceInfo{};
         hosts->paired_index = -1;
+
+        // PAIR's selection is held by what it is: the list moving under it
+        // neither changes the device picked nor turns ENTER A CODE into one.
+        const char* const addresses[3] = {"10.0.0.1:1001", "10.0.0.2:1002", "10.0.0.3:1003"};
+        for (int32_t i = 0; i < 3; i++)
+        {
+            hosts->found[i] = FoundHost{};
+            check(hosts_parse_address(addresses[i], &hosts->found[i].address), "pick: an address");
+        }
+        hosts->found_count = 3;
+        PairPick second = pairing_pick_at(hosts, 1);
+        PairPick code = pairing_pick_at(hosts, 3);
+        check(second.kind == PairPickKind::device && code.kind == PairPickKind::code &&
+                  pairing_pick_at(hosts, 4).kind == PairPickKind::none && pairing_pick_at(hosts, -1).kind == PairPickKind::none,
+              "pick: a device, ENTER A CODE after the last one, nothing elsewhere");
+        hosts->found[0] = hosts->found[1];   // the first device left: the others move up
+        hosts->found[1] = hosts->found[2];
+        hosts->found_count = 2;
+        check(pairing_pick_row(hosts, &second) == 0, "pick: the device picked is found on its new row");
+        check(pairing_pick_row(hosts, &code) == 2, "pick: ENTER A CODE stays ENTER A CODE");
+        hosts->found_count = 1;
+        hosts->found[0] = hosts->found[1];
+        check(pairing_pick_row(hosts, &second) == -1, "pick: a device that left is no longer picked");
+        hosts->found_count = 0;
     }
 
     // A guest link: the host at HOSTS_GUEST, outside the paired list, never saved.

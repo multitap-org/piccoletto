@@ -62,6 +62,9 @@ static void send_code(const char* code)
 // wrong code leave behind.
 void pair_update(App* app)
 {
+    // The list may have changed since it was drawn: the selection stays on
+    // what was picked, not on its old row.
+    app->pair.screen.selected = pairing_pick_row(&app->hosts, &app->pair.pairing.pick);
     PairingFollowed followed = pairing_follow(&app->pair.pairing, &app->hosts);
     if (followed.back_to_list)
     {
@@ -228,6 +231,8 @@ NavAction pair_tap(App* app, PairTap tap, int32_t found_count)
         return NavAction::home;
     }
     }
+    // What is picked now, by what it is (the next frame's list may differ).
+    app->pair.pairing.pick = pairing_pick_at(hosts, app->pair.screen.selected);
     return NavAction::none;
 }
 
