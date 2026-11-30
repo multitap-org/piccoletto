@@ -22,6 +22,8 @@ struct App
     AppSettings    settings   = {};
     Hosts          hosts;             // the paired hosts, discovery, pairing, the connection
     bool           running    = false;
+    bool           shell_started = false;   // app_shell_create was called (app_shutdown destroys the shell)
+    bool           started    = false;   // app_startup finished (app_shutdown closes the rest)
     bool           testing    = false;   // opened with --screen: the modes stay without a host
     bool           testing_watch = false;   // --screen remote_play-watching: REMOTE PLAY as a host without GAMEPAD gives it
     WebShell       web;               // the browser: the page has the controls (web_shell.h)

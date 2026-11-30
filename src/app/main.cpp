@@ -144,22 +144,24 @@ static void app_save_on_leave(void* data, bool unloading)
 
 // --- Start and quit ---------------------------------------------------------
 
-int main(int argc, char** argv)
+// What the command line asked for (and, in the browser, the page's link).
+struct AppOptions
 {
-    SDL_Log("piccoletto %s", PICCOLETTO_VERSION);
-    app_storage_init("piccoletto");   // the browser: piccoletto's folder on OPFS
-
-    App* app = new App{};
-    web_shell_attach(&app->web);
-    // The browser: the page has the controls (web_shell.h), unless it was
-    // opened with ?ui=app (piccoletto's own screens in the canvas, as before).
-    // Elsewhere false, which is WebShell's default.
-    app->web.active = platform_page_has_controls();
-    pad_layouts_init(&app->screens.layouts);
-
-    Screen first = Screen::home;
+    Screen      first = Screen::home;
     std::string link_beacon;   // opened with a link: its beacon (open_link)
     std::string join_link;     // opened with a guest link (--join, or the browser's #join=)
+    bool        landscape = false;
+    bool        edit = false;
+    bool        open_devices = false;
+};
+
+// The testing options that are a screen with example data set that up in
+// `app` too (app->testing, PAIR's example step, THEME's list open).
+static void parse_options(App* app, int argc, char** argv, AppOptions* options)
+{
+    Screen first = Screen::home;
+    std::string link_beacon;
+    std::string join_link;
     bool landscape = false;
     bool edit = false;
     bool open_devices = false;
@@ -234,6 +236,25 @@ int main(int argc, char** argv)
             SDL_Log("Usage: piccoletto [--screen home|pair|pair-typing|pair-code|pair-paired|gamepad|remote_play|devices|settings|settings-themes] [--landscape] [--aspect W:H] [--edit] [--pair-link LINK] [--join LINK]");
         }
     }
+    options->first = first;
+    options->link_beacon = link_beacon;
+    options->join_link = join_link;
+    options->landscape = landscape;
+    options->edit = edit;
+    options->open_devices = open_devices;
+}
+
+// Everything up to the first frame: the window, the font, the files, the
+// network, the shaders, the first screen. False if piccoletto can't start
+// (no window, no font); app_shutdown then closes what was opened.
+static bool app_startup(App* app, const AppOptions* options)
+{
+    Screen first = options->first;
+    std::string link_beacon = options->link_beacon;
+    std::string join_link = options->join_link;
+    bool landscape = options->landscape;
+    bool edit = options->edit;
+    bool open_devices = options->open_devices;
 
     // A phone-shaped window on the desktop (2 window pixels per dp).
     AppShellConfig config = {};
@@ -247,14 +268,12 @@ int main(int argc, char** argv)
 
     if (!pixel_font_init())
     {
-        delete app;
-        return 1;
+        return false;
     }
+    app->shell_started = true;
     if (!app_shell_create(&app->shell, &config))
     {
-        app_shell_destroy(&app->shell);
-        delete app;
-        return 1;
+        return false;
     }
     // A build from a branch other than main has the branch in its version
     // ("0.1-piccoletto"): show it in the window title, so a test build says
@@ -266,9 +285,7 @@ int main(int argc, char** argv)
     app->ui.font = pixel_font_imgui_add();
     if (app->ui.font == nullptr)
     {
-        app_shell_destroy(&app->shell);
-        delete app;
-        return 1;
+        return false;
     }
     app_loop_prepare_window(app->shell.window);
     ImGui::GetIO().IniFilename = nullptr;   // no window layout to remember: every screen is full screen
@@ -340,17 +357,55 @@ int main(int argc, char** argv)
     }
     app->screens.editor.active = edit && (first == Screen::gamepad || first == Screen::remote_play);
     app->nav.devices_open = open_devices;
+    app->started = true;
+    return true;
+}
+
+// The one way out, after the loop or after a start that failed: closes what
+// was opened, in the order quitting always had. (The browser never gets
+// here: its page is closed; app_save_on_leave saves there.)
+static void app_shutdown(App* app)
+{
+    if (app->started)
+    {
+        go_to(app, Screen::home);   // saves what the current screen holds (settings, a layout being edited)
+        haptics_close(&app->input.haptics);
+        hosts_destroy(&app->hosts);
+        stream_view_destroy(&app->stream.view, &app->shell);
+        shader_library_unload(&app->shaders.library);
+        real_gamepad_close(&app->input.gamepad);
+    }
+    if (app->shell_started)
+    {
+        app_shell_destroy(&app->shell);
+    }
+    web_shell_attach(nullptr);   // the page's functions must not find an App that is gone
+    delete app;
+}
+
+int main(int argc, char** argv)
+{
+    SDL_Log("piccoletto %s", PICCOLETTO_VERSION);
+    app_storage_init("piccoletto");   // the browser: piccoletto's folder on OPFS
+
+    App* app = new App{};
+    web_shell_attach(&app->web);
+    // The browser: the page has the controls (web_shell.h), unless it was
+    // opened with ?ui=app (piccoletto's own screens in the canvas, as before).
+    // Elsewhere false, which is WebShell's default.
+    app->web.active = platform_page_has_controls();
+    pad_layouts_init(&app->screens.layouts);
+
+    AppOptions options;
+    parse_options(app, argc, argv, &options);
+    if (!app_startup(app, &options))
+    {
+        app_shutdown(app);
+        return 1;
+    }
     app->running = true;
     app_loop_on_leave(app_save_on_leave, app);
     app_loop_run(app_frame, app);   // the browser: never returns
-
-    go_to(app, Screen::home);   // saves what the current screen holds (settings, a layout being edited)
-    haptics_close(&app->input.haptics);
-    hosts_destroy(&app->hosts);
-    stream_view_destroy(&app->stream.view, &app->shell);
-    shader_library_unload(&app->shaders.library);
-    real_gamepad_close(&app->input.gamepad);
-    app_shell_destroy(&app->shell);
-    delete app;
+    app_shutdown(app);
     return 0;
 }
