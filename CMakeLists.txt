@@ -301,6 +301,17 @@ if(NOT ANDROID AND NOT EMSCRIPTEN)
     endif()
 endif()
 
+# The settings' name rules (a cut between characters, the host name as default)
+# and the host name the platform gives: no GUI, no network.
+if(MULTITAP_BUILD_TESTS AND NOT EMSCRIPTEN AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_executable(piccoletto_settings_test tests/settings_test.cpp
+        src/settings/piccoletto_settings.cpp src/settings/shader_presets.cpp src/platform/platform.cpp)
+    target_include_directories(piccoletto_settings_test PRIVATE ${PICCOLETTO_SOURCE_FOLDERS})
+    target_link_libraries(piccoletto_settings_test PRIVATE frontend_common retroui)
+    multitap_set_project_flags(piccoletto_settings_test)
+    add_test(NAME piccoletto_settings COMMAND piccoletto_settings_test)
+endif()
+
 # Linux only: it runs a beacon in the process (beacon_core), and
 # multitap-net builds the beacon's server code only there (like its own
 # net_beacon test).

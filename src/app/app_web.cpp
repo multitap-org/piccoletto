@@ -154,7 +154,7 @@ void run_web_commands(App* app)
         {
             // As SETTINGS takes it: capitals (piccolo shows names that way).
             char* name = app->settings.phone_name;
-            SDL_strlcpy(name, command.text, sizeof(app->settings.phone_name));   // cut to the field
+            piccoletto_settings_set_name(&app->settings, command.text);   // cut to the field, between characters
             for (char* c = name; *c != '\0'; c++)
             {
                 *c = static_cast<char>(SDL_toupper(static_cast<unsigned char>(*c)));

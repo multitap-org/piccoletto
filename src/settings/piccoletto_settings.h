@@ -2,6 +2,7 @@
 
 // piccoletto's own settings (settings/piccoletto.cfg), changed in SETTINGS.
 
+#include <cstddef>
 #include <cstdint>
 
 #include "retro_ui.h"
@@ -40,6 +41,15 @@ struct PiccolettoSettings
     bool          shader_gl       = false;                    // `shader` is in the OpenGL ES list (set before loading
                                                               // from the GPU path; not saved)
 };
+
+// `name` as this phone's, cut to the field at a character boundary (a
+// multibyte UTF-8 character is never left in half).
+void piccoletto_settings_set_name(PiccolettoSettings* settings, const char* name);
+
+// The name a phone starts with when its machine's host name is known:
+// "<HOST NAME> (PICCOLETTO)", the host name capitals, cut at its first '.' and
+// then to fit `capacity` (the suffix stays). "" when `host_name` is.
+void piccoletto_default_name(const char* host_name, char* out, size_t capacity);
 
 void piccoletto_settings_load(PiccolettoSettings* settings, const SettingsFile* file);
 void piccoletto_settings_save(const PiccolettoSettings* settings, SettingsFile* file);
