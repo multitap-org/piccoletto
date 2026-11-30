@@ -1,0 +1,156 @@
+// SDL's events, the real gamepad on the screens (navigation, the holds for
+// HOME and the quick menu), and this phone's pad sent to the host.
+
+#include "app_input.h"
+
+#include "app_hosts.h"
+#include "app_nav.h"
+
+// --- Events -----------------------------------------------------------------
+
+void handle_events(App* app)
+{
+    SDL_Event event;
+    while (SDL_PollEvent(&event))
+    {
+        bool typing = ImGui::GetIO().WantTextInput;
+        app_shell_process_event(&app->shell, &event);
+        const ImGuiIO& io = ImGui::GetIO();
+        touch_fingers_event(&app->fingers, &event, io.DisplaySize.x, io.DisplaySize.y);
+        real_gamepad_event(&app->gamepad, &event);
+        if (event.type == SDL_EVENT_QUIT)
+        {
+            app->running = false;
+        }
+        // A link handed to the app while it runs (Android: piccoletto://pair,
+        // PiccolettoActivity; the desktop: text dropped on the window).
+        if ((event.type == SDL_EVENT_DROP_TEXT || event.type == SDL_EVENT_DROP_FILE) && event.drop.data != nullptr)
+        {
+            open_link(app, event.drop.data);
+        }
+        // Escape in a text field is the field's (it stops editing).
+        if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat &&
+            (event.key.key == SDLK_AC_BACK || (event.key.key == SDLK_ESCAPE && !typing)))
+        {
+            go_back(app);
+        }
+    }
+}
+
+// --- The real gamepad outside play ------------------------------------------
+
+constexpr uint64_t BACK_HOLD_MS = 1000;    // the pads: goes to HOME
+constexpr uint64_t START_HOLD_MS = 1000;   // opens the quick menu
+
+// The real gamepad outside play (Andrés: the SHIELD's touch can't be used):
+// ImGui's gamepad navigation on every screen but the pads (d-pad / stick
+// move the focus, A presses, B goes back); on GAMEPAD and REMOTE PLAY the
+// gamepad plays, and holding BACK for a second goes to HOME.
+void update_gamepad_ui(App* app, uint64_t now_ms)
+{
+    RealGamepad* pads = &app->gamepad;
+    if (pads->changed)
+    {
+        // Only ours (devices that aren't gamepads left out) drive ImGui.
+        ImGui_ImplSDL3_SetGamepadMode(ImGui_ImplSDL3_GamepadMode_Manual, pads->open, pads->count);
+        pads->changed = false;
+    }
+    bool on_pad = (app->screen == Screen::gamepad || app->screen == Screen::remote_play) && !app->menu_open &&
+                  !app->devices_open && !app->editor.active;
+    ImGuiIO& io = ImGui::GetIO();
+    if (on_pad)
+    {
+        io.ConfigFlags &= ~ImGuiConfigFlags_NavEnableGamepad;
+        if (input_hold_update(&app->back_hold, real_gamepad_held(pads, SDL_GAMEPAD_BUTTON_BACK), now_ms, BACK_HOLD_MS))
+        {
+            SDL_Log("BACK held: HOME");
+            go_to(app, Screen::home);
+        }
+        // Holding START opens the quick menu (START reaches the host
+        // meanwhile: the game may pause, which fits a menu opening).
+        if (input_hold_update(&app->start_hold, real_gamepad_held(pads, SDL_GAMEPAD_BUTTON_START), now_ms, START_HOLD_MS))
+        {
+            SDL_Log("START held: quick menu");
+            open_menu(app);
+        }
+        return;
+    }
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
+    if (input_hold_fired(&app->back_hold) && real_gamepad_held(pads, SDL_GAMEPAD_BUTTON_BACK))
+    {
+        return;   // the BACK that just left a pad: not a press here
+    }
+    if (input_hold_fired(&app->start_hold))
+    {
+        if (real_gamepad_held(pads, SDL_GAMEPAD_BUTTON_START))
+        {
+            return;   // the START that opened the quick menu: not a press here
+        }
+        input_hold_reset(&app->start_hold);
+    }
+    input_hold_reset(&app->back_hold);
+    if (real_gamepad_pressed(pads, SDL_GAMEPAD_BUTTON_EAST) || real_gamepad_pressed(pads, SDL_GAMEPAD_BUTTON_BACK))
+    {
+        go_back(app);
+    }
+}
+
+// --- The pad to the host ----------------------------------------------------
+
+constexpr int32_t JOIN_START_FRAMES = 6;   // about 100 ms: a tap the host can't miss
+
+// This phone's pad to the connected host, once a frame: the touch pad's
+// parts held and the real gamepads, on GAMEPAD / REMOTE PLAY while they're
+// played (not under the sheet or in EDIT LAYOUT: then nothing is held, so
+// what was held is let go).
+void send_pad(App* app)
+{
+    bool playing = (app->screen == Screen::gamepad || app->screen == Screen::remote_play) && !app->menu_open &&
+                   !app->devices_open && !app->editor.active && !watch_only(app);
+    RetroPad pad;
+    if (playing)
+    {
+        pad = app->touch_pad;
+        RetroPad gamepad;
+        real_gamepad_retropad(&app->gamepad, &gamepad);
+        retropad_merge(&pad, &gamepad);
+        RetroPad keyboard;
+        real_gamepad_keyboard_retropad(ImGui::GetIO().WantTextInput, &keyboard);
+        retropad_merge(&pad, &keyboard);
+        if (app->web.active)
+        {
+            RetroPad page;   // the page's touch pad (its RetroPad bits; 16 = the quick menu, not sent)
+            page.buttons = static_cast<uint16_t>(app->web.pad_bits & 0xFFFFu);
+            retropad_merge(&pad, &page);
+        }
+    }
+    // The page pad's quick menu button: opens the menu on the press.
+    uint32_t quick = app->web.pad_bits & (WEB_PAD_QUICK_BIT | WEB_PAD_MENU_BIT);
+    if (app->web.active && quick != 0 && (app->web_pad_last & (WEB_PAD_QUICK_BIT | WEB_PAD_MENU_BIT)) == 0 &&
+        (app->screen == Screen::gamepad || app->screen == Screen::remote_play))
+    {
+        open_menu(app);
+    }
+    app->web_pad_last = app->web.pad_bits;
+    // Joining at once (Andrés): when the host says our pad isn't on a port,
+    // START is tapped for it (START joins on piccolo). Once per connection;
+    // leaving (HOME) closes it and the host unplugs the pad.
+    const Hosts* hosts = &app->hosts;
+    if (hosts->link != LinkStatus::ready)
+    {
+        app->join_sent = false;
+        app->start_frames = 0;
+    }
+    else if (playing && hosts->controllers_known && hosts->pad_port < 0 && !app->join_sent)
+    {
+        app->join_sent = true;
+        app->start_frames = JOIN_START_FRAMES;
+        SDL_Log("Network: tapping START to join a port");
+    }
+    if (app->start_frames > 0)
+    {
+        retropad_press(&pad, RetroPadButton::start);
+        app->start_frames--;
+    }
+    hosts_send_pad(&app->hosts, &pad);
+}

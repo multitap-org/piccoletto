@@ -1,0 +1,21 @@
+#pragma once
+
+// The host the modes talk to (HOME's selection, or a guest link's) and what
+// it lets this phone use; HOME's list of the paired hosts; this phone as it
+// introduces itself.
+// (app_hosts.cpp; each function's comment is at its definition.)
+
+#include "app.h"
+
+// The selected host
+bool guest_mode(const App* app);
+const char* selected_host(const App* app);
+bool selected_allows(const App* app, NetCaps cap);
+bool selected_full_access(const App* app);
+bool watch_only(const App* app);
+
+// HOME's list
+int32_t home_hosts(const App* app, HomeHost* out);
+
+// This phone
+void device_info(const App* app, NetDeviceInfo* info);

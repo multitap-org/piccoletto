@@ -174,6 +174,15 @@ set(PICCOLETTO_NET_SOURCES
 )
 set(PICCOLETTO_SOURCES
     src/app/main.cpp
+    src/app/app_hosts.cpp
+    src/app/app_files.cpp
+    src/app/app_nav.cpp
+    src/app/app_input.cpp
+    src/app/app_pair.cpp
+    src/app/app_shaders.cpp
+    src/app/app_stream.cpp
+    src/app/app_ui.cpp
+    src/app/app_web.cpp
     src/screens/home_screen.cpp
     src/screens/pair_screen.cpp
     src/screens/settings_screen.cpp

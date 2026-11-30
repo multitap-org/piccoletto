@@ -1,0 +1,116 @@
+// The host the modes talk to (HOME's selection, or a guest link's) and what
+// it lets this phone use; HOME's list of the paired hosts; this phone as it
+// introduces itself.
+
+#include "app_hosts.h"
+
+// --- The selected host ------------------------------------------------------
+
+// The host the modes talk to: HOME's selection, or a guest link's host
+// (HOSTS_GUEST) while one is open.
+static const KnownHost* selected_known(const App* app)
+{
+    return hosts_host(&app->hosts, app->home.selected);
+}
+
+bool guest_mode(const App* app)
+{
+    return app->home.selected == HOSTS_GUEST && app->hosts.has_guest;
+}
+
+const char* selected_host(const App* app)
+{
+    const KnownHost* host = selected_known(app);
+    return host != nullptr ? host->name.c_str() : "";
+}
+
+// What the selected host lets this phone use: REMOTE PLAY opens remote play
+// and the HOTKEY button; SETTINGS opens DEVICES.
+bool selected_allows(const App* app, NetCaps cap)
+{
+    const KnownHost* host = selected_known(app);
+    return host != nullptr && (host->granted & cap) != 0;
+}
+
+bool selected_full_access(const App* app)
+{
+    return selected_allows(app, NET_CAP_SETTINGS);
+}
+
+// REMOTE PLAY where this phone only watches: a guest link that says so, or
+// a paired host that gave REMOTE PLAY without GAMEPAD (the host drops the
+// pad of a device without it). No controls are shown and no pad is sent.
+bool watch_only(const App* app)
+{
+    if (app->screen != Screen::remote_play)
+    {
+        return false;
+    }
+    if (guest_mode(app))
+    {
+        return app->hosts.guest_level != NetGuestLevel::play;
+    }
+    if (app->testing)
+    {
+        return app->testing_watch;
+    }
+    return !selected_allows(app, NET_CAP_GAMEPAD);
+}
+
+// --- HOME's list ------------------------------------------------------------
+
+// HOME's view of the paired hosts: the modes what each grants opens.
+int32_t home_hosts(const App* app, HomeHost* out)
+{
+    int32_t count = 0;
+    for (size_t i = 0; i < app->hosts.known.size() && count < MAX_SHOWN_HOSTS; i++)
+    {
+        const KnownHost* host = &app->hosts.known[i];
+        HomeHost* shown = &out[count];
+        *shown = HomeHost{};
+        shown->name = host->name.c_str();
+        shown->online = host->online;
+        // Not on the LAN now: met across the internet through its beacon
+        // (every paired host has one: the default beacon for LAN pairings).
+        shown->internet = !host->online;
+        shown->access.gamepad = (host->granted & NET_CAP_GAMEPAD) != 0;
+        shown->access.remote_play = (host->granted & NET_CAP_STREAM) != 0;
+        shown->down_kbps = host->down_kbps;
+        shown->up_kbps = host->up_kbps;
+        shown->can_measure = host->online || shown->internet;
+        shown->measuring = hosts_measuring(&app->hosts, static_cast<int32_t>(i));
+        count++;
+    }
+    return count;
+}
+
+// --- This phone -------------------------------------------------------------
+
+// This phone as its hello tells it (net_pairing.h): its name, piccoletto,
+// offering nothing and using GAMEPAD, REMOTE PLAY and SETTINGS, and its
+// build proof when this is a signed release (net_build.h; only tags are
+// signed). A proof not kept yet is fetched on a thread of its own and used
+// from the next launch.
+void device_info(const App* app, NetDeviceInfo* info)
+{
+    *info = NetDeviceInfo{};
+    std::snprintf(info->name, sizeof(info->name), "%s", app->settings.phone_name);
+    info->kind = NetAppKind::piccoletto;
+    info->offers = 0;
+    info->uses = NET_CAP_GAMEPAD | NET_CAP_STREAM | NET_CAP_SETTINGS;
+    NetBuildIdentity build;
+    build.app = "piccoletto";
+    build.version = PICCOLETTO_VERSION;
+    build.target = build_target();   // as the release names its assets (build_target.h)
+    // (The browser's piccoletto has no release of its own: never signed.)
+    if (!net_build_find_program("piccoletto", &build))
+    {
+        SDL_Log("Network: this build is unsigned");
+        return;
+    }
+    if (!net_build_proof_load(&build, app->settings_dir.c_str(), false, info))
+    {
+        net_build_proof_fetch_later(&build, app->settings_dir.c_str());
+    }
+    SDL_Log("Network: this build is %s", info->record_size > 0 ? "signed" : "unsigned");
+}

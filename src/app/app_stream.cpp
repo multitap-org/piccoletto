@@ -1,0 +1,156 @@
+// REMOTE PLAY's picture: the pacing, the preset applied, the newest frame,
+// the stream's last second for the pads' status.
+
+#include "app_stream.h"
+
+#include "app_shaders.h"
+
+// --- Pacing -----------------------------------------------------------------
+
+// REMOTE PLAY's pacing (SETTINGS), applied only while it's open: the
+// picture queue, frames in flight, whether the next frame starts late. Not
+// saved anywhere; leaving puts the defaults back.
+static void apply_pacing(App* app)
+{
+    bool playing = app->screen == Screen::remote_play;
+    StreamPacing pacing = playing ? app->settings.pacing : StreamPacing::balanced;
+    uint32_t queue = pacing == StreamPacing::smooth ? 3 : 1;
+    uint32_t in_flight = pacing == StreamPacing::latency ? 1 : FRAMES_IN_FLIGHT;
+    bool start_late = pacing == StreamPacing::latency;
+    hosts_set_frame_queue(&app->hosts, queue);
+    // And on the host, for this stream only (stream_tuning; piccolo's
+    // settings aren't touched): SMOOTH keeps the host's own frame delay,
+    // BALANCED and LATENCY ask for its AUTO search (run-ahead later).
+    if (playing)
+    {
+        NetStreamTuning tuning;
+        tuning.delay = pacing == StreamPacing::smooth ? NetStreamDelay::host : NetStreamDelay::automatic;
+        hosts_set_stream_tuning(&app->hosts, &tuning);
+    }
+    if (app_shell_frames_in_flight(&app->shell) != in_flight || app_shell_wait_for_present(&app->shell) != start_late)
+    {
+        app_shell_set_frames_in_flight(&app->shell, in_flight);
+        app_shell_set_wait_for_present(&app->shell, start_late);
+        SDL_Log("REMOTE PLAY pacing: %s", pacing == StreamPacing::latency ? "latency" :
+                                         (pacing == StreamPacing::smooth ? "smooth" : "balanced"));
+    }
+}
+
+// --- The stream each frame --------------------------------------------------
+
+// REMOTE PLAY: the newest picture uploaded; the stream's shape, or why
+// there's no picture.
+void update_stream(App* app)
+{
+    RemoteStream* stream = &app->stream;
+    stream->view = &app->stream_view;
+    stream->shell = &app->shell;
+    apply_pacing(app);
+    if (app->screen != Screen::remote_play)
+    {
+        if (app->shader_check.state == ShaderCheckState::asking)
+        {
+            shader_check_answer(app, ShaderCheckChoice::revert);   // left without answering: the safe choice
+        }
+        app->shader_check.last_ns = 0;   // (the next loop in REMOTE PLAY isn't a sample)
+        return;
+    }
+    StreamView* view = &app->stream_view;
+    // The shader preset: loaded only when the choice changes (it waits for the GPU).
+    if (app->settings.shader != app->shader_applied)
+    {
+        // A change (not the first load): measure the new preset; NONE needs no check.
+        if (app->shader_applied >= 0 && app->settings.shader != 0 && !app->shader_reverted)
+        {
+            if (app->shader_check.state == ShaderCheckState::idle)
+            {
+                app->shader_kept = app->shader_applied;
+            }
+            shader_check_start(&app->shader_check);
+        }
+        else
+        {
+            shader_check_stop(&app->shader_check);
+        }
+        app->shader_reverted = false;
+        app->shader_applied = app->settings.shader;
+        const ShaderPreset* preset = shader_preset(app->settings.shader_gl, app->settings.shader);
+        app->shader_path = preset->key[0] != '\0' ? app->presets_dir + "/" + preset->key : std::string();
+        stream_view_set_shader(view, &app->shader_library, &app->shell, app->shader_path.c_str());
+    }
+    stream_view_update(view, &app->hosts, &app->shell);
+    measure_shader_check(app, view->has_picture);
+    // The last second's rates, for the status line.
+    double now = static_cast<double>(SDL_GetTicks()) / 1000.0;
+    if (now - app->stream_sampled >= 1.0)
+    {
+        NetClientStreamStats stats;
+        hosts_stream_stats(&app->hosts, &stats);
+        double seconds = app->stream_sampled > 0.0 ? now - app->stream_sampled : 1.0;
+        bool continued = stats.frames >= app->stream_last.frames;   // not restarted since
+        PadLink* rates = &app->stream_rates;
+        rates->streaming = app->hosts.link == LinkStatus::ready && continued;
+        rates->fps = continued ? static_cast<uint32_t>((stats.frames - app->stream_last.frames) / seconds + 0.5) : 0;
+        rates->kbps = continued ? static_cast<uint32_t>(static_cast<double>(stats.bytes - app->stream_last.bytes) * 8.0 /
+                                                        seconds / 1000.0)
+                                : 0;
+        rates->lost = continued ? stats.lost - app->stream_last.lost : 0;
+        rates->audio_gaps = continued && stats.audio_gaps >= app->stream_last.audio_gaps
+                                ? stats.audio_gaps - app->stream_last.audio_gaps
+                                : 0;
+        app->stream_last = stats;
+        app->stream_sampled = now;
+    }
+    if (view->has_picture && view->width > 0 && view->height > 0)
+    {
+        stream->width = static_cast<int32_t>(view->width);
+        stream->height = static_cast<int32_t>(view->height);
+        double aspect = view->info.aspect > 0.0 ? view->info.aspect
+                                                : static_cast<double>(view->width) / static_cast<double>(view->height);
+        stream->aspect = static_cast<float>(aspect);
+        SDL_snprintf(stream->label, sizeof(stream->label), "%.2f", aspect);
+        stream->aspect_label = stream->label;
+        stream->status = nullptr;
+        return;
+    }
+    if (app->testing && app->hosts.link != LinkStatus::ready)
+    {
+        stream->status = nullptr;   // --screen without a host: the placeholder
+    }
+    else if (app->hosts.link != LinkStatus::ready)
+    {
+        stream->status = "CONNECTING…";
+    }
+    else if (hosts_game_running(&app->hosts) == 0)
+    {
+        stream->status = "NO GAME RUNNING";
+    }
+    else
+    {
+        stream->status = "WAITING FOR THE PICTURE…";
+    }
+}
+
+// --- The pads' status -------------------------------------------------------
+
+// The connection as the pads' status shows it; in REMOTE PLAY with the
+// stream's last second.
+PadLink current_link(App* app)
+{
+    PadLink link = hosts_pad_link(&app->hosts);
+    if (app->screen == Screen::remote_play)
+    {
+        link.streaming = app->stream_rates.streaming;
+        link.fps = app->stream_rates.fps;
+        link.kbps = app->stream_rates.kbps;
+        link.lost = app->stream_rates.lost;
+        link.audio_gaps = app->stream_rates.audio_gaps;
+        link.headless = app->hosts.headless_on && app->hosts.headless_yours;
+        NetStreamTuning tuning;
+        if (hosts_stream_tuning_result(&app->hosts, &tuning))
+        {
+            link.delay_ms = tuning.delay_ms;
+        }
+    }
+    return link;
+}
