@@ -234,6 +234,49 @@ static std::vector<NetDevice>* ports_list(App* app, bool* known)
     return example;
 }
 
+// DEVICES opened or closed since the last frame (DONE, back, the quick
+// menu, leaving the mode: wherever it was closed): opened, nothing staged;
+// closed, the staged moves go to the host (as piccolo's: they happen then).
+static void follow_devices(App* app)
+{
+    PortsWidget* widget = &app->screens.ports;
+    bool on_pads = app->screen == Screen::gamepad || app->screen == Screen::remote_play;
+    bool open = app->overlays.devices_open && on_pads;
+    if (open && !widget->open)
+    {
+        ports_widget_open(widget);
+    }
+    if (open || !widget->open)
+    {
+        return;
+    }
+    std::vector<PortsStagedMove> moves;
+    ports_widget_close(widget, &moves);
+    bool known = false;
+    std::vector<NetDevice>* list = ports_list(app, &known);
+    bool example = list == &app->screens.example_devices;
+    for (size_t m = 0; m < moves.size(); m++)
+    {
+        for (size_t i = 0; i < list->size(); i++)
+        {
+            NetDevice* device = &(*list)[i];
+            if (device->controller != moves[m].controller || device->device != moves[m].device)
+            {
+                continue;
+            }
+            if (example)
+            {
+                // The example list: moved here (-1 = on no port).
+                device->ports = static_cast<uint8_t>(moves[m].port < 0 ? 0u : 1u << moves[m].port);
+            }
+            else
+            {
+                hosts_move_device(&app->hosts, device, moves[m].port);
+            }
+        }
+    }
+}
+
 // --- The frame --------------------------------------------------------------
 
 // The canvas: REMOTE PLAY's picture, as big as its shape allows; nothing
@@ -254,8 +297,6 @@ struct ScreenTaps
 {
     NavRequest         action = NavRequest::none;
     int32_t           forget = -1;                       // SETTINGS: FORGET this host
-    PortsWidgetAction  move;                              // DEVICES: put a device on a port
-    bool              move_example = false;              // ... in the example list (--screen devices)
     ShaderCheckChoice answer = ShaderCheckChoice::none;  // KEEP / REVERT
     PairScreenPress           pair = PairScreenPress::none;              // PAIR
     int32_t           pair_found = 0;                    // ... the length of the list it was tapped in
@@ -274,16 +315,6 @@ static void apply_taps(App* app, const ScreenTaps* taps)
     if (taps->forget >= 0)
     {
         forget_host(app, taps->forget);
-    }
-    if (taps->move.move && taps->move_example)
-    {
-        // The example list: moved here (-1 = on no port: out of the list's ports).
-        app->screens.example_devices[static_cast<size_t>(taps->move.index)].ports =
-            static_cast<uint8_t>(taps->move.port < 0 ? 0u : 1u << taps->move.port);
-    }
-    else if (taps->move.move && taps->move.index >= 0 && taps->move.index < static_cast<int32_t>(app->hosts.ports.devices.size()))
-    {
-        hosts_move_device(&app->hosts, &app->hosts.ports.devices[static_cast<size_t>(taps->move.index)], taps->move.port);
     }
     if (taps->answer != ShaderCheckChoice::none)
     {
@@ -349,6 +380,7 @@ void draw_screen(App* app)
     HomeHost shown[MAX_SHOWN_HOSTS];
     int32_t shown_count = home_hosts(app, shown);
     PadLink link = current_link(app);
+    follow_devices(app);
     // The ports' tabs follow the host's list before anything is drawn (u12).
     if (app->screen == Screen::gamepad || app->screen == Screen::remote_play)
     {
@@ -459,10 +491,8 @@ void draw_screen(App* app)
         touch_ui_end_screen();
         bool known = false;
         std::vector<NetDevice>* list = ports_list(app, &known);
-        NavRequest board = ports_widget_draw_board(&app->screens.ports, &app->ui, &app->strings, SDL_GetTicks(), list, known,
-                                                   &taps.move);
+        NavRequest board = ports_widget_draw_board(&app->screens.ports, &app->ui, &app->strings, SDL_GetTicks(), list, known);
         action = board != NavRequest::none ? board : action;
-        taps.move_example = list == &app->screens.example_devices;
     }
     // The quick menu in its own window above the screen: the screen behind takes no taps.
     if (app->overlays.menu_open)

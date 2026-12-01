@@ -3,6 +3,8 @@
 
 #include "ports_widget.h"
 
+#include <cstddef>
+
 #include "piccoletto_text.h"
 #include "retro_ui.h"
 
@@ -106,6 +108,98 @@ void ports_widget_reset(PortsWidget* widget)
     ports_view_reset(&widget->view);
     widget->known = false;
     widget->last.clear();
+    widget->staged.clear();
+    widget->staged_dirty = false;
+    widget->refresh = false;
+}
+
+// The whole list's summary (the board draws again when it changes).
+static uint64_t list_summary(const std::vector<NetDevice>* devices)
+{
+    uint64_t summary = 1469598103934665603ull;
+    for (size_t i = 0; i < devices->size(); i++)
+    {
+        const NetDevice* device = &(*devices)[i];
+        summary = (summary ^ device->controller) * 1099511628211ull;
+        summary = (summary ^ device->device) * 1099511628211ull;
+        summary = (summary ^ device->ports) * 1099511628211ull;
+    }
+    return summary;
+}
+
+// The staged move of `device`, or nullptr.
+static const PortsStagedMove* staged_move(const PortsWidget* widget, const NetDevice* device)
+{
+    for (size_t i = 0; i < widget->staged.size(); i++)
+    {
+        const PortsStagedMove* move = &widget->staged[i];
+        if (move->controller == device->controller && move->device == device->device)
+        {
+            return move;
+        }
+    }
+    return nullptr;
+}
+
+// DEVICES' columns as they will be: a moved device where it's going, the
+// rest where the host has them (piccolo's rebuild_staged).
+static void rebuild_staged(PortsWidget* widget, const std::vector<NetDevice>* devices)
+{
+    for (uint32_t p = 0; p < PORTS_WIDGET_PORTS; p++)
+    {
+        PortsViewColumn* column = &widget->view.ports[p];
+        column->chips.clear();
+        for (size_t i = 0; i < devices->size(); i++)
+        {
+            const NetDevice* device = &(*devices)[i];
+            const PortsStagedMove* move = staged_move(widget, device);
+            bool here = move != nullptr ? move->port == static_cast<int8_t>(p) : on_port(device, p);
+            if (here)
+            {
+                column->chips.push_back(chip_for(device));
+            }
+        }
+    }
+}
+
+// Stages `device` to `port` (-1 = on none); a move back to where the host
+// has it alone is no move.
+static void stage(PortsWidget* widget, const NetDevice* device, int8_t port)
+{
+    for (size_t i = 0; i < widget->staged.size(); i++)
+    {
+        if (widget->staged[i].controller == device->controller && widget->staged[i].device == device->device)
+        {
+            widget->staged.erase(widget->staged.begin() + static_cast<std::ptrdiff_t>(i));
+            break;
+        }
+    }
+    bool already = port < 0 ? device->ports == 0 : device->ports == (1u << port);
+    if (!already)
+    {
+        PortsStagedMove move;
+        move.controller = device->controller;
+        move.device = device->device;
+        move.port = port;
+        widget->staged.push_back(move);
+    }
+    widget->staged_dirty = true;
+}
+
+void ports_widget_open(PortsWidget* widget)
+{
+    widget->open = true;
+    widget->staged.clear();
+    widget->staged_dirty = true;   // (the board's columns are drawn from the staged state at once)
+    widget->refresh = false;
+}
+
+void ports_widget_close(PortsWidget* widget, std::vector<PortsStagedMove>* moves)
+{
+    *moves = widget->staged;
+    widget->staged.clear();
+    widget->open = false;
+    widget->refresh = true;
 }
 
 void ports_widget_update(PortsWidget* widget, const std::vector<NetDevice>* devices, bool known, const PadLink* link,
@@ -124,39 +218,69 @@ void ports_widget_update(PortsWidget* widget, const std::vector<NetDevice>* devi
         }
         return;
     }
-    bool changed[PORTS_VIEW_MAX_PORTS] = {};
-    bool any = false;
-    for (uint32_t p = 0; p < PORTS_WIDGET_PORTS; p++)
+    if (widget->open)
     {
-        uint64_t summary = port_summary(devices, p);
-        changed[p] = widget->known && summary != widget->summary[p];
-        any = any || changed[p];
-        widget->summary[p] = summary;
-    }
-    if (!widget->known || any)
-    {
-        if (widget->known)
+        // DEVICES: the columns as they'll be, again when a move is staged or
+        // the host's list changes; no tabs meanwhile (the summaries stay as
+        // before DEVICES: when it closes, the tabs show what changed).
+        if (!widget->known)
         {
-            // Who left: greyed on the port they were on.
-            for (size_t i = 0; i < widget->last.size(); i++)
+            for (uint32_t p = 0; p < PORTS_WIDGET_PORTS; p++)
             {
-                const NetDevice* device = &widget->last[i];
-                uint32_t port = first_port(device);
-                if (port < PORTS_WIDGET_PORTS && !listed(devices, device))
+                widget->summary[p] = port_summary(devices, p);
+            }
+            widget->last = *devices;
+            widget->known = true;
+        }
+        uint64_t board = list_summary(devices);
+        if (widget->staged_dirty || board != widget->board_summary)
+        {
+            rebuild_staged(widget, devices);
+            widget->board_summary = board;
+            widget->staged_dirty = false;
+        }
+    }
+    else
+    {
+        if (widget->refresh)
+        {
+            rebuild(widget, devices);   // (DEVICES closed: the host's list, not the staged one)
+            widget->refresh = false;
+        }
+        bool changed[PORTS_VIEW_MAX_PORTS] = {};
+        bool any = false;
+        for (uint32_t p = 0; p < PORTS_WIDGET_PORTS; p++)
+        {
+            uint64_t summary = port_summary(devices, p);
+            changed[p] = widget->known && summary != widget->summary[p];
+            any = any || changed[p];
+            widget->summary[p] = summary;
+        }
+        if (!widget->known || any)
+        {
+            if (widget->known)
+            {
+                // Who left: greyed on the port they were on.
+                for (size_t i = 0; i < widget->last.size(); i++)
                 {
-                    PortsViewChip chip = chip_for(device);
-                    chip.gone = true;
-                    view->ports[port].chips.push_back(chip);
+                    const NetDevice* device = &widget->last[i];
+                    uint32_t port = first_port(device);
+                    if (port < PORTS_WIDGET_PORTS && !listed(devices, device))
+                    {
+                        PortsViewChip chip = chip_for(device);
+                        chip.gone = true;
+                        view->ports[port].chips.push_back(chip);
+                    }
                 }
             }
+            rebuild(widget, devices);
+            widget->last = *devices;   // (only on a change)
+            if (widget->known)
+            {
+                ports_view_pop(view, changed, now_ms);
+            }
+            widget->known = true;
         }
-        rebuild(widget, devices);
-        widget->last = *devices;   // (only on a change)
-        if (widget->known)
-        {
-            ports_view_pop(view, changed, now_ms);
-        }
-        widget->known = true;
     }
     // This phone's pads: this link's ping.
     for (uint32_t p = 0; p < PORTS_WIDGET_PORTS; p++)
@@ -200,9 +324,8 @@ void ports_widget_draw_tabs(PortsWidget* widget, const TouchUi* ui, const Locali
 }
 
 NavRequest ports_widget_draw_board(PortsWidget* widget, const TouchUi* ui, const Localization* strings, uint64_t now_ms,
-                                   const std::vector<NetDevice>* devices, bool known, PortsWidgetAction* move)
+                                   const std::vector<NetDevice>* devices, bool known)
 {
-    *move = PortsWidgetAction{};
     PortsView* view = &widget->view;
     view->rows = touch_ui_height(ui) > touch_ui_width(ui);   // held upright: a row per port, as piccolo (2026-11-26)
     int32_t column = 0;
@@ -221,9 +344,7 @@ NavRequest ports_widget_draw_board(PortsWidget* widget, const TouchUi* ui, const
         {
             if ((*devices)[i].controller == input.key)
             {
-                move->move = true;
-                move->index = static_cast<int32_t>(i);
-                move->port = static_cast<int8_t>(input.port);
+                stage(widget, &(*devices)[i], static_cast<int8_t>(input.port));   // (sent when DEVICES closes)
             }
         }
         view->has_pick = false;

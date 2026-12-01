@@ -8,7 +8,9 @@
 //          When the list changes, the tabs rise (the changed ports whole; a
 //          device that left greyed on its old port) and go down ~3 s later.
 //   BOARD  DEVICES (SETTINGS granted, from the quick menu): tap a device to pick it,
-//          tap another port to move it there (device_port), DONE closes.
+//          tap another port to move it there, DONE closes. As piccolo's, the
+//          moves are staged (the board shows where they go) and sent to the
+//          host (device_port) when DEVICES closes, by DONE or back.
 //
 // The list is the host's (hosts->ports.devices): only controllers that joined a
 // port. This phone's pads are marked, with this link's ping.
@@ -25,20 +27,26 @@
 
 constexpr uint32_t PORTS_WIDGET_PORTS = 4;   // the host's ports (the list doesn't say how many)
 
+// A move waiting for DEVICES to close: that device to `port` (-1 = on none).
+struct PortsStagedMove
+{
+    uint32_t controller = 0;
+    uint32_t device = 0;
+    int8_t   port = -1;
+};
+
 struct PortsWidget
 {
     PortsView              view;
     bool                   known = false;   // a list arrived (the summaries are taken)
     uint64_t               summary[PORTS_WIDGET_PORTS] = {};
     std::vector<NetDevice> last;            // the list last seen (to grey who left)
-};
-
-// What a tap on the board asked for.
-struct PortsWidgetAction
-{
-    bool    move = false;   // put devices[index] on `port`
-    int32_t index = -1;
-    int8_t  port = -1;
+    // DEVICES' board (ports_widget_open / _close).
+    bool                         open = false;
+    std::vector<PortsStagedMove> staged;              // the moves, sent when it closes
+    bool                         staged_dirty = false;   // the board's columns are drawn again
+    uint64_t                     board_summary = 0;      // the host's list as the board last drew it
+    bool                         refresh = false;        // closed: the columns from the host's list again
 };
 
 // Every frame in GAMEPAD / REMOTE PLAY: the host's list (`known`: it came),
@@ -52,6 +60,13 @@ void ports_widget_reset(PortsWidget* widget);
 // The tabs, in front of the screen; `hidden` while something covers it.
 void ports_widget_draw_tabs(PortsWidget* widget, const TouchUi* ui, const Localization* strings, bool hidden, uint64_t now_ms);
 
-// DEVICES. Returns NavRequest::devices when DONE closes it.
+// DEVICES opens: nothing staged.
+void ports_widget_open(PortsWidget* widget);
+
+// DEVICES closes (DONE, back): the staged moves go to *moves (the app sends
+// them), the board's columns go back to the host's list.
+void ports_widget_close(PortsWidget* widget, std::vector<PortsStagedMove>* moves);
+
+// DEVICES. A move tapped is staged. Returns NavRequest::devices when DONE closes it.
 NavRequest ports_widget_draw_board(PortsWidget* widget, const TouchUi* ui, const Localization* strings, uint64_t now_ms,
-                                   const std::vector<NetDevice>* devices, bool known, PortsWidgetAction* move);
+                                   const std::vector<NetDevice>* devices, bool known);
