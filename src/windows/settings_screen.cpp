@@ -72,32 +72,6 @@ static bool theme_field(const TouchUi* ui, const char* value, float x, float y, 
 // is granted here, always nothing on a phone, nor CONNECT: that is HOME):
 // its name and kind, FORGET at the right, then PERMISSIONS GRANTED ON <NAME>
 // and what it lets this phone use. As tall as its text. Returns the y under it.
-// A link glyph (two linked rings) in a `size` square: the pixel font has none.
-static void draw_link_glyph(const TouchUi* ui, float x, float y, float size, uint32_t color)
-{
-    float ring = std::floor(size * 0.45f);
-    float line = 2.0f;
-    float left_x = x + 1.0f;
-    float left_y = y + size - ring - 1.0f;
-    float right_x = x + size - ring - 1.0f;
-    float right_y = y + 1.0f;
-    float rings[2][2] = {{left_x, left_y}, {right_x, right_y}};
-    for (int32_t i = 0; i < 2; i++)
-    {
-        float rx = rings[i][0];
-        float ry = rings[i][1];
-        touch_ui_rect(ui, rx, ry, ring, line, color);
-        touch_ui_rect(ui, rx, ry + ring - line, ring, line, color);
-        touch_ui_rect(ui, rx, ry, line, ring, color);
-        touch_ui_rect(ui, rx + ring - line, ry, line, ring, color);
-    }
-    // The bar that links them, corner to corner.
-    for (float step = 0.0f; step < size - 2.0f * ring + ring; step += 1.0f)
-    {
-        touch_ui_rect(ui, left_x + ring * 0.5f + step * 0.5f, left_y + ring * 0.5f - step * 0.5f, line, line, color);
-    }
-}
-
 static float draw_paired_row(SettingsScreen* screen, const TouchUi* ui, const Localization* strings, const SettingsPairedRow* row,
                              int32_t index, float x, float y, float width, int32_t* forget)
 {
@@ -125,17 +99,21 @@ static float draw_paired_row(SettingsScreen* screen, const TouchUi* ui, const Lo
     float kind_width = touch_ui_text(ui, x + PADDING + name_width + 8.0f, text_y, row->kind, palette->text_disabled, TouchText::normal);
     if (has_beacon)
     {
-        constexpr float LINK = 16.0f;
+        // The pixel font's link (retroui's PIXEL_FONT_UTF8_LINK), in a tap
+        // area a finger can hit (the glyph is 5 retro pixels wide).
+        constexpr float LINK_TAP = 24.0f;
         float link_x = x + PADDING + name_width + 8.0f + kind_width + 8.0f;
-        float link_y = y + (TOP - LINK) * 0.5f;
+        float link_width = touch_ui_text_width(ui, PIXEL_FONT_UTF8_LINK, TouchText::normal);
         char link_id[32];
         std::snprintf(link_id, sizeof(link_id), "##beacon%d", static_cast<int>(index));
         bool held = false;
-        if (touch_ui_area(ui, link_id, link_x - 4.0f, y, LINK + 8.0f, TOP, &held, TouchNav::reachable))
+        float tap_x = link_x - std::floor((LINK_TAP - link_width) * 0.5f);
+        if (touch_ui_area(ui, link_id, tap_x, y, LINK_TAP, TOP, &held, TouchNav::reachable))
         {
             screen->beacon_shown = beacon_open ? -1 : index;
         }
-        draw_link_glyph(ui, link_x, link_y, LINK, beacon_open || held ? palette->text_highlight : palette->text);
+        touch_ui_text(ui, link_x, text_y, PIXEL_FONT_UTF8_LINK, beacon_open || held ? palette->text_highlight : palette->text,
+                      TouchText::normal);
     }
     char forget_id[32];
     std::snprintf(forget_id, sizeof(forget_id), "##forget%d", static_cast<int>(index));
