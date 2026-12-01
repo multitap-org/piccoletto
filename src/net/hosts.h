@@ -199,7 +199,6 @@ struct HostsLink
     bool                   has_stats = false;   // `stats` is the ready connection's
     NetLinkStats           stats;
     double                 next_stats = 0.0;    // when to read them again (every 5 s)
-    int32_t                pending_unpair = -1; // FORGET: connecting to tell this host, then forget it
 };
 
 // Pairing with a device that shows a code (pairing.cpp).

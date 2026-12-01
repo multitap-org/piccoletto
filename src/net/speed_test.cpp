@@ -236,7 +236,7 @@ static bool measure_locked(Hosts* hosts, int32_t index)
         return true;
     }
     if (hosts->link.status == LinkStatus::connecting || hosts->link.status == LinkStatus::ready ||
-        hosts->link.pending_unpair >= 0)
+        net_client_unpairing(&hosts->net.client))
     {
         return false;
     }

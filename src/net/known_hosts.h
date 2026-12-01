@@ -16,4 +16,3 @@ void known_hosts_forget_info(Hosts* hosts, const uint8_t* key);
 void known_hosts_rebuild(Hosts* hosts);
 void known_hosts_refresh(Hosts* hosts, bool may_rebuild);
 void known_hosts_removed(Hosts* hosts, int32_t removed);
-void known_hosts_forget_here(Hosts* hosts, int32_t index);

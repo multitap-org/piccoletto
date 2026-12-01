@@ -138,10 +138,40 @@ void known_hosts_rebuild(Hosts* hosts)
     discovery_match_known(hosts);
 }
 
+// The place of the one host that left, when the device file is the list
+// with exactly one host taken out (FORGET's connection ended, the host's
+// own unpairing); -1 for any other change.
+static int32_t removed_place(const Hosts* hosts)
+{
+    const std::vector<NetTrustedDevice>* devices = &hosts->net.client.trust.devices;
+    if (hosts->known.list.size() != devices->size() + 1)
+    {
+        return -1;
+    }
+    int32_t removed = -1;
+    for (size_t i = 0, j = 0; i < hosts->known.list.size(); i++)
+    {
+        bool same = j < devices->size() && std::memcmp((*devices)[j].key, hosts->known.list[i].key, NET_KEY_SIZE) == 0;
+        if (same)
+        {
+            j++;
+        }
+        else if (removed < 0)
+        {
+            removed = static_cast<int32_t>(i);
+        }
+        else
+        {
+            return -1;   // a second difference: not one removal
+        }
+    }
+    return removed;
+}
+
 // After the device file changed: the same devices in the same order get
 // their names and grants refreshed in place (what only this run knows, as
 // `measured` and `online`, stays); otherwise the list is built again (when
-// `may_rebuild`: nothing holds an index into it).
+// `may_rebuild`: no connection is running that holds an index into it).
 void known_hosts_refresh(Hosts* hosts, bool may_rebuild)
 {
     const std::vector<NetTrustedDevice>* devices = &hosts->net.client.trust.devices;
@@ -156,7 +186,14 @@ void known_hosts_refresh(Hosts* hosts, bool may_rebuild)
     }
     if (!same)
     {
+        // One host left: whatever holds a host by its place follows
+        // (known_hosts_removed), as when it leaves through us.
+        int32_t removed = removed_place(hosts);
         known_hosts_rebuild(hosts);
+        if (removed >= 0)
+        {
+            known_hosts_removed(hosts, removed);
+        }
         return;
     }
     for (size_t i = 0; i < devices->size(); i++)
@@ -187,9 +224,8 @@ static int32_t place_after_removal(int32_t held, int32_t removed)
 
 // The host at `removed` left the list (FORGET, or it unpaired us) and the
 // hosts after it moved up: whatever holds a host by its place follows it. A
-// connection to the host that left is closed; a FORGET waiting to tell
-// another host, a connection running to another, and a speed test's host
-// stay on their own host.
+// connection to the host that left is closed; a connection running to
+// another and a speed test's host stay on their own host.
 void known_hosts_removed(Hosts* hosts, int32_t removed)
 {
     if (hosts->link.linked == removed)
@@ -197,16 +233,5 @@ void known_hosts_removed(Hosts* hosts, int32_t removed)
         hosts_disconnect(hosts);
     }
     hosts->link.linked = place_after_removal(hosts->link.linked, removed);
-    hosts->link.pending_unpair = place_after_removal(hosts->link.pending_unpair, removed);
     hosts->pair.paired_index = place_after_removal(hosts->pair.paired_index, removed);
-}
-
-void known_hosts_forget_here(Hosts* hosts, int32_t index)
-{
-    uint8_t key[NET_KEY_SIZE];
-    std::memcpy(key, hosts->known.list[static_cast<size_t>(index)].key, NET_KEY_SIZE);
-    net_client_unpair(&hosts->net.client, static_cast<uint32_t>(index));   // not connected: only our list
-    known_hosts_forget_info(hosts, key);
-    known_hosts_rebuild(hosts);
-    known_hosts_removed(hosts, index);
 }

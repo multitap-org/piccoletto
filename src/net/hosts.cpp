@@ -184,8 +184,10 @@ static void update_locked(Hosts* hosts, double now)
     }
     // The device file changed (a save of ours, or GENERATE PAIRING CODE's
     // listener paired a device): what each says is refreshed; a device more
-    // or less rebuilds the list, when nothing holds an index into it.
-    if (hosts->known.generation != hosts->net.client.trust_generation && hosts->link.pending_unpair < 0)
+    // or less rebuilds the list, when nothing holds an index into it (FORGET's
+    // connection, net_client_unpairing, included: the host leaves the list
+    // once it's over).
+    if (hosts->known.generation != hosts->net.client.trust_generation && !net_client_unpairing(&hosts->net.client))
     {
         known_hosts_refresh(hosts, !host_link_busy(hosts));
     }

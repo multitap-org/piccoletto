@@ -15,7 +15,9 @@
 
 void hosts_disconnect(Hosts* hosts)
 {
-    if (hosts->ok && hosts->link.pending_unpair < 0)
+    // (FORGET's connection, net_client_unpair_when_reachable, isn't the
+    // pads' to close: it ends by itself.)
+    if (hosts->ok && !net_client_unpairing(&hosts->net.client))
     {
         net_client_service_lock(&hosts->net);
         net_client_service_set_stream(&hosts->net, 0);   // stream_stop first; the picture and audio go
@@ -95,7 +97,7 @@ bool host_link_connect_locked(Hosts* hosts, int32_t index)
     {
         return true;   // already connected (GAMEPAD to REMOTE PLAY)
     }
-    if (hosts->link.pending_unpair >= 0)
+    if (net_client_unpairing(&hosts->net.client))
     {
         return false;   // FORGET is using the connection
     }
@@ -186,33 +188,36 @@ static void forget_locked(Hosts* hosts, int32_t index)
     {
         return;
     }
-    if (hosts->link.pending_unpair == index)
+    NetClient* client = &hosts->net.client;
+    const KnownHost* host = &hosts->known.list[static_cast<size_t>(index)];
+    if (net_client_unpairing(client) && std::memcmp(client->unpair_key, host->key, NET_KEY_SIZE) == 0)
     {
         return;   // FORGET tapped again while the first is on its way to this host
     }
-    // Connected to it now: tell it right away.
-    if (hosts->link.status == LinkStatus::ready && hosts->link.linked == index)
+    uint8_t key[NET_KEY_SIZE];
+    std::memcpy(key, host->key, NET_KEY_SIZE);
+    bool connected = hosts->link.status == LinkStatus::ready && hosts->link.linked == index;
+    // multitap-net's net_client_unpair_when_reachable, as piccolo's: told at
+    // once when connected to it; connected to just to tell it when it
+    // answers on the LAN; else (or when it doesn't answer, says no, or turns
+    // out to be another device) forgotten here only. Whatever comes of it the
+    // host is gone here, so its hosts.cfg section goes now; the list follows
+    // the device file once that connection is over (hosts_update).
+    const NetAddress* address = host->online && host->address.port != 0 ? &host->address : nullptr;
+    net_client_unpair_when_reachable(client, static_cast<uint32_t>(index), address);
+    known_hosts_forget_info(hosts, key);
+    if (net_client_unpairing(client))
     {
-        uint8_t key[NET_KEY_SIZE];
-        std::memcpy(key, hosts->known.list[static_cast<size_t>(index)].key, NET_KEY_SIZE);
-        net_client_unpair(&hosts->net.client, static_cast<uint32_t>(index));
-        hosts->link.status = LinkStatus::idle;
-        hosts->link.linked = -1;
-        known_hosts_forget_info(hosts, key);
-        known_hosts_rebuild(hosts);
-        known_hosts_removed(hosts, index);
-        return;
-    }
-    // Reachable: connect to tell it (hosts_update finishes it); else only here.
-    const KnownHost* host = &hosts->known.list[static_cast<size_t>(index)];
-    if (host->online && host->address.port != 0 && hosts->net.client.state == NetClientState::idle &&
-        net_client_connect(&hosts->net.client, host->address, false))
-    {
-        hosts->link.pending_unpair = index;
         hosts->link.connecting_to = host->address;
         return;
     }
-    known_hosts_forget_here(hosts, index);
+    if (connected)
+    {
+        hosts->link.status = LinkStatus::idle;
+        hosts->link.linked = -1;
+    }
+    known_hosts_rebuild(hosts);
+    known_hosts_removed(hosts, index);
 }
 
 void hosts_forget(Hosts* hosts, int32_t index)
@@ -245,40 +250,11 @@ PadLink hosts_pad_link(const Hosts* hosts)
 // An event of the connection that was closed to make room for a new one:
 // the new one (`linked`) hasn't been started yet (connect_pending: it waits
 // for the old one to be gone), so what the client reports is still the old
-// one's. (Not while FORGET or a pairing has the client: those are theirs.)
+// one's. (Not while a pairing has the client: those are its own. FORGET's
+// connection reports nothing: net_client_unpair_when_reachable keeps it.)
 static bool stale_event(const Hosts* hosts)
 {
-    return hosts->link.connect_pending && hosts->link.pending_unpair < 0 && hosts->pair.status != PairStatus::busy;
-}
-
-// FORGET reached the host: tell it, then it's gone here too.
-static void forget_reached(Hosts* hosts, const NetClientEvent* event)
-{
-    int32_t index = hosts->link.pending_unpair;
-    hosts->link.pending_unpair = -1;
-    if (index < static_cast<int32_t>(hosts->known.list.size()))
-    {
-        uint8_t key[NET_KEY_SIZE];
-        std::memcpy(key, hosts->known.list[static_cast<size_t>(index)].key, NET_KEY_SIZE);
-        // The address may answer as another paired device now
-        // (it changed hands): that one isn't told anything and
-        // the connection to it goes; the one forgotten goes here only.
-        const std::vector<NetTrustedDevice>* devices = &hosts->net.client.trust.devices;
-        bool same = event->device >= 0 && static_cast<size_t>(event->device) < devices->size() &&
-                    std::memcmp((*devices)[static_cast<size_t>(event->device)].key, key, NET_KEY_SIZE) == 0;
-        if (!same)
-        {
-            SDL_Log("Network: another paired device answered there; forgotten here only");
-            net_client_close(&hosts->net.client);
-            known_hosts_forget_here(hosts, index);
-            return;
-        }
-        net_client_unpair(&hosts->net.client, static_cast<uint32_t>(event->device));
-        known_hosts_forget_info(hosts, key);
-        known_hosts_rebuild(hosts);
-        known_hosts_removed(hosts, index);
-        SDL_Log("Network: unpaired on both sides");
-    }
+    return hosts->link.connect_pending && hosts->pair.status != PairStatus::busy;
 }
 
 // A connection for the pads is up (not a pairing, not FORGET's): each part
@@ -312,11 +288,6 @@ void host_link_ready(Hosts* hosts, const NetClientEvent* event)
     if (stale_event(hosts))
     {
         return;   // the connection being closed got through just before: it is on its way out
-    }
-    if (hosts->link.pending_unpair >= 0)
-    {
-        forget_reached(hosts, event);
-        return;
     }
     if (hosts->link.status != LinkStatus::connecting && hosts->pair.status != PairStatus::busy)
     {
@@ -395,17 +366,6 @@ void host_link_refused(Hosts* hosts, const NetClientEvent* event)
         return;
     }
     SDL_Log("Network: refused (%s)", net_client_refusal_english(event->refusal));
-    if (hosts->link.pending_unpair >= 0)
-    {
-        // FORGET couldn't tell the host: forget it here anyway.
-        int32_t index = hosts->link.pending_unpair;
-        hosts->link.pending_unpair = -1;
-        if (index < static_cast<int32_t>(hosts->known.list.size()))
-        {
-            known_hosts_forget_here(hosts, index);
-        }
-        return;
-    }
     hosts->link.refusal = event->refusal;
     if (hosts->pair.status == PairStatus::busy)
     {

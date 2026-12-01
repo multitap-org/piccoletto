@@ -643,7 +643,10 @@ static void ghost_host(Pump* pump, const std::string& phone_dir, const NetAccess
     hosts->known.list[static_cast<size_t>(index)].address = host_address;   // (as discovery would find it there)
     hosts->known.list[static_cast<size_t>(index)].online = true;
     hosts_forget(hosts, index);
-    check(hosts->link.pending_unpair == index, "ghost: FORGET connects to tell it");
+    net_client_service_lock(&hosts->net);
+    bool telling = net_client_unpairing(&hosts->net.client);
+    net_client_service_unlock(&hosts->net);
+    check(telling, "ghost: FORGET connects to tell it");
     end = now_seconds() + 5.0;
     while (now_seconds() < end && hosts->known.list.size() != 1)
     {
@@ -895,22 +898,23 @@ int main(int argc, char** argv)
         hosts->found.count = 0;
 
         // A host leaving the list (FORGET): what holds another host by its
-        // place follows it, so a second FORGET or a connection running never
-        // end up on the wrong host; the guest link's host isn't in the list.
-        hosts->link.pending_unpair = 2;
+        // place follows it, so a connection running never ends up on the
+        // wrong host; the guest link's host isn't in the list. (FORGET's own
+        // connection is multitap-net's: net_client_unpair_when_reachable.)
         hosts->pair.paired_index = 1;
         hosts->link.linked = 3;
         known_hosts_removed(hosts, 1);
-        check(hosts->link.pending_unpair == 1 && hosts->link.linked == 2, "forget: hosts after the one that left move up");
+        check(hosts->link.linked == 2, "forget: hosts after the one that left move up");
         check(hosts->pair.paired_index == -1, "forget: the one that left is held no more");
+        hosts->pair.paired_index = 0;
         known_hosts_removed(hosts, 2);
-        check(hosts->link.linked == -1 && hosts->link.status == LinkStatus::idle && hosts->link.pending_unpair == 1,
+        check(hosts->link.linked == -1 && hosts->link.status == LinkStatus::idle && hosts->pair.paired_index == 0,
               "forget: a connection to the host that left is closed, hosts before it stay");
         hosts->link.linked = HOSTS_GUEST;
         known_hosts_removed(hosts, 0);
         check(hosts->link.linked == HOSTS_GUEST, "forget: the guest link's host isn't in the list");
         hosts->link.linked = -1;
-        hosts->link.pending_unpair = -1;
+        hosts->pair.paired_index = -1;
     }
 
     // A guest link: the host at HOSTS_GUEST, outside the paired list, never saved.
