@@ -227,9 +227,15 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
     y = label(ui, x, y, piccoletto_text(strings, Str::settings_paired));
     if (paired_count == 0)
     {
-        // piccolo's line, pointing at HOME's "+" (piccolo's points at TOOLS > PAIR...).
+        // NO PAIRED DEVICES and PAIR, which opens PAIR (the owner's, u14 c17).
         y += touch_ui_text_wrapped(ui, x + 2.0f, y, column - 2.0f, piccoletto_text(strings, Str::settings_no_paired), palette->text,
                                    TouchText::normal) + GAP;
+        if (touch_ui_button(ui, "##pair", x, y, column, CONTROL, piccoletto_text(strings, Str::pair_button), TouchButton::normal,
+                            TouchText::normal))
+        {
+            action = NavRequest::pair;
+        }
+        y += CONTROL + GAP;
     }
     for (int32_t i = 0; i < paired_count; i++)
     {
