@@ -73,6 +73,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 foreach(_dep imgui/imgui.cpp libsamplerate/src/samplerate.c gamemode/lib/gamemode_client.h enet/include/enet.h
              beacon/wire/beacon_wire.cpp
              monocypher/src/monocypher.c 7zip/C/Sha256.c librashader/include/librashader.h piccolo-shaders/README.md
+             piccolo-shaders-legacy/README.md
              common/hosts-common/CMakeLists.txt common/multitap-net/CMakeLists.txt common/frontends-common/CMakeLists.txt
              common/retroui/CMakeLists.txt)
     if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/deps/${_dep}")
@@ -283,19 +284,24 @@ endif()
 # (deps/piccolo-shaders-legacy) in shaders/gl. (Android: build-apk.sh puts
 # them in the APK; the browser embeds shaders/gl, above.)
 if(NOT ANDROID AND NOT EMSCRIPTEN)
+    # cmake/copy_presets.cmake: the folders without the submodules' .git file.
+    set(PICCOLETTO_COPY_PRESETS "${CMAKE_CURRENT_SOURCE_DIR}/cmake/copy_presets.cmake")
+    set(PICCOLETTO_PRESETS "${CMAKE_CURRENT_SOURCE_DIR}/deps/piccolo-shaders")
+    set(PICCOLETTO_GL_PRESETS "${CMAKE_CURRENT_SOURCE_DIR}/deps/piccolo-shaders-legacy")
     add_custom_command(TARGET piccoletto POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/deps/piccolo-shaders"
-                "$<TARGET_FILE_DIR:piccoletto>/shaders/presets"
-        COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/deps/piccolo-shaders-legacy"
-                "$<TARGET_FILE_DIR:piccoletto>/shaders/gl"
+        COMMAND ${CMAKE_COMMAND} -DSOURCE=${PICCOLETTO_PRESETS}
+                -DDESTINATION=$<TARGET_FILE_DIR:piccoletto>/shaders/presets -P "${PICCOLETTO_COPY_PRESETS}"
+        COMMAND ${CMAKE_COMMAND} -DSOURCE=${PICCOLETTO_GL_PRESETS}
+                -DDESTINATION=$<TARGET_FILE_DIR:piccoletto>/shaders/gl -P "${PICCOLETTO_COPY_PRESETS}"
         COMMENT "Copying the shader presets next to piccoletto"
         VERBATIM)
     if(MULTITAP_PICCOLETTO_DIR)
         add_custom_target(copy_piccoletto_presets ALL
-            COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/deps/piccolo-shaders"
-                    "${MULTITAP_PICCOLETTO_DIR}/shaders/presets"
-            COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/deps/piccolo-shaders-legacy"
-                    "${MULTITAP_PICCOLETTO_DIR}/shaders/gl"
+            COMMAND ${CMAKE_COMMAND} -DSOURCE=${PICCOLETTO_PRESETS}
+                    -DDESTINATION=${MULTITAP_PICCOLETTO_DIR}/shaders/presets -P "${PICCOLETTO_COPY_PRESETS}"
+            COMMAND ${CMAKE_COMMAND} -DSOURCE=${PICCOLETTO_GL_PRESETS}
+                    -DDESTINATION=${MULTITAP_PICCOLETTO_DIR}/shaders/gl -P "${PICCOLETTO_COPY_PRESETS}"
+            DEPENDS piccoletto
             COMMENT "Copying the shader presets to ${MULTITAP_PICCOLETTO_DIR}/shaders"
             VERBATIM)
     endif()

@@ -93,6 +93,17 @@ cmake -S "$root" -B "$native" -G Ninja -DCMAKE_BUILD_TYPE="$BUILD_TYPE" \
     -DMULTITAP_BUILD_TESTS=OFF -DMULTITAP_WARNINGS_AS_ERRORS=ON >/dev/null
 cmake --build "$native" --target piccoletto
 
+# Version: piccoletto's (the build's piccoletto_version.h) as versionName; the
+# number of commits as versionCode, which only grows on one branch (CI checks
+# out the whole history for it). As piccolo's build-apk.sh.
+version_name=$(sed -n 's/^#define PICCOLETTO_VERSION "\(.*\)"$/\1/p' "$native/generated/piccoletto_version.h")
+version_code=$(git -C "$root" rev-list --count HEAD)
+if [ -z "$version_name" ] || [ -z "$version_code" ]; then
+    echo "no version (generated/piccoletto_version.h, git rev-list)" >&2
+    exit 1
+fi
+echo "piccoletto $version_name (versionCode $version_code)"
+
 echo "== java"
 rm -rf "$apk_dir"
 mkdir -p "$apk_dir/classes" "$apk_dir/dex" "$apk_dir/lib/$ABI"
@@ -105,7 +116,12 @@ find "$root/deps/SDL/android-project/app/src/main/java" "$here/java" -name '*.ja
 
 echo "== dex"
 find "$apk_dir/classes" -name '*.class' > "$apk_dir/classes.txt"
-"$JAVA_HOME/bin/java" -cp "$D8_JAR" com.android.tools.r8.D8 --debug --min-api "$MIN_API" \
+# --release for a release build (CI), --debug otherwise (keeps what a debugger needs).
+dex_mode=--debug
+if [ "$BUILD_TYPE" = Release ]; then
+    dex_mode=--release
+fi
+"$JAVA_HOME/bin/java" -cp "$D8_JAR" com.android.tools.r8.D8 "$dex_mode" --min-api "$MIN_API" \
     --lib "$ANDROID_JAR" --output "$apk_dir/dex" @"$apk_dir/classes.txt"
 
 echo "== package"
@@ -113,6 +129,8 @@ echo "== package"
 # the TV banner, straight from assets/branding/android/res (one copy: no
 # exports kept here to fall behind).
 aapt2 compile --dir "$root/assets/branding/android/res" -o "$apk_dir/res.zip"
+# The backup rules (android/res/xml): the manifest's @xml/ references.
+aapt2 compile --dir "$here/res" -o "$apk_dir/res-backup.zip"
 # Assets: REMOTE PLAY's shader presets under shaders/, which the app copies
 # out to its own folder (librashader and gl_shader_chain read plain files,
 # not the APK; frontends-common's app_assets, again when the APK changes):
@@ -149,8 +167,9 @@ if [ "$legacy" = 1 ]; then
     variant_flags="-R $apk_dir/res-legacy.zip --rename-manifest-package site.multitap.piccoletto.legacy"
 fi
 # shellcheck disable=SC2086 # $variant_flags is a list of words without spaces
-aapt2 link --manifest "$manifest" -I "$AAPT_ANDROID_JAR" -R "$apk_dir/res.zip" $variant_flags --auto-add-overlay \
-    -A "$apk_dir/assets" -o "$apk_dir/unaligned.apk"
+# --replace-version: the version flags only fill in a missing version otherwise.
+aapt2 link --manifest "$manifest" -I "$AAPT_ANDROID_JAR" -R "$apk_dir/res.zip" -R "$apk_dir/res-backup.zip" $variant_flags --auto-add-overlay \
+    -A "$apk_dir/assets" --replace-version --version-name "$version_name" --version-code "$version_code" -o "$apk_dir/unaligned.apk"
 cp "$native/libmain.so" "$apk_dir/lib/$ABI/libmain.so"
 # librashader (android/build-librashader.sh), loaded at run time: without it,
 # no shaders. It's arm64 and Vulkan only: never in the legacy APK.
