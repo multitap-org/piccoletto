@@ -157,6 +157,14 @@ static void update_locked(Hosts* hosts, double now)
     NetClientEvent event;
     while (net_client_service_next(&hosts->net, &event))
     {
+        // PAIR A DEVICE's try takes its connection's events first, in order
+        // (a try starts only on an idle client: while it waits the client's
+        // events are its own; one before it is stale_event's).
+        bool pairing = pairing_waiting(hosts);
+        if (pairing)
+        {
+            pairing_take_event(hosts, &event, now);
+        }
         switch (event.type)
         {
         case NetClientEventType::none:
@@ -165,7 +173,7 @@ static void update_locked(Hosts* hosts, double now)
             on_message(hosts, &event);
             break;
         case NetClientEventType::ready:
-            host_link_ready(hosts, &event);
+            host_link_ready(hosts, &event, pairing);
             break;
         case NetClientEventType::unpaired:
             host_link_unpaired(hosts);
@@ -174,11 +182,10 @@ static void update_locked(Hosts* hosts, double now)
             host_link_caps(hosts, &event);
             break;
         case NetClientEventType::refused:
-            host_link_refused(hosts, &event);
+            host_link_refused(hosts, &event, pairing);
             break;
         case NetClientEventType::code_needed:
-            pairing_code_asked(hosts, &event);
-            break;
+            break;   // (the try's alone: it took it above)
         case NetClientEventType::closed:
             host_link_closed(hosts, &event);
             break;
@@ -206,5 +213,6 @@ void hosts_update(Hosts* hosts, double now)
     net_client_service_lock(&hosts->net);
     update_locked(hosts, now);
     net_client_service_unlock(&hosts->net);
+    pairing_expire(hosts, now);   // (outside the lock: its close takes it)
     pairing_code_update(hosts, now);
 }

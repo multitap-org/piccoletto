@@ -272,5 +272,4 @@ void known_hosts_removed(Hosts* hosts, int32_t removed)
         hosts_disconnect(hosts);
     }
     hosts->link.linked = place_after_removal(hosts->link.linked, removed);
-    hosts->pair.paired_index = place_after_removal(hosts->pair.paired_index, removed);
 }

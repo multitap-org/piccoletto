@@ -1,6 +1,6 @@
 #pragma once
 
-// PAIR's glue: what its screen shows (from hosts.pair.status and hosts.code.status), what
+// PAIR's glue: what its screen shows (from hosts.pair's try and hosts.code.status), what
 // its taps do, the example steps for testing, SEND CODE.
 // (app_pair.cpp; each function's comment is at its definition.)
 
@@ -14,8 +14,8 @@
 
 struct App;
 
-// PAIR (Andrés, 2026-11-25; pair_screen.h): PAIR A DEVICE follows hosts.pair.status
-// through its Pairing (pair_update, once a frame while PAIR is open),
+// PAIR (Andrés, 2026-11-25; pair_screen.h): PAIR A DEVICE follows hosts.pair's
+// try (pair_update, once a frame while PAIR is open; Pairing holds the pick),
 // GENERATE PAIRING CODE hosts.code.status. pair_view is what is shown (drawn here,
 // or by the page in the browser: web_shell.h); pair_tap does what a tap (or
 // the page) asked.
@@ -30,7 +30,7 @@ struct PairLists
 struct AppPair
 {
     PairScreen  screen  = {};
-    Pairing     pairing;        // PAIR A DEVICE's steps (net/pairing.h): what the screen and the page show
+    Pairing     pairing;        // PAIR A DEVICE's pick and the beacon (net/pairing.h; the steps are hosts.pair's)
     std::string granted;        // done: what it lets this phone use, as shown
     int32_t     example = 0;    // --screen pair-typing / pair-code / pair-paired: 1 / 2 / 3
     // A failed try's card (PAIRING FAILED / PAIRING TIMED OUT, and why), as

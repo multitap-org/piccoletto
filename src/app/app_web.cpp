@@ -130,7 +130,7 @@ void run_web_commands(App* app)
             else if (command.command == WebCommand::pair_enter)
             {
                 // The page's field: ENTER A CODE right away (no list in a browser).
-                if (app->pair.pairing.phase == PairDevicePhase::list)
+                if (hosts->pair.try_.step == NetPairStep::list)
                 {
                     app->pair.screen.selected = found_count;
                     pair_tap(app, PairScreenPress::pair, found_count);
@@ -272,7 +272,8 @@ void publish_web_state(App* app)
         PairLists lists;
         PairScreenState view;
         pair_view(app, &view, &lists);
-        static const char* const STEPS[3] = {"list", "typing", "done"};
+        // (NetPairStep's order; checking is the page's typing, with `checking`.)
+        static const char* const STEPS[4] = {"list", "typing", "typing", "done"};
         static const char* const CODE_STEPS[4] = {"starting", "showing", "chosen", "done"};
         web_shell_string(web, "mode", app->pair.screen.mode == PairMode::code ? "code" : "device");
         web_shell_string(web, "step", STEPS[static_cast<int32_t>(view.step)]);
@@ -285,7 +286,7 @@ void publish_web_state(App* app)
         }
         web_shell_string(web, "error", error);
         web_shell_string(web, "host", view.host_name);
-        web_shell_bool(web, "internet", app->pair.pairing.internet);
+        web_shell_bool(web, "internet", hosts->pair.try_.internet);
         web_shell_bool(web, "code_ready", view.code_ready);
         web_shell_bool(web, "checking", view.checking);
         web_shell_bool(web, "wrong", view.wrong);

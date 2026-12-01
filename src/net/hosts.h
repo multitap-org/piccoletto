@@ -6,11 +6,12 @@
 //
 // Pairing (Andrés, 2026-11-25: the device asked has the code, because it
 // grants the permissions; pairing v3 page). PAIR A DEVICE: on the LAN the
-// phone asks a device it found (hosts_pair), the device pops its code up with
-// its PERMISSIONS ticked, and the phone's user types it (hosts_pair_enter);
-// ENTER A CODE types a code a device elsewhere shows (its GENERATE PAIRING
-// CODE) and meets it in the code's pairing room on the beacon
-// (hosts_pair_internet). GENERATE PAIRING CODE: the phone shows a code on the
+// phone asks a device it found, the device pops its code up with its
+// PERMISSIONS ticked, and the phone's user types it; ENTER A CODE types a
+// code a device elsewhere shows (its GENERATE PAIRING CODE) and meets it in
+// the code's pairing room on the beacon. Its steps are multitap-net's
+// NetPairTry (net_pair_flow.h, the same as piccolo's), in `pair`; pairing.h
+// starts and follows them. GENERATE PAIRING CODE: the phone shows a code on the
 // beacon (hosts_show_code, a short-lived listener: frontends-common's
 // net_service) for a piccolo to type in its ENTER A CODE; that piccolo ticks
 // last. piccoletto offers nothing, so it never grants: it only shows what it
@@ -81,6 +82,7 @@
 #include "net_guest.h"
 #include "net_host.h"
 #include "net_input.h"
+#include "net_pair_flow.h"
 #include "net_service.h"
 #include "net_settings.h"   // NetDevice
 #include "net_speed.h"
@@ -131,14 +133,6 @@ struct HostsSpeedTest
     uint32_t          up_kbps = 0;
 };
 
-enum class PairStatus
-{
-    idle,
-    busy,      // connecting, waiting for its code (`code_needed`), checking the code
-    paired,    // `paired_index` is the new host
-    failed,    // `refusal` says why
-};
-
 // GENERATE PAIRING CODE (hosts_show_code).
 enum class CodeStatus
 {
@@ -182,22 +176,21 @@ struct HostsLink
     NetAddress             connecting_to;       // the address of the connection running (kept when it's ready)
     bool                   connect_pending = false;     // `linked` is connected to once the last connection has closed
     bool                   lan_failed = false;  // this connection's LAN try got no answer: the beacon next
-    NetClientRefusal       refusal = NetClientRefusal::none;   // why it failed (a pairing's too)
+    NetClientRefusal       refusal = NetClientRefusal::none;   // why it failed
     bool                   has_stats = false;   // `stats` is the ready connection's
     NetLinkStats           stats;
     double                 next_stats = 0.0;    // when to read them again (every 5 s)
 };
 
-// Pairing with a device that shows a code (pairing.cpp).
+// PAIR A DEVICE: pairing with a device that shows a code (pairing.cpp).
+// hosts_update gives the try its connection's events while it waits, and
+// times it out; what it found since the app last looked waits here until
+// pairing_follow takes it.
 struct HostsPair
 {
-    PairStatus             status = PairStatus::idle;
-    int32_t                paired_index = -1;
-    bool                   code_needed = false;   // the device popped its code up: type it
-    bool                   retry = false;         // ... a new one: the last was wrong
-    NetDeviceInfo          host;                  // what the device said about itself (name, kind)
-    std::string            beacon;              // the beacon an internet pairing goes through ("" = the default)
-    bool                   still_known = false;   // pairing failed because the host still lists this phone
+    NetPairTry             try_;                // multitap-net's steps: list, typing, checking, done
+    bool                   code_wrong = false;  // a wrong code: the device shows a new one (the typed one goes)
+    bool                   ended = false;       // back to the list with try_.notice (the pick and the typed code go)
 };
 
 // GENERATE PAIRING CODE: a listener of our own while the code is up (pairing.cpp).
@@ -313,18 +306,6 @@ const NetFoundDevice* hosts_listed(const Hosts* hosts, int32_t index);
 int32_t hosts_unpaired_count(const Hosts* hosts);
 const NetFoundDevice* hosts_unpaired(const Hosts* hosts, int32_t index);
 
-// PAIR A DEVICE on the LAN: asks the device at `address` to pair; it pops its
-// code up (hosts->pair.code_needed) for hosts_pair_enter. Progress in
-// hosts->pair.status. False if it can't start (another connection is running).
-bool hosts_pair(Hosts* hosts, NetAddress address);
-// The code the user typed (9 digits), once the device showed it. False if
-// nothing waits for one.
-bool hosts_pair_enter(Hosts* hosts, const char* code);
-// ENTER A CODE: the code a device elsewhere shows (GENERATE PAIRING CODE
-// there), met in its pairing room on `beacon` ("" = the default). A wrong code
-// sets pair_code_needed with pair_retry (type it again). A beacon lookup
-// left by CANCEL that hasn't ended yet doesn't refuse it: this one waits for it.
-bool hosts_pair_internet(Hosts* hosts, const char* code, const char* beacon);
 // GENERATE PAIRING CODE: shows a new code on `beacon` ("" = the default) for
 // 5 minutes (hosts->code.status, hosts->code.digits). False if it can't (networking
 // is off, no identity, no listener: hosts->code.error then says NO NETWORK).
@@ -351,7 +332,8 @@ const KnownHost* hosts_host(const Hosts* hosts, int32_t index);
 // runs once it's ready (once per run for each host).
 bool hosts_connect(Hosts* hosts, int32_t index);
 void hosts_disconnect(Hosts* hosts);
-// Stop pairing or connecting; the pair / link status goes back to idle.
+// Stop pairing or connecting: PAIR A DEVICE back to its list (its notice
+// stays), the link status back to idle.
 void hosts_cancel(Hosts* hosts);
 
 // While connected: this phone's pad (pad 0) as a RetroPad, once a frame
@@ -438,7 +420,8 @@ Str hosts_refusal_text(NetClientRefusal refusal);
 // What the guest card and the web shell say when the link failed: the host
 // ending the stream, or why it refused.
 Str hosts_failure_text(const Hosts* hosts);
-// What PAIR says when pairing failed (hosts_refusal_text, or that the host
-// still lists this phone and has to remove it first).
-Str hosts_pair_failure_text(const Hosts* hosts);
+// Why PAIR A DEVICE's last try ended (its notice: PAIRING TIMED OUT, PAIRING
+// FAILED, a refusal's words, or REMOVE THIS PHONE ON IT FIRST for a host that
+// still lists this phone); HOSTS_NO_TEXT for none.
+Str hosts_pair_notice_text(const Hosts* hosts);
 

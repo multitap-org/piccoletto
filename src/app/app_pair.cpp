@@ -1,4 +1,4 @@
-// PAIR's glue: what its screen shows (from hosts.pair.status and hosts.code.status), what
+// PAIR's glue: what its screen shows (from hosts.pair's try and hosts.code.status), what
 // its taps do, the example steps for testing, SEND CODE.
 
 #include "app_pair.h"
@@ -68,23 +68,30 @@ static void send_code(const Localization* strings, const char* code)
 
 // --- Following the pairing --------------------------------------------------
 
-// Once a frame while PAIR is open, on every UI (app_frame): the pairing takes
-// what the network reported, and the screen drops what a failed try or a
-// wrong code leave behind.
+// hosts_update's clock (SDL_GetTicks in seconds): a try's press and its time-out.
+static double now_seconds()
+{
+    return static_cast<double>(SDL_GetTicks()) / 1000.0;
+}
+
+// Once a frame while PAIR is open, on every UI (app_frame): what the try did
+// since (hosts_update fed it the network's events), and the screen drops what
+// a failed try or a wrong code leave behind.
 void pair_update(App* app)
 {
     // The list may have changed since it was drawn: the selection stays on
     // what was picked, not on its old row.
     app->pair.screen.selected = pairing_pick_row(&app->hosts, &app->pair.pairing.pick);
-    double now = static_cast<double>(SDL_GetTicks()) / 1000.0;   // (hosts_update's clock)
-    PairingFollowed followed = pairing_follow(&app->pair.pairing, &app->hosts, now);
+    PairingFollowed followed = pairing_follow(&app->hosts);
     if (followed == PairingFollowed::failed)
     {
         pair_screen_reset(&app->pair.screen);
-        // The card says it for a moment (the list is back under it).
+        // The card says it for a moment (the list is back under it):
+        // PAIRING TIMED OUT, or PAIRING FAILED and, refused, why.
+        NetPairNotice notice = app->hosts.pair.try_.notice;
         app->pair.notice_ms = SDL_GetTicks() > 0 ? SDL_GetTicks() : 1;
-        app->pair.notice_title = app->pair.pairing.timed_out ? Str::net_pair_timed_out : Str::net_pair_failed;
-        app->pair.notice_reason = app->pair.pairing.timed_out ? HOSTS_NO_TEXT : hosts_pair_failure_text(&app->hosts);
+        app->pair.notice_title = notice == NetPairNotice::timed_out ? Str::net_pair_timed_out : Str::net_pair_failed;
+        app->pair.notice_reason = notice == NetPairNotice::refused ? hosts_pair_notice_text(&app->hosts) : HOSTS_NO_TEXT;
     }
     if (followed == PairingFollowed::code_wrong)
     {
@@ -108,15 +115,15 @@ void pair_view(App* app, PairScreenState* view, PairLists* lists)
         lists->paired[i] = found->paired;
         lists->kinds[i] = found->paired ? piccoletto_text(strings, Str::pair_paired) : net_app_kind_label(found->kind);
     }
+    const NetPairTry* attempt = &hosts->pair.try_;
     *view = PairScreenState{};
     view->strings = strings;
-    view->step = app->pair.pairing.phase;
+    view->step = attempt->step;
     view->found = lists->names;
     view->found_kinds = lists->kinds;
     view->found_paired = lists->paired;
     view->found_count = lists->count;
-    view->busy_device = app->pair.pairing.phase == PairDevicePhase::typing ||
-                        app->pair.pairing.phase == PairDevicePhase::checking;
+    view->busy_device = attempt->step == NetPairStep::typing || attempt->step == NetPairStep::checking;
     view->busy_code = hosts->code.status == CodeStatus::showing || hosts->code.status == CodeStatus::chosen;
     if (!hosts->ok)
     {
@@ -133,15 +140,15 @@ void pair_view(App* app, PairScreenState* view, PairLists* lists)
         view->notice_title = piccoletto_text(strings, app->pair.notice_title);
         view->notice_text = piccoletto_text(strings, app->pair.notice_reason);
     }
-    view->host_name = app->pair.pairing.name.c_str();
+    view->host_name = attempt->host.name;   // the row's, then what it says ("" = THE OTHER DEVICE)
     // On this network the device pops its code up first; ENTER A CODE types
     // first (and again after a wrong one).
-    view->code_ready = hosts->pair.code_needed || (app->pair.pairing.internet && hosts->pair.status != PairStatus::busy);
-    view->checking = app->pair.pairing.phase == PairDevicePhase::checking && hosts->pair.status == PairStatus::busy &&
-                     !hosts->pair.code_needed;
-    view->wrong = hosts->pair.code_needed && hosts->pair.retry;
-    int32_t paired = pairing_host_index(&app->pair.pairing, hosts);
-    if (app->pair.pairing.phase == PairDevicePhase::done && paired >= 0)
+    view->code_ready = attempt->step == NetPairStep::typing &&
+                       (attempt->code_asked || (attempt->internet && !attempt->connection_started));
+    view->checking = attempt->step == NetPairStep::checking;
+    view->wrong = attempt->step == NetPairStep::typing && attempt->wrong;
+    int32_t paired = pairing_host_index(hosts);
+    if (paired >= 0)
     {
         const KnownHost* host = &hosts->known.list[static_cast<size_t>(paired)];
         caps_label(strings, host->granted, &app->pair.granted);
@@ -192,7 +199,7 @@ void pair_view(App* app, PairScreenState* view, PairLists* lists)
 // PAIR A DEVICE back to its list.
 static void pair_device_reset(App* app)
 {
-    pairing_back_to_list(&app->pair.pairing, &app->hosts);
+    pairing_back_to_list(&app->hosts);
     pair_screen_reset(&app->pair.screen);
 }
 
@@ -216,24 +223,21 @@ NavRequest pair_tap(App* app, PairScreenPress tap, int32_t found_count)
         }
         break;
     case PairScreenPress::pair:
-        pairing_new_try(&app->pair.pairing, hosts);
+        // (The start clears the last try's notice; a connection that can't
+        // start ends it at once, and its card shows next frame.)
         app->pair.notice_ms = 0;   // the last try's card goes
         std::memset(app->pair.screen.typed, 0, sizeof(app->pair.screen.typed));
         if (app->pair.screen.selected >= 0 && app->pair.screen.selected < found_count)
         {
-            pairing_start_with_device(&app->pair.pairing, hosts, app->pair.screen.selected);
+            pairing_start_with_device(hosts, hosts_listed(hosts, app->pair.screen.selected), now_seconds());
         }
         else if (app->pair.screen.selected == found_count)
         {
-            pairing_start_with_code(&app->pair.pairing);
+            pairing_start_with_code(hosts, now_seconds());
         }
         break;
     case PairScreenPress::submit:
-        if (!net_pair_code_valid(app->pair.screen.typed))
-        {
-            break;
-        }
-        pairing_submit_code(&app->pair.pairing, hosts, app->pair.screen.typed);
+        pairing_submit_code(hosts, app->pair.screen.typed, app->pair.pairing.beacon.c_str());
         break;
     case PairScreenPress::cancel:
         if (app->pair.screen.mode == PairMode::code)
@@ -258,7 +262,7 @@ NavRequest pair_tap(App* app, PairScreenPress tap, int32_t found_count)
         break;
     case PairScreenPress::done:
     {
-        int32_t index = pairing_host_index(&app->pair.pairing, hosts);
+        int32_t index = pairing_host_index(hosts);
         if (app->pair.screen.mode == PairMode::code)
         {
             // The device that typed our code, by its key (the list may have moved).
@@ -295,7 +299,7 @@ void pair_example(App* app, PairScreenState* view)
     {
     case 1:
         app->pair.screen.mode = PairMode::device;
-        view->step = PairDevicePhase::typing;
+        view->step = NetPairStep::typing;
         view->host_name = "KITCHEN PC";
         view->code_ready = true;
         if (app->pair.screen.typed[0] == '\0')
@@ -312,7 +316,7 @@ void pair_example(App* app, PairScreenState* view)
         break;
     case 3:
         app->pair.screen.mode = PairMode::device;
-        view->step = PairDevicePhase::done;
+        view->step = NetPairStep::done;
         view->done_name = "KITCHEN PC";
         view->done_kind = "PICCOLO";
         caps_label(strings, NET_CAP_GAMEPAD | NET_CAP_STREAM | NET_CAP_SETTINGS, &app->pair.granted);
@@ -320,7 +324,7 @@ void pair_example(App* app, PairScreenState* view)
         break;
     case 4:
         app->pair.screen.mode = PairMode::device;
-        view->step = PairDevicePhase::list;
+        view->step = NetPairStep::list;
         view->notice_title = piccoletto_text(strings, Str::net_pair_timed_out);
         break;
     case 5:
@@ -337,7 +341,7 @@ void pair_example(App* app, PairScreenState* view)
         break;
     case 7:
         // Both tabs as without networking (the tab can be switched).
-        view->step = PairDevicePhase::list;
+        view->step = NetPairStep::list;
         view->code_step = PairCodeStep::starting;
         view->no_network = true;
         view->error = piccoletto_text(strings, Str::pair_network_error);

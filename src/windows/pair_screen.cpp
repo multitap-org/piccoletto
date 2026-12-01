@@ -414,7 +414,7 @@ struct PairLayout
 static void draw_device(PairScreen* pair, const TouchUi* ui, const PairScreenState* view, const PairLayout* at, PairScreenPress* tap)
 {
     float column = at->column;
-    if (view->step == PairDevicePhase::done)
+    if (view->step == NetPairStep::done)
     {
         draw_done(ui, view, at->left_x, at->y, column);
         if (draw_buttons(ui, piccoletto_text(view->strings, Str::common_done), true, nullptr, at->right_x, at->bottom, column,
@@ -424,7 +424,7 @@ static void draw_device(PairScreen* pair, const TouchUi* ui, const PairScreenSta
         }
         return;
     }
-    if (view->step == PairDevicePhase::list && view->no_network)
+    if (view->step == NetPairStep::list && view->no_network)
     {
         // NETWORK ERROR, PAIR greyed, TRY AGAIN (starts networking again).
         draw_error(ui, view, at->left_x, at->y, column);
@@ -435,7 +435,7 @@ static void draw_device(PairScreen* pair, const TouchUi* ui, const PairScreenSta
         }
         return;
     }
-    if (view->step == PairDevicePhase::list)
+    if (view->step == NetPairStep::list)
     {
         float end = draw_list(pair, ui, view, at->left_x, at->y, column);
         draw_error(ui, view, at->landscape ? at->right_x : at->left_x, at->landscape ? at->y : end + 4.0f, column);
@@ -567,7 +567,7 @@ NavRequest pair_screen_draw(PairScreen* pair, const TouchUi* ui, const PairScree
         pair->selected = -1;
     }
 
-    bool done = (pair->mode == PairMode::device && view->step == PairDevicePhase::done) ||
+    bool done = (pair->mode == PairMode::device && view->step == NetPairStep::done) ||
                 (pair->mode == PairMode::code && view->code_step == PairCodeStep::done);
     // retroui's touch header (piccolo's phone screens use it too): back, the
     // name after it, rotate at the right.

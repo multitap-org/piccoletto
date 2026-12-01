@@ -396,21 +396,33 @@ static void pump_for(Pump* pump, double seconds)
     }
 }
 
-// PAIR A DEVICE on the LAN: the phone asks, the host pops its code up (the
-// pump keeps it, as a person reads it), the phone's user types it. Until
-// the pairing is over.
+// The test host as PAIR A DEVICE's list would have it (a row: its address and name).
+static NetFoundDevice found_device(NetAddress address)
+{
+    NetFoundDevice found;
+    found.address = address;
+    found.name = "TEST HOST";
+    found.kind = NetAppKind::piccolo;
+    return found;
+}
+
+// PAIR A DEVICE on the LAN, as PAIR does it (pairing.h over multitap-net's
+// NetPairTry): the phone asks, the host pops its code up (the pump keeps it,
+// as a person reads it), the phone's user types it. Until the try is over
+// (done, or back to the list).
 static bool pair_lan(Pump* pump, NetAddress address)
 {
     pump->to_type.clear();
-    if (!hosts_pair(pump->hosts, address))
+    NetFoundDevice found = found_device(address);
+    if (!pairing_start_with_device(pump->hosts, &found, now_seconds()))
     {
         return false;
     }
     double end = now_seconds() + 10.0;
-    while (now_seconds() < end && pump->hosts->pair.status == PairStatus::busy)
+    while (now_seconds() < end && pairing_waiting(pump->hosts))
     {
         pump_once(pump);
-        if (pump->hosts->pair.code_needed && !pump->to_type.empty())
+        if (pump->hosts->pair.try_.code_asked && !pump->to_type.empty())
         {
             std::string code = pump->to_type;
             pump->to_type.clear();
@@ -420,7 +432,7 @@ static bool pair_lan(Pump* pump, NetAddress address)
                 char* last = &code[NET_PAIR_CODE_DIGITS - 1];
                 *last = *last == '9' ? '0' : static_cast<char>(*last + 1);
             }
-            hosts_pair_enter(pump->hosts, code.c_str());
+            pairing_submit_code(pump->hosts, code.c_str(), "");
         }
     }
     return true;
@@ -432,7 +444,7 @@ static bool pump_until_pair_done(Pump* pump)
     while (now_seconds() < end)
     {
         pump_once(pump);
-        if (pump->hosts->pair.status != PairStatus::busy)
+        if (!pairing_waiting(pump->hosts))
         {
             return true;
         }
@@ -794,66 +806,79 @@ int main(int argc, char** argv)
     check(hosts_create(hosts, phone_dir.c_str(), &phone_info), "hosts_create");
     check(hosts->known.list.empty(), "nothing paired at first");
 
-    // PAIR A DEVICE's steps (net/pairing.h), with no device: what a follow
-    // takes from hosts.pair.status, and what it tells the screen to drop.
+    // PAIR A DEVICE's glue (net/pairing.h), with no device: the steps are
+    // multitap-net's (its net_pair_flow test); here what piccoletto keeps
+    // around them: the follow's news, the paired host by its key, the
+    // time-out from the press, the notice's words.
     {
         Pairing pairing;
         pairing.beacon = "a.beacon";
         pairing_reset(&pairing);
-        check(pairing.phase == PairDevicePhase::list && pairing_host_index(&pairing, hosts) == -1 && pairing.beacon == "a.beacon",
+        check(pairing.pick.kind == PairPickKind::none && pairing_host_index(hosts) == -1 && pairing.beacon == "a.beacon",
               "pairing: reset is the list, the link's beacon stays");
-        PairingFollowed followed = pairing_follow(&pairing, hosts, 100.0);
-        check(followed == PairingFollowed::nothing && pairing.phase == PairDevicePhase::list, "pairing: nothing to follow");
-        pairing_new_try(&pairing, hosts);
-        pairing_start_with_code(&pairing);
-        check(pairing.phase == PairDevicePhase::typing && pairing.internet && pairing.name.empty(), "pairing: ENTER A CODE types first");
-        // The device asks for its code, by name; a code went out and was wrong.
-        hosts->pair.status = PairStatus::busy;
-        hosts->pair.code_needed = true;
-        std::snprintf(hosts->pair.host.name, sizeof(hosts->pair.host.name), "%s", "KITCHEN PC");
-        pairing.phase = PairDevicePhase::checking;
-        followed = pairing_follow(&pairing, hosts, 100.0);
-        check(followed == PairingFollowed::code_wrong && pairing.phase == PairDevicePhase::typing && pairing.name == "KITCHEN PC",
+        check(pairing_follow(hosts) == PairingFollowed::nothing && hosts->pair.try_.step == NetPairStep::list,
+              "pairing: nothing to follow");
+        check(!pairing_submit_code(hosts, "123456789", ""), "pairing: no code is taken while nothing asked for one");
+        check(pairing_start_with_code(hosts, 200.0) && hosts->pair.try_.step == NetPairStep::typing &&
+                  hosts->pair.try_.internet && hosts->pair.try_.host.name[0] == '\0',
+              "pairing: ENTER A CODE types first");
+        check(!pairing_start_with_code(hosts, 200.0), "pairing: ... once (a try runs)");
+        check(!pairing_submit_code(hosts, "123", "") && hosts->pair.try_.step == NetPairStep::typing,
+              "pairing: a code that isn't 9 digits doesn't go");
+        // The device asks for its code, by name, after a code went out: wrong.
+        NetClientEvent asked;
+        asked.type = NetClientEventType::code_needed;
+        asked.retry = true;
+        std::snprintf(asked.host.name, sizeof(asked.host.name), "%s", "KITCHEN PC");
+        pairing_take_event(hosts, &asked, 201.0);
+        check(pairing_follow(hosts) == PairingFollowed::code_wrong && hosts->pair.try_.step == NetPairStep::typing &&
+                  std::strcmp(hosts->pair.try_.host.name, "KITCHEN PC") == 0,
               "pairing: a wrong code is typed again, and now we know who");
-        // The try fails: back to the list, once.
-        hosts->pair.code_needed = false;
-        hosts->pair.status = PairStatus::failed;
-        followed = pairing_follow(&pairing, hosts, 101.0);
-        check(followed == PairingFollowed::failed && pairing.phase == PairDevicePhase::list, "pairing: a failure goes back to the list");
-        followed = pairing_follow(&pairing, hosts, 102.0);
-        check(followed == PairingFollowed::nothing, "pairing: ... once");
-        // A step that waits NET_PAIR_WAIT_SECONDS gives up: the list, PAIRING TIMED OUT (n4).
-        pairing_new_try(&pairing, hosts);
-        pairing_start_with_code(&pairing);
-        followed = pairing_follow(&pairing, hosts, 200.0);
-        check(followed == PairingFollowed::nothing && pairing.since == 200.0, "pairing: the wait starts when typing does");
-        followed = pairing_follow(&pairing, hosts, 200.0 + NET_PAIR_WAIT_SECONDS - 1.0);
-        check(followed == PairingFollowed::nothing && pairing.phase == PairDevicePhase::typing, "pairing: ... still typing before it ends");
-        followed = pairing_follow(&pairing, hosts, 200.0 + NET_PAIR_WAIT_SECONDS);
-        check(followed == PairingFollowed::failed && pairing.phase == PairDevicePhase::list && pairing.timed_out,
-              "pairing: after the wait it gives up, timed out");
-        pairing_new_try(&pairing, hosts);
-        check(!pairing.timed_out, "pairing: a new try forgets it");
-        // Paired: done, with the new host; hosts.pair.status is taken.
-        pairing.phase = PairDevicePhase::typing;
-        hosts->pair.status = PairStatus::paired;
+        check(pairing_follow(hosts) == PairingFollowed::nothing, "pairing: ... told once");
+        // 5 minutes from the press (typing included): PAIRING TIMED OUT (n4).
+        pairing_expire(hosts, 200.0 + NET_PAIR_WAIT_SECONDS - 1.0);
+        check(pairing_waiting(hosts) && pairing_follow(hosts) == PairingFollowed::nothing, "pairing: still typing before it ends");
+        pairing_expire(hosts, 200.0 + NET_PAIR_WAIT_SECONDS);
+        check(!pairing_waiting(hosts) && pairing_follow(hosts) == PairingFollowed::failed &&
+                  hosts->pair.try_.notice == NetPairNotice::timed_out && hosts_pair_notice_text(hosts) == Str::net_pair_timed_out,
+              "pairing: after the wait from the press it gives up, timed out");
+        // Refused by a host that still lists this phone: REMOVE THIS PHONE ON IT FIRST.
+        check(pairing_start_with_code(hosts, 300.0) && hosts->pair.try_.notice == NetPairNotice::none,
+              "pairing: a new try forgets the last notice");
+        NetClientEvent refused;
+        refused.type = NetClientEventType::refused;
+        refused.refusal = NetClientRefusal::unknown_host;
+        pairing_take_event(hosts, &refused, 301.0);
+        check(pairing_follow(hosts) == PairingFollowed::failed && hosts_pair_notice_text(hosts) == Str::net_pair_remove_first,
+              "pairing: refused by a host that still lists us: remove it there first");
+        check(hosts_refusal_text(NetClientRefusal::pairing_closed) == Str::net_refused_pairing_closed &&
+                  hosts_refusal_text(NetClientRefusal::none) == HOSTS_NO_TEXT,
+              "pairing: a refusal's words by its key");
+        // Paired: done, the new host held by its key.
+        check(pairing_start_with_code(hosts, 400.0), "pairing: another try");
         KnownHost known_a;
         known_a.key[0] = 1;
         KnownHost known_b;
         known_b.key[0] = 2;
         hosts->known.list.push_back(known_a);
         hosts->known.list.push_back(known_b);
-        hosts->pair.paired_index = 1;
-        followed = pairing_follow(&pairing, hosts, 300.0);
-        check(pairing.phase == PairDevicePhase::done && pairing_host_index(&pairing, hosts) == 1 && hosts->pair.status == PairStatus::idle,
+        NetClientEvent ready;
+        ready.type = NetClientEventType::ready;
+        ready.newly_paired = true;
+        ready.host_key[0] = 2;
+        pairing_take_event(hosts, &ready, 401.0);
+        check(hosts->pair.try_.step == NetPairStep::done && pairing_host_index(hosts) == 1 &&
+                  pairing_follow(hosts) == PairingFollowed::nothing,
               "pairing: paired is done");
+        pairing_expire(hosts, 400.0 + NET_PAIR_WAIT_SECONDS);
+        check(hosts->pair.try_.step == NetPairStep::done, "pairing: done never times out");
         // The list changes before DONE: the new host is found by its key.
         KnownHost newcomer;
         newcomer.key[0] = 3;
         hosts->known.list.insert(hosts->known.list.begin(), newcomer);
-        check(pairing_host_index(&pairing, hosts) == 2, "pairing: the new host is found by its key after the list moved");
+        check(pairing_host_index(hosts) == 2, "pairing: the new host is found by its key after the list moved");
         hosts->known.list.erase(hosts->known.list.begin() + 2);
-        check(pairing_host_index(&pairing, hosts) == -1, "pairing: a host forgotten before DONE is none");
+        check(pairing_host_index(hosts) == -1, "pairing: a host forgotten before DONE is none");
         hosts->known.list.clear();
         // Which hosts HOME may call INTERNET (hosts_over_internet).
         {
@@ -871,12 +896,11 @@ int main(int argc, char** argv)
             hosts->ok = was_ok;
             hosts->lan = was_lan;
         }
-        // Back to the list stops what was running.
-        pairing_back_to_list(&pairing, hosts);
-        check(pairing.phase == PairDevicePhase::list && !pairing.internet && pairing.name.empty() && hosts->pair.status == PairStatus::idle,
+        // Back to the list (DONE, CANCEL).
+        pairing_back_to_list(hosts);
+        check(hosts->pair.try_.step == NetPairStep::list && !hosts->pair.try_.internet && pairing_host_index(hosts) == -1,
               "pairing: back to the list");
-        hosts->pair.host = NetDeviceInfo{};
-        hosts->pair.paired_index = -1;
+        hosts->pair.try_ = NetPairTry{};
 
         // PAIR's selection is held by what it is: the list moving under it
         // neither changes the device picked nor turns ENTER A CODE into one.
@@ -913,20 +937,16 @@ int main(int argc, char** argv)
         // place follows it, so a connection running never ends up on the
         // wrong host; the guest link's host isn't in the list. (FORGET's own
         // connection is multitap-net's: net_client_unpair_when_reachable.)
-        hosts->pair.paired_index = 1;
         hosts->link.linked = 3;
         known_hosts_removed(hosts, 1);
         check(hosts->link.linked == 2, "forget: hosts after the one that left move up");
-        check(hosts->pair.paired_index == -1, "forget: the one that left is held no more");
-        hosts->pair.paired_index = 0;
         known_hosts_removed(hosts, 2);
-        check(hosts->link.linked == -1 && hosts->link.status == LinkStatus::idle && hosts->pair.paired_index == 0,
-              "forget: a connection to the host that left is closed, hosts before it stay");
+        check(hosts->link.linked == -1 && hosts->link.status == LinkStatus::idle,
+              "forget: a connection to the host that left is closed");
         hosts->link.linked = HOSTS_GUEST;
         known_hosts_removed(hosts, 0);
         check(hosts->link.linked == HOSTS_GUEST, "forget: the guest link's host isn't in the list");
         hosts->link.linked = -1;
-        hosts->pair.paired_index = -1;
     }
 
     // A guest link: the host at HOSTS_GUEST, outside the paired list, never saved.
@@ -958,13 +978,17 @@ int main(int argc, char** argv)
 
     // The host pops its code up; the phone's user types it (pair_lan).
     char code[NET_PAIR_CODE_DIGITS + 1];
-    check(!hosts_pair_enter(hosts, "123456789"), "no code is taken while nothing asked for one");
 
-    // The host takes no new devices: it says so.
+    // The host takes no new devices: it says so, and the try ends with its words.
     access->accept_pairing = false;
-    check(hosts_pair(hosts, address), "pair starts");
-    check(pump_until_pair_done(&pump) && hosts->pair.status == PairStatus::failed &&
-              hosts->link.refusal == NetClientRefusal::pairing_closed,
+    NetFoundDevice found = found_device(address);
+    check(pairing_start_with_device(hosts, &found, now_seconds()) && pairing_waiting(hosts) &&
+              std::strcmp(hosts->pair.try_.host.name, "TEST HOST") == 0,
+          "pair starts, named as the list does");
+    check(pump_until_pair_done(&pump) && pairing_follow(hosts) == PairingFollowed::failed &&
+              hosts->pair.try_.notice == NetPairNotice::refused &&
+              hosts->pair.try_.refusal == NetClientRefusal::pairing_closed &&
+              hosts_pair_notice_text(hosts) == Str::net_refused_pairing_closed,
           "no new devices on the host");
     access->accept_pairing = true;
     pump_for(&pump, 0.25);   // that connection gone
@@ -973,11 +997,11 @@ int main(int argc, char** argv)
     // one pairs.
     pump.wrong_once = true;
     pump.requests = 0;
-    hosts->pair.status = PairStatus::idle;
     check(pair_lan(&pump, address), "pair starts");
-    check(hosts->pair.status == PairStatus::paired, "paired");
-    check(pump.requests == 2 && pump.last_code != pump.first_code, "a wrong code: the host shows a new one");
-    check(hosts->known.list.size() == 1 && hosts->pair.paired_index == 0, "one paired host");
+    check(hosts->pair.try_.step == NetPairStep::done && hosts->pair.try_.newly_paired, "paired");
+    check(pump.requests == 2 && pump.last_code != pump.first_code && pairing_follow(hosts) == PairingFollowed::code_wrong,
+          "a wrong code: the host shows a new one");
+    check(hosts->known.list.size() == 1 && pairing_host_index(hosts) == 0, "one paired host");
     if (!hosts->known.list.empty())
     {
         check(hosts->known.list[0].name == "TEST HOST", "the host's name");
@@ -985,6 +1009,7 @@ int main(int argc, char** argv)
         check(hosts->known.list[0].granted == NET_CAP_GAMEPAD, "what the host ticked: GAMEPAD");
         check(hosts->known.list[0].kind == NetAppKind::piccolo, "its kind");
     }
+    pairing_back_to_list(hosts);   // DONE
 
     // Connecting again as a paired phone (no code), still GAMEPAD only.
     double listed_end = now_seconds() + 5.0;
@@ -1257,7 +1282,8 @@ int main(int argc, char** argv)
     pump_for(&pump, 0.25);
     // Ticked GAMEPAD and REMOTE PLAY this time: PAIR shows and keeps both.
     pump.grant = NET_CAP_GAMEPAD | NET_CAP_STREAM;
-    check(pair_lan(&pump, address) && hosts->pair.status == PairStatus::paired, "paired again");
+    check(pair_lan(&pump, address) && hosts->pair.try_.step == NetPairStep::done, "paired again");
+    pairing_back_to_list(hosts);   // DONE
     // The list was rebuilt: the host still answering discovery is paired and
     // online at once, not offered for pairing until its next reply.
     {
@@ -1329,7 +1355,6 @@ int main(int argc, char** argv)
     NetDeviceInfo internet_info = device_info("INTERNET PHONE", NetAppKind::piccoletto, 0, PHONE_USES);
     check(hosts_create(hosts, internet_dir.c_str(), &internet_info), "hosts_create (second phone)");
     pump_for(&pump, 0.3);
-    check(!hosts_pair_internet(hosts, "123", beacon_name), "a code that isn't 9 digits doesn't start");
     check(net_access_show_code(access, NET_CAP_GAMEPAD | NET_CAP_STREAM, code), "the host shows a code");
     // A lookup of the beacon that CANCEL left is still running (DNS can't
     // be stopped; here a thread that ends when told): ENTER A CODE isn't
@@ -1341,22 +1366,21 @@ int main(int argc, char** argv)
     stuck.lookup->done.store(false);
     stuck.lookup->thread = std::thread(stuck_lookup, &stuck);
     net_client_service_unlock(&hosts->net);
-    Pairing typing;
-    typing.beacon = beacon_name;
-    pairing_reset(&typing);
-    pairing_start_with_code(&typing);
-    pairing_submit_code(&typing, hosts, code);
-    check(typing.phase == PairDevicePhase::checking && hosts->pair.status == PairStatus::busy && named_waiting(hosts),
+    check(pairing_start_with_code(hosts, now_seconds()) && !pairing_submit_code(hosts, "123", beacon_name),
+          "ENTER A CODE: a code that isn't 9 digits doesn't go");
+    check(pairing_submit_code(hosts, code, beacon_name) && hosts->pair.try_.step == NetPairStep::checking && named_waiting(hosts),
           "the phone's user types it while a left lookup still runs: it waits, it isn't refused");
     pump_for(&pump, 0.1);
-    check(hosts->pair.status == PairStatus::busy && named_waiting(hosts), "... until that lookup ends");
+    check(hosts->pair.try_.step == NetPairStep::checking && named_waiting(hosts), "... until that lookup ends");
     SDL_SetAtomicInt(&stuck.release, 1);
     end = now_seconds() + 10.0;
-    while (now_seconds() < end && hosts->pair.status == PairStatus::busy)
+    while (now_seconds() < end && pairing_waiting(hosts))
     {
         pump_once(&pump);
     }
-    check(hosts->pair.status == PairStatus::paired && hosts->known.list.size() == 1, "paired across the internet");
+    check(hosts->pair.try_.step == NetPairStep::done && hosts->known.list.size() == 1 && pairing_host_index(hosts) == 0,
+          "paired across the internet");
+    pairing_back_to_list(hosts);   // DONE
     if (hosts->known.list.size() == 1)
     {
         check(hosts->known.list[0].granted == (NET_CAP_GAMEPAD | NET_CAP_STREAM), "the shown code's ticks");

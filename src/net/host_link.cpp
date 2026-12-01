@@ -8,6 +8,7 @@
 #include "host_ports.h"
 #include "host_texts.h"
 #include "known_hosts.h"
+#include "pairing.h"
 #include "remote_stream.h"
 #include "speed_test.h"
 
@@ -36,9 +37,8 @@ void hosts_disconnect(Hosts* hosts)
 
 void hosts_cancel(Hosts* hosts)
 {
+    pairing_back_to_list(hosts);
     hosts_disconnect(hosts);
-    hosts->pair.status = PairStatus::idle;
-    hosts->pair.code_needed = false;
 }
 
 // --- Connecting -------------------------------------------------------------
@@ -128,7 +128,7 @@ bool hosts_connect(Hosts* hosts, int32_t index)
 
 // --- Ready ------------------------------------------------------------------
 
-static void on_ready(Hosts* hosts, const NetClientEvent* event, NetAddress address)
+static void on_ready(Hosts* hosts, const NetClientEvent* event, NetAddress address, bool pairing)
 {
     if (event->guest)
     {
@@ -162,13 +162,12 @@ static void on_ready(Hosts* hosts, const NetClientEvent* event, NetAddress addre
     host->kind = event->host.kind;
     known_hosts_write_info(hosts, host);
     discovery_match_known(hosts);   // (a host just paired on the LAN: answering at the address learnt now)
-    // Pairing with a host that already knows us (and we it): it welcomes us
-    // without asking for the code. Paired all the same.
-    if (event->newly_paired || hosts->pair.status == PairStatus::busy)
+    // Pairing (PAIR A DEVICE's try took the event: done), also with a host
+    // that already knows us (and we it): it welcomes us without asking for
+    // the code. Paired all the same.
+    if (event->newly_paired || pairing)
     {
         SDL_Log("Network: paired with %s", host->name.c_str());
-        hosts->pair.status = PairStatus::paired;
-        hosts->pair.paired_index = event->device;
         // Paired: the modes connect again when they're opened.
         net_client_close(&hosts->net.client);
         return;
@@ -248,11 +247,11 @@ PadLink hosts_pad_link(const Hosts* hosts)
 // An event of the connection that was closed to make room for a new one:
 // the new one (`linked`) hasn't been started yet (connect_pending: it waits
 // for the old one to be gone), so what the client reports is still the old
-// one's. (Not while a pairing has the client: those are its own. FORGET's
-// connection reports nothing: net_client_unpair_when_reachable keeps it.)
-static bool stale_event(const Hosts* hosts)
+// one's. (Not while a pairing has the client, `pairing`: those are its own.
+// FORGET's connection reports nothing: net_client_unpair_when_reachable keeps it.)
+static bool stale_event(const Hosts* hosts, bool pairing)
 {
-    return hosts->link.connect_pending && hosts->pair.status != PairStatus::busy;
+    return hosts->link.connect_pending && !pairing;
 }
 
 // A connection for the pads is up (not a pairing, not FORGET's): each part
@@ -281,13 +280,13 @@ static void session_start(Hosts* hosts)
     hosts->measure_wanted = false;
 }
 
-void host_link_ready(Hosts* hosts, const NetClientEvent* event)
+void host_link_ready(Hosts* hosts, const NetClientEvent* event, bool pairing)
 {
-    if (stale_event(hosts))
+    if (stale_event(hosts, pairing))
     {
         return;   // the connection being closed got through just before: it is on its way out
     }
-    if (hosts->link.status != LinkStatus::connecting && hosts->pair.status != PairStatus::busy)
+    if (hosts->link.status != LinkStatus::connecting && !pairing)
     {
         // Nothing waits for a connection: it got through after it
         // was left (hosts_disconnect, CANCEL, before this drain) and
@@ -296,7 +295,7 @@ void host_link_ready(Hosts* hosts, const NetClientEvent* event)
         net_client_close(&hosts->net.client);
         return;
     }
-    on_ready(hosts, event, hosts->link.connecting_to);
+    on_ready(hosts, event, hosts->link.connecting_to, pairing);
     if (hosts->link.status == LinkStatus::ready)
     {
         session_start(hosts);
@@ -353,9 +352,9 @@ void host_link_caps(Hosts* hosts, const NetClientEvent* event)
 }
 
 // A connection that didn't come up, and why.
-void host_link_refused(Hosts* hosts, const NetClientEvent* event)
+void host_link_refused(Hosts* hosts, const NetClientEvent* event, bool pairing)
 {
-    if (stale_event(hosts))
+    if (stale_event(hosts, pairing))
     {
         // The connection we closed while it was still connecting
         // reports its end: not the new host's failure (it was taken
@@ -365,17 +364,10 @@ void host_link_refused(Hosts* hosts, const NetClientEvent* event)
     }
     SDL_Log("Network: refused (%s)", net_client_refusal_english(event->refusal));
     hosts->link.refusal = event->refusal;
-    if (hosts->pair.status == PairStatus::busy)
-    {
-        hosts->pair.status = PairStatus::failed;
-        // Welcomed by a host we don't know while pairing: it still
-        // lists this phone (forgotten here, not there), so it didn't
-        // ask for the code, and its key can't be trusted without it.
-        if (event->refusal == NetClientRefusal::unknown_host)
-        {
-            hosts->pair.still_known = true;
-        }
-    }
+    // (A pairing's refusal is its try's: it took the event first. Welcomed
+    // by a host we don't know while pairing, unknown_host: it still lists
+    // this phone, forgotten here and not there; the try's notice says to
+    // remove it there first.)
     // A host paired on the LAN that didn't answer at its LAN address
     // (the phone left home): through the default beacon instead,
     // once this connection is gone (Andrés, 2026-11-21).

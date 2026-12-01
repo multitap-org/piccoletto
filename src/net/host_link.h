@@ -15,10 +15,11 @@ bool host_link_busy(const Hosts* hosts);
 bool host_link_start(Hosts* hosts, int32_t index);
 bool host_link_connect_locked(Hosts* hosts, int32_t index);
 
-// What the connection reported (hosts_update, under the lock)
-void host_link_ready(Hosts* hosts, const NetClientEvent* event);
+// What the connection reported (hosts_update, under the lock; `pairing`: PAIR
+// A DEVICE's try had the client for this event)
+void host_link_ready(Hosts* hosts, const NetClientEvent* event, bool pairing);
 void host_link_unpaired(Hosts* hosts);
 void host_link_caps(Hosts* hosts, const NetClientEvent* event);
-void host_link_refused(Hosts* hosts, const NetClientEvent* event);
+void host_link_refused(Hosts* hosts, const NetClientEvent* event, bool pairing);
 void host_link_closed(Hosts* hosts, const NetClientEvent* event);
 void host_link_update(Hosts* hosts, double now);

@@ -6,8 +6,6 @@
 
 #include "host_texts.h"
 
-#include "net_pair_flow.h"
-
 Str hosts_key_text(const char* key)
 {
     // A plain walk of the table (a hundred keys): only when a notice or a
@@ -29,13 +27,9 @@ Str hosts_refusal_text(NetClientRefusal refusal)
     return hosts_key_text(net_client_refusal_key(refusal));
 }
 
-Str hosts_pair_failure_text(const Hosts* hosts)
+Str hosts_pair_notice_text(const Hosts* hosts)
 {
-    if (hosts->pair.still_known)
-    {
-        return hosts_key_text(net_pair_notice_key(NetPairNotice::refused, NetClientRefusal::unknown_host));
-    }
-    return hosts_refusal_text(hosts->link.refusal);
+    return hosts_key_text(net_pair_try_notice_key(&hosts->pair.try_));
 }
 
 Str hosts_failure_text(const Hosts* hosts)

@@ -67,7 +67,7 @@ struct PairScreen
 struct PairScreenState
 {
     const Localization* strings = nullptr;   // the words, in the current language (piccoletto_text.h)
-    PairDevicePhase step = PairDevicePhase::list;   // (checking is drawn as typing, with `checking`)
+    NetPairStep step = NetPairStep::list;   // (checking is drawn as typing, with `checking`)
     PairCodeStep code_step = PairCodeStep::starting;
     const char* const* found = nullptr;      // the devices on this network offering something this phone uses
     const char* const* found_kinds = nullptr;   // ... their kinds (PICCOLO, PICCOLINO), or PAIRED
