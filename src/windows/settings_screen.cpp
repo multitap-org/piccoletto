@@ -27,8 +27,10 @@ static float label(const TouchUi* ui, float x, float y, const char* text)
     return y + LABEL_HEIGHT;
 }
 
-// A text field (ImGui's) in the screen's colors; true when it was changed.
-static bool text_field(const TouchUi* ui, const char* id, char* text, size_t size, bool capitals, float x, float y, float width)
+// A text field (ImGui's) in the screen's colors, `hint` dim while it is empty;
+// true when it was changed.
+static bool text_field(const TouchUi* ui, const char* id, const char* hint, char* text, size_t size, bool capitals, float x,
+                       float y, float width)
 {
     const RetroUiPalette* palette = &ui->palette;
     touch_ui_rect(ui, x, y, width, CONTROL, palette->field_face);
@@ -39,12 +41,13 @@ static bool text_field(const TouchUi* ui, const char* id, char* text, size_t siz
     ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
     ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
     ImGui::PushStyleColor(ImGuiCol_FrameBgActive, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+    ImGui::PushStyleColor(ImGuiCol_TextDisabled, retro_ui_color_vec4(palette->text_disabled));   // the hint
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0.0f, 0.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
     ImGui::SetNextItemWidth(std::floor((width - 12.0f) * scale));
-    bool changed = ImGui::InputText(id, text, size, capitals ? ImGuiInputTextFlags_CharsUppercase : ImGuiInputTextFlags_None);
+    bool changed = ImGui::InputTextWithHint(id, hint, text, size, capitals ? ImGuiInputTextFlags_CharsUppercase : ImGuiInputTextFlags_None);
     ImGui::PopStyleVar(2);
-    ImGui::PopStyleColor(3);
+    ImGui::PopStyleColor(4);
     ImGui::PopFont();
     return changed;
 }
@@ -103,7 +106,7 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
     float y = list_top + 4.0f - screen->scroll;
 
     y = label(ui, x, y, "THIS PHONE'S NAME");
-    if (text_field(ui, "##phone_name", change->next.phone_name, sizeof(change->next.phone_name), true, x, y, column))
+    if (text_field(ui, "##phone_name", "", change->next.phone_name, sizeof(change->next.phone_name), true, x, y, column))
     {
         change->changed = true;
     }
@@ -174,8 +177,8 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
 
     // ENTER A CODE and GENERATE PAIRING CODE go through it (a link's own wins);
     // empty is the default one. A paired host keeps the beacon it was paired on.
-    y = label(ui, x, y, "BEACON SERVER (EMPTY: THE DEFAULT)");
-    if (text_field(ui, "##beacon", change->next.beacon, sizeof(change->next.beacon), false, x, y, column))
+    y = label(ui, x, y, "BEACON SERVER");
+    if (text_field(ui, "##beacon", "THE DEFAULT ONE", change->next.beacon, sizeof(change->next.beacon), false, x, y, column))
     {
         change->changed = true;
     }
