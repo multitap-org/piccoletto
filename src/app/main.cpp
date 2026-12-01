@@ -240,15 +240,15 @@ static bool app_startup(App* app, const AppOptions* options)
     bool edit = options->edit;
     bool open_devices = options->open_devices;
 
-    // A phone-shaped window on the desktop (2 window pixels per dp).
+    // A phone-shaped window on the desktop, piccolo's phone window
+    // (retroui's touch_ui_phone_window_size: 2 window pixels per retro pixel).
     AppShellConfig config = {};
     config.name          = "piccoletto";
     config.version       = PICCOLETTO_VERSION;
     config.identifier    = "site.multitap.piccoletto";
     config.icons         = app_icon_images;   // the window's icon (the taskbar, Alt-Tab)
     config.icon_count    = app_icon_image_count;
-    config.window_width  = landscape ? 900 : 420;
-    config.window_height = landscape ? 420 : 900;
+    touch_ui_phone_window_size(landscape, &config.window_width, &config.window_height);
 
     if (!pixel_font_init())
     {
