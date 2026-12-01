@@ -10,16 +10,12 @@
 
 #include "pad_link.h"
 #include "screens.h"
+#include "touch_header.h"
 #include "touch_ui.h"
 
-constexpr float TITLE_BAR_MARGIN = 8.0f;    // retro pixels from the screen's edges
-constexpr float TITLE_BAR_ICON   = 24.0f;   // each icon's square
-// Its top: 6 retro pixels in landscape (phones have little height then), 8 in portrait.
-float title_bar_y(const TouchUi* ui);
-// Where the screen's content can start under the title bar.
-float title_bar_bottom(const TouchUi* ui);
-// The left edge of the icons (the screen's own title must end before it).
-float title_bar_icons_x(const TouchUi* ui);
+// Its place and sizes are retroui's touch header (touch_header.h: touch_header_y,
+// touch_header_bottom, TOUCH_HEADER_ICON), as piccolo's phone HOME.
+constexpr int32_t TITLE_BAR_ICONS = 3;
 
 // Draws the three icons. `pair_enabled` false: + is drawn off and takes no
 // taps. `found_count` > 0 puts that number by the +.

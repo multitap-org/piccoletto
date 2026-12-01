@@ -10,11 +10,11 @@
 #include "imgui.h"
 
 #include "pixel_font_imgui.h"
+#include "touch_header.h"
 #include "shader_presets.h"
 
 // Layout, in retro pixels.
 constexpr float MARGIN        = 8.0f;
-constexpr float HEADER_HEIGHT = 24.0f;
 constexpr float LABEL_HEIGHT  = 12.0f;   // a setting's name, above its control
 constexpr float CONTROL       = 24.0f;   // buttons, the name field
 constexpr float ROW_GAP       = 12.0f;   // between settings
@@ -79,22 +79,23 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
     *forget = -1;
 
     // The fixed header.
-    float header_y = landscape ? 6.0f : MARGIN;
-    if (touch_ui_button(ui, "##back", MARGIN - 2.0f, header_y, HEADER_HEIGHT, HEADER_HEIGHT, PIXEL_FONT_UTF8_ARROW_LEFT,
-                        TouchButton::plain, TouchText::big))
+    // retroui's touch header (piccolo's phone screens use it too): back, the
+    // name after it, rotate at the right.
+    float header_y = touch_header_y(ui);
+    if (touch_ui_button(ui, "##back", TOUCH_HEADER_MARGIN - 2.0f, header_y, TOUCH_HEADER_ICON, TOUCH_HEADER_ICON,
+                        PIXEL_FONT_UTF8_ARROW_LEFT, TouchButton::plain, TouchText::big))
     {
         action = NavRequest::home;
     }
-    touch_ui_text(ui, MARGIN + HEADER_HEIGHT + 4.0f, touch_ui_centered_text_y(ui, header_y, HEADER_HEIGHT, TouchText::big),
-                  "SETTINGS", palette->text_highlight, TouchText::big);
-    if (touch_ui_button(ui, "##rotate", width - MARGIN - HEADER_HEIGHT, header_y, HEADER_HEIGHT, HEADER_HEIGHT,
-                        PIXEL_FONT_UTF8_ROTATE, TouchButton::plain, TouchText::big))
+    touch_ui_text(ui, TOUCH_HEADER_MARGIN + TOUCH_HEADER_ICON + 4.0f,
+                  touch_ui_centered_text_y(ui, header_y, TOUCH_HEADER_ICON, TouchText::big), "SETTINGS", palette->text_highlight, TouchText::big);
+    if (touch_header_icon(ui, "##rotate", 0, 1, PIXEL_FONT_UTF8_ROTATE))
     {
         action = NavRequest::rotate;
     }
 
     // The list, scrolled, clipped under the header.
-    float list_top = header_y + HEADER_HEIGHT + 6.0f;
+    float list_top = touch_header_bottom(ui) + 6.0f;
     float list_height = height - list_top;
     touch_ui_push_clip(ui, 0.0f, list_top, width, list_height);
     float x = MARGIN;

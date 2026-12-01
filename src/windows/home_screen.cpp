@@ -272,12 +272,10 @@ NavRequest home_screen_draw(HomeScreen* home, const TouchUi* ui, const HomeHost*
     }
 
     // Title bar: the name (a logo later) on the left, the icons on the right.
-    float header_y = title_bar_y(ui);
-    float title_y = touch_ui_centered_text_y(ui, header_y, TITLE_BAR_ICON, TouchText::big);
-    touch_ui_text(ui, MARGIN + 4.0f, title_y, "piccoletto", ui->palette.text_highlight, TouchText::big);
+    touch_header_title(ui, "piccoletto");
     NavRequest action = title_bar_icons(ui, true, found_count);
 
-    float content_y = title_bar_bottom(ui) + (landscape ? 6.0f : 12.0f);
+    float content_y = touch_header_bottom(ui) + (landscape ? 6.0f : 12.0f);
     if (host_count == 0)
     {
         float empty_height = landscape ? height - content_y - MARGIN : 120.0f;
@@ -361,7 +359,7 @@ void home_sidebar_draw(HomeScreen* home, const TouchUi* ui, const HomeHost* host
     float side_width = width;
     float side_height = height;
     float card_width = width - 2.0f * MARGIN;
-    float title_height = TITLE_BAR_ICON + 6.0f;
+    float title_height = TOUCH_HEADER_ICON + 6.0f;
     if (landscape)
     {
         card_width = std::floor((width - 5.0f * MARGIN) / 4.0f);
@@ -395,11 +393,11 @@ void home_sidebar_draw(HomeScreen* home, const TouchUi* ui, const HomeHost* host
     touch_ui_rect(ui, side_x, side_y, side_width, side_height, palette->background);
 
     // Its title where the title bar's is in landscape; at its top in portrait.
-    float header_y = landscape ? title_bar_y(ui) : side_y + 6.0f;
-    touch_ui_text(ui, side_x + MARGIN + 4.0f, touch_ui_centered_text_y(ui, header_y, TITLE_BAR_ICON, TouchText::big), "HOSTS",
+    float header_y = landscape ? touch_header_y(ui) : side_y + 6.0f;
+    touch_ui_text(ui, side_x + MARGIN + 4.0f, touch_ui_centered_text_y(ui, header_y, TOUCH_HEADER_ICON, TouchText::big), "HOSTS",
                   palette->text_highlight, TouchText::big);
     float x = side_x + MARGIN;
-    float y = landscape ? title_bar_bottom(ui) + 6.0f : side_y + title_height;
+    float y = landscape ? touch_header_bottom(ui) + 6.0f : side_y + title_height;
     touch_ui_push_clip(ui, side_x, side_y, side_width, side_height);
     for (int32_t i = 0; i < host_count; i++)
     {

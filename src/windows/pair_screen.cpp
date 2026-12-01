@@ -10,10 +10,10 @@
 #include <SDL3/SDL_timer.h>
 
 #include "pixel_font_imgui.h"
+#include "touch_header.h"
 
 // Layout, in retro pixels (half the mockups' dp).
 constexpr float MARGIN        = 8.0f;
-constexpr float HEADER_HEIGHT = 24.0f;
 constexpr float TAB_LINE      = 14.0f;   // a tab's height per line of its label
 constexpr float ROW_HEIGHT    = 32.0f;
 constexpr float GAP           = 4.0f;
@@ -528,16 +528,17 @@ NavRequest pair_screen_draw(PairScreen* pair, const TouchUi* ui, const PairScree
 
     bool done = (pair->mode == PairMode::device && view->step == PairDevicePhase::done) ||
                 (pair->mode == PairMode::code && view->code_step == PairCodeStep::done);
-    float header_y = landscape ? 6.0f : MARGIN;
-    if (touch_ui_button(ui, "##back", MARGIN - 2.0f, header_y, HEADER_HEIGHT, HEADER_HEIGHT, PIXEL_FONT_UTF8_ARROW_LEFT,
-                        TouchButton::plain, TouchText::big))
+    // retroui's touch header (piccolo's phone screens use it too): back, the
+    // name after it, rotate at the right.
+    float header_y = touch_header_y(ui);
+    if (touch_ui_button(ui, "##back", TOUCH_HEADER_MARGIN - 2.0f, header_y, TOUCH_HEADER_ICON, TOUCH_HEADER_ICON,
+                        PIXEL_FONT_UTF8_ARROW_LEFT, TouchButton::plain, TouchText::big))
     {
         action = NavRequest::home;
     }
-    touch_ui_text(ui, MARGIN + HEADER_HEIGHT + 4.0f, touch_ui_centered_text_y(ui, header_y, HEADER_HEIGHT, TouchText::big),
-                  done ? "PAIRED" : "PAIR", ui->palette.text_highlight, TouchText::big);
-    if (touch_ui_button(ui, "##rotate", width - MARGIN - HEADER_HEIGHT, header_y, HEADER_HEIGHT, HEADER_HEIGHT,
-                        PIXEL_FONT_UTF8_ROTATE, TouchButton::plain, TouchText::big))
+    touch_ui_text(ui, TOUCH_HEADER_MARGIN + TOUCH_HEADER_ICON + 4.0f,
+                  touch_ui_centered_text_y(ui, header_y, TOUCH_HEADER_ICON, TouchText::big), done ? "PAIRED" : "PAIR", ui->palette.text_highlight, TouchText::big);
+    if (touch_header_icon(ui, "##rotate", 0, 1, PIXEL_FONT_UTF8_ROTATE))
     {
         action = NavRequest::rotate;
     }
@@ -548,7 +549,7 @@ NavRequest pair_screen_draw(PairScreen* pair, const TouchUi* ui, const PairScree
     at.left_x = MARGIN;
     at.right_x = landscape ? MARGIN + at.column + MARGIN : MARGIN;
     at.bottom = height - (landscape ? 6.0f : 12.0f);
-    at.y = header_y + HEADER_HEIGHT + (landscape ? 6.0f : 10.0f);
+    at.y = touch_header_bottom(ui) + (landscape ? 6.0f : 10.0f);
     if (!done)
     {
         at.y = draw_tabs(pair, ui, view, MARGIN, at.y, width - 2.0f * MARGIN, tap) + (landscape ? 8.0f : 12.0f);

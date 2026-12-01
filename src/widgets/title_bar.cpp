@@ -9,24 +9,6 @@
 #include "pixel_font_imgui.h"   // PIXEL_FONT_UTF8_MENU, _ROTATE, _ARROW_LEFT
 #include "port_indicators.h"
 
-constexpr int32_t ICON_COUNT = 3;
-
-float title_bar_y(const TouchUi* ui)
-{
-    bool landscape = touch_ui_width(ui) > touch_ui_height(ui);
-    return landscape ? 6.0f : TITLE_BAR_MARGIN;
-}
-
-float title_bar_bottom(const TouchUi* ui)
-{
-    return title_bar_y(ui) + TITLE_BAR_ICON;
-}
-
-float title_bar_icons_x(const TouchUi* ui)
-{
-    return touch_ui_width(ui) - TITLE_BAR_MARGIN - static_cast<float>(ICON_COUNT) * TITLE_BAR_ICON;
-}
-
 // The number of unpaired devices found, small, at the +'s top right.
 static void draw_found_badge(const TouchUi* ui, float x, float y, int32_t found_count)
 {
@@ -36,7 +18,7 @@ static void draw_found_badge(const TouchUi* ui, float x, float y, int32_t found_
     float text_width = touch_ui_text_width(ui, count, TouchText::normal);
     float badge_width = text_width + 4.0f;
     float badge_height = 9.0f;
-    float badge_x = std::floor(x + TITLE_BAR_ICON - badge_width);
+    float badge_x = std::floor(x + TOUCH_HEADER_ICON - badge_width);
     touch_ui_rect(ui, badge_x, y, badge_width, badge_height, palette->highlight);
     touch_ui_text(ui, badge_x + 2.0f, touch_ui_centered_text_y(ui, y, badge_height, TouchText::normal), count,
                   palette->text_highlight, TouchText::normal);
@@ -46,12 +28,11 @@ NavRequest title_bar_icons(const TouchUi* ui, bool pair_enabled, int32_t found_c
 {
     const RetroUiPalette* palette = &ui->palette;
     NavRequest action = NavRequest::none;
-    float x = title_bar_icons_x(ui);
-    float y = title_bar_y(ui);
-
+    float x = touch_header_icons_x(ui, TITLE_BAR_ICONS);
+    float y = touch_header_y(ui);
     if (pair_enabled)
     {
-        if (touch_ui_button(ui, "##title_pair", x, y, TITLE_BAR_ICON, TITLE_BAR_ICON, "+", TouchButton::plain, TouchText::big))
+        if (touch_header_icon(ui, "##title_pair", 0, TITLE_BAR_ICONS, "+"))
         {
             action = NavRequest::pair;
         }
@@ -64,18 +45,14 @@ NavRequest title_bar_icons(const TouchUi* ui, bool pair_enabled, int32_t found_c
     {
         // Off: the same glyph in the disabled color, nothing to tap.
         float text_width = touch_ui_text_width(ui, "+", TouchText::big);
-        touch_ui_text(ui, std::floor(x + (TITLE_BAR_ICON - text_width) * 0.5f),
-                      touch_ui_centered_text_y(ui, y, TITLE_BAR_ICON, TouchText::big), "+", palette->text_disabled, TouchText::big);
+        touch_ui_text(ui, std::floor(x + (TOUCH_HEADER_ICON - text_width) * 0.5f),
+                      touch_ui_centered_text_y(ui, y, TOUCH_HEADER_ICON, TouchText::big), "+", palette->text_disabled, TouchText::big);
     }
-    x += TITLE_BAR_ICON;
-    if (touch_ui_button(ui, "##title_rotate", x, y, TITLE_BAR_ICON, TITLE_BAR_ICON, PIXEL_FONT_UTF8_ROTATE, TouchButton::plain,
-                        TouchText::big))
+    if (touch_header_icon(ui, "##title_rotate", 1, TITLE_BAR_ICONS, PIXEL_FONT_UTF8_ROTATE))
     {
         action = NavRequest::rotate;
     }
-    x += TITLE_BAR_ICON;
-    if (touch_ui_button(ui, "##title_menu", x, y, TITLE_BAR_ICON, TITLE_BAR_ICON, PIXEL_FONT_UTF8_MENU, TouchButton::plain,
-                        TouchText::big))
+    if (touch_header_icon(ui, "##title_menu", 2, TITLE_BAR_ICONS, PIXEL_FONT_UTF8_MENU))
     {
         action = NavRequest::menu;
     }
@@ -180,8 +157,8 @@ float title_bar_ping(const TouchUi* ui, float x, float y, const PadLink* link, u
 
 void title_bar_pad_status(const TouchUi* ui, int32_t port, const PadLink* link, uint32_t text_argb)
 {
-    float x = TITLE_BAR_MARGIN;
-    float y = touch_ui_height(ui) - TITLE_BAR_MARGIN - touch_ui_text_height(ui, TouchText::normal);
+    float x = TOUCH_HEADER_MARGIN;
+    float y = touch_ui_height(ui) - TOUCH_HEADER_MARGIN - touch_ui_text_height(ui, TouchText::normal);
     x += title_bar_port_leds(ui, x, y, port) + 6.0f;
     title_bar_ping(ui, x, y, link, text_argb);
 }
