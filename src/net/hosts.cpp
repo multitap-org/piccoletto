@@ -97,14 +97,13 @@ void hosts_destroy(Hosts* hosts)
 
 void hosts_set_name(Hosts* hosts, const char* phone_name)
 {
-    // As net_client_create keeps it: cut the way the messages carry it.
-    uint8_t bytes[NET_DEVICE_NAME_MAX];
-    size_t size = net_pair_name_bytes(phone_name, bytes);
-    std::memset(hosts->device_info.name, 0, sizeof(hosts->device_info.name));
-    std::memcpy(hosts->device_info.name, bytes, size);
+    // GENERATE PAIRING CODE's listener says the name from device_info; the
+    // client takes it now or, while a connection runs, at the next one
+    // (multitap-net's net_client_set_name, as piccolo's link). Both cut and
+    // cleaned the way the messages carry it.
+    net_device_info_set_name(&hosts->device_info, phone_name);
     net_client_service_lock(&hosts->net);
-    hosts->net.client.name.assign(reinterpret_cast<const char*>(bytes), size);
-    std::memcpy(hosts->net.client.info.name, hosts->device_info.name, sizeof(hosts->device_info.name));
+    net_client_set_name(&hosts->net.client, phone_name);
     net_client_service_unlock(&hosts->net);
 }
 
