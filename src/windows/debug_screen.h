@@ -5,6 +5,7 @@
 
 #include <cstdint>
 
+#include "localization.h"
 #include "screens.h"
 #include "touch_ui.h"
 
@@ -14,4 +15,5 @@ struct DebugScreen
 };
 
 // `names`: the previews' labels. *picked is set to the one tapped (-1 if none).
-NavRequest debug_screen_draw(DebugScreen* screen, const TouchUi* ui, const char* const* names, int32_t count, int32_t* picked);
+NavRequest debug_screen_draw(DebugScreen* screen, const TouchUi* ui, const Localization* strings, const char* const* names, int32_t count,
+                             int32_t* picked);

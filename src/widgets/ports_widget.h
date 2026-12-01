@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "localization.h"
 #include "net_settings.h"
 #include "pad_link.h"
 #include "ports_view.h"
@@ -49,8 +50,8 @@ void ports_widget_update(PortsWidget* widget, const std::vector<NetDevice>* devi
 void ports_widget_reset(PortsWidget* widget);
 
 // The tabs, in front of the screen; `hidden` while something covers it.
-void ports_widget_draw_tabs(PortsWidget* widget, const TouchUi* ui, bool hidden, uint64_t now_ms);
+void ports_widget_draw_tabs(PortsWidget* widget, const TouchUi* ui, const Localization* strings, bool hidden, uint64_t now_ms);
 
 // DEVICES. Returns NavRequest::devices when DONE closes it.
-NavRequest ports_widget_draw_board(PortsWidget* widget, const TouchUi* ui, uint64_t now_ms, const std::vector<NetDevice>* devices,
-                                   bool known, PortsWidgetAction* move);
+NavRequest ports_widget_draw_board(PortsWidget* widget, const TouchUi* ui, const Localization* strings, uint64_t now_ms,
+                                   const std::vector<NetDevice>* devices, bool known, PortsWidgetAction* move);

@@ -36,7 +36,7 @@ struct PiccolettoSettings
 {
     char          phone_name[PHONE_NAME_SIZE] = "MY PHONE";   // how piccolo shows this phone
     RetroUiTheme  theme           = RetroUiTheme::blue;
-    AppLanguage   language        = AppLanguage::automatic;   // no translations yet
+    AppLanguage   language        = AppLanguage::automatic;   // the screens' words (piccoletto_text.h)
     bool          vibrate         = true;                     // a short buzz on every press
     float         overlay_opacity = 0.6f;                     // overlays' default; adjustable while streaming
     StreamPacing  pacing          = StreamPacing::balanced;   // REMOTE PLAY's latency against smoothness
@@ -78,4 +78,11 @@ StreamPacingPlan stream_pacing_plan(StreamPacing pacing, uint32_t usual_in_fligh
 void piccoletto_settings_load(PiccolettoSettings* settings, const SettingsFile* file);
 void piccoletto_settings_save(const PiccolettoSettings* settings, SettingsFile* file);
 
-const char* app_theme_name(RetroUiTheme theme);   // "BLUE"...
+// A language's key in piccoletto.cfg, which is also its code for lang/<code>.po:
+// "auto", "en", "es".
+const char* app_language_key(AppLanguage language);
+
+// The language the screens show: LANGUAGE, with AUTO resolved to the
+// system's first preferred language piccoletto has (English if none). Asks
+// the system, which allocates: call it when the setting changes.
+AppLanguage piccoletto_settings_language(const PiccolettoSettings* settings);

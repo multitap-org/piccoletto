@@ -9,6 +9,7 @@
 
 #include <cstdint>
 
+#include "localization.h"
 #include "screens.h"
 #include "touch_ui.h"
 
@@ -41,10 +42,10 @@ struct HomeScreen
 
 // Draws HOME between touch_ui_begin_screen / end. Returns what was tapped
 // (for the selected host, home->selected).
-NavRequest home_screen_draw(HomeScreen* home, const TouchUi* ui, const HomeHost* hosts, int32_t host_count,
-                            int32_t found_count);
+NavRequest home_screen_draw(HomeScreen* home, const TouchUi* ui, const Localization* strings, const HomeHost* hosts,
+                            int32_t host_count, int32_t found_count);
 
 // The sidebar, in its own overlay window over HOME (touch_ui_begin_overlay),
 // while home->sidebar_open: tapping a host puts it on the card, tapping
 // outside closes it.
-void home_sidebar_draw(HomeScreen* home, const TouchUi* ui, const HomeHost* hosts, int32_t host_count);
+void home_sidebar_draw(HomeScreen* home, const TouchUi* ui, const Localization* strings, const HomeHost* hosts, int32_t host_count);

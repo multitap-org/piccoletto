@@ -7,6 +7,7 @@
 
 #include <cstdint>
 
+#include "localization.h"
 #include "piccoletto_settings.h"
 #include "screens.h"
 #include "touch_ui.h"
@@ -19,12 +20,12 @@ struct SettingsScreen
 
 // `paired`: the paired hosts' names. *forget is set to the index of the one
 // whose FORGET was tapped (-1 if none). What was changed goes in *change (the app sets it after the frame).
-NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const PiccolettoSettings* settings,
-                               SettingsChange* change, const char* version, const char* const* paired, int32_t paired_count,
-                               int32_t* forget);
+NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const Localization* strings,
+                                const PiccolettoSettings* settings, SettingsChange* change, const char* version,
+                                const char* const* paired, int32_t paired_count, int32_t* forget);
 
 // THEME's list over SETTINGS while screen->theme_list_open, in its own overlay
 // (call after the screen's window): a tap on a theme picks it and closes the
 // list, a tap outside closes it.
-void settings_screen_draw_theme_list(SettingsScreen* screen, const TouchUi* ui, const PiccolettoSettings* settings,
-                                     SettingsChange* change);
+void settings_screen_draw_theme_list(SettingsScreen* screen, const TouchUi* ui, const Localization* strings,
+                                     const PiccolettoSettings* settings, SettingsChange* change);

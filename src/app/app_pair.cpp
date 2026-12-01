@@ -16,10 +16,12 @@
 #include "net_pair_link.h"
 #include "pair_screen.h"
 #include "pairing.h"
+#include "piccoletto_text.h"
 
 // --- Words for a device -----------------------------------------------------
 
-// PICCOLO / PICCOLETTO / PICCOLINO: a device's kind, as the screens show it.
+// PICCOLO / PICCOLETTO / PICCOLINO: a device's kind, as the screens show it
+// (names: the same in every language).
 const char* kind_label(NetAppKind kind)
 {
     switch (kind)
@@ -34,17 +36,18 @@ const char* kind_label(NetAppKind kind)
     return "PICCOLO";
 }
 
-// "GAMEPAD, REMOTE PLAY" (the labels on the pairing page), or "-".
-static void caps_label(NetCaps caps, std::string* out)
+// "GAMEPAD, REMOTE PLAY" (the labels on the pairing page) in the current
+// language, or "-".
+static void caps_label(const Localization* strings, NetCaps caps, std::string* out)
 {
-    static const char* const NAMES[NET_CAP_COUNT] = {"GAMEPAD", "REMOTE PLAY", "SETTINGS", "FILE TRANSFER"};
+    static const Str NAMES[NET_CAP_COUNT] = {Str::cap_gamepad, Str::cap_remote_play, Str::cap_settings, Str::cap_file_transfer};
     out->clear();
     for (uint32_t i = 0; i < NET_CAP_COUNT; i++)
     {
         if ((caps & (1u << i)) != 0)
         {
             *out += out->empty() ? "" : ", ";
-            *out += NAMES[i];
+            *out += piccoletto_text(strings, NAMES[i]);
         }
     }
     if (out->empty())
@@ -57,12 +60,10 @@ static void caps_label(NetCaps caps, std::string* out)
 
 // SEND CODE: the code to whoever sits at the piccolo. Android: its share
 // sheet (PiccolettoActivity.shareText); elsewhere the clipboard.
-static void send_code(const char* code)
+static void send_code(const Localization* strings, const char* code)
 {
-    char text[160];
-    std::snprintf(text, sizeof(text),
-                  "PICCOLETTO PAIRING CODE: %.3s %.3s %.3s. TYPE IT ON THE PICCOLO IN PAIR... > PAIR A DEVICE > ENTER A CODE.",
-                  code, code + 3, code + 6);
+    char text[256];
+    std::snprintf(text, sizeof(text), piccoletto_text(strings, Str::pair_share_text), code, code + 3, code + 6);
     platform_share_text(text);
 }
 
@@ -102,6 +103,8 @@ void pair_view(App* app, PairScreenState* view, PairLists* lists)
         lists->kinds[i] = kind_label(found->kind);
     }
     *view = PairScreenState{};
+    const Localization* strings = &app->strings;
+    view->strings = strings;
     view->step = app->pair.pairing.phase;
     view->found = lists->names;
     view->found_kinds = lists->kinds;
@@ -111,15 +114,15 @@ void pair_view(App* app, PairScreenState* view, PairLists* lists)
     view->busy_code = hosts->code.status == CodeStatus::showing || hosts->code.status == CodeStatus::chosen;
     if (!hosts->ok)
     {
-        view->error = "NO NETWORK";
+        view->error = piccoletto_text(strings, Str::pair_no_network);
     }
     else if (app->pair.pairing.timed_out)
     {
-        view->error = "PAIRING TIMED OUT";
+        view->error = piccoletto_text(strings, Str::pair_timed_out);
     }
     else if (hosts->pair.status == PairStatus::failed)
     {
-        view->error = hosts_pair_failure_text(hosts);
+        view->error = piccoletto_text(strings, hosts_pair_failure_text(hosts));
     }
     view->host_name = app->pair.pairing.name.c_str();
     // On this network the device pops its code up first; ENTER A CODE types
@@ -132,7 +135,7 @@ void pair_view(App* app, PairScreenState* view, PairLists* lists)
     if (app->pair.pairing.phase == PairDevicePhase::done && paired >= 0)
     {
         const KnownHost* host = &hosts->known.list[static_cast<size_t>(paired)];
-        caps_label(host->granted, &app->pair.granted);
+        caps_label(strings, host->granted, &app->pair.granted);
         view->done_name = host->name.c_str();
         view->done_kind = kind_label(host->kind);
         view->done_granted = app->pair.granted.c_str();
@@ -145,23 +148,23 @@ void pair_view(App* app, PairScreenState* view, PairLists* lists)
         break;
     case CodeStatus::failed:
         view->code_step = PairCodeStep::starting;
-        view->error = hosts->code.error;
+        view->error = piccoletto_text(strings, hosts->code.error);
         break;
     case CodeStatus::showing:
         view->code_step = PairCodeStep::showing;
         view->shown_code = hosts->code.digits;
-        view->error = hosts->code.notice;   // a device that gave up on it (the code stays)
+        view->error = piccoletto_text(strings, hosts->code.notice);   // a device that gave up on it (the code stays)
         break;
     case CodeStatus::chosen:
     case CodeStatus::paired:
         view->code_step = hosts->code.status == CodeStatus::chosen ? PairCodeStep::chosen : PairCodeStep::done;
         if (hosts->code.status == CodeStatus::paired && !hosts->code.granted_known)
         {
-            app->pair.granted = "NOT KNOWN YET";   // it paired, then never said (no DONE there)
+            app->pair.granted = piccoletto_text(strings, Str::caps_not_known);   // it paired, then never said (no DONE there)
         }
         else
         {
-            caps_label(hosts->code.granted, &app->pair.granted);
+            caps_label(strings, hosts->code.granted, &app->pair.granted);
         }
         view->done_name = hosts->code.host.c_str();
         view->done_kind = kind_label(hosts->code.kind);
@@ -231,7 +234,7 @@ NavRequest pair_tap(App* app, PairScreenPress tap, int32_t found_count)
         pair_device_reset(app);
         break;
     case PairScreenPress::send_code:
-        send_code(hosts->code.digits);
+        send_code(&app->strings, hosts->code.digits);
         break;
     case PairScreenPress::retry:
         hosts_show_code(hosts, app->pair.pairing.beacon.c_str());
@@ -270,6 +273,7 @@ NavRequest pair_tap(App* app, PairScreenPress tap, int32_t found_count)
 // an example of that step over what pair_view found.
 void pair_example(App* app, PairScreenState* view)
 {
+    const Localization* strings = &app->strings;
     switch (app->pair.example)
     {
     case 1:
@@ -294,24 +298,25 @@ void pair_example(App* app, PairScreenState* view)
         view->step = PairDevicePhase::done;
         view->done_name = "KITCHEN PC";
         view->done_kind = "PICCOLO";
-        view->done_granted = "GAMEPAD, REMOTE PLAY, SETTINGS";
+        caps_label(strings, NET_CAP_GAMEPAD | NET_CAP_STREAM | NET_CAP_SETTINGS, &app->pair.granted);
+        view->done_granted = app->pair.granted.c_str();
         break;
     case 4:
         app->pair.screen.mode = PairMode::device;
         view->step = PairDevicePhase::list;
-        view->error = "PAIRING TIMED OUT";
+        view->error = piccoletto_text(strings, Str::pair_timed_out);
         break;
     case 5:
         app->pair.screen.mode = PairMode::code;
         view->code_step = PairCodeStep::starting;
-        view->error = "TOO MANY WRONG PAIRING ATTEMPTS";
+        view->error = piccoletto_text(strings, Str::pair_too_many);
         break;
     case 6:
         app->pair.screen.mode = PairMode::code;
         view->code_step = PairCodeStep::done;
         view->done_name = "KITCHEN PC";
         view->done_kind = "PICCOLO";
-        view->done_granted = "NOT KNOWN YET";
+        view->done_granted = piccoletto_text(strings, Str::caps_not_known);
         break;
     default:
         break;

@@ -10,6 +10,7 @@
 
 #include "imgui.h"
 
+#include "piccoletto_text.h"
 #include "pixel_font_imgui.h"
 #include "shader_presets.h"
 
@@ -73,8 +74,8 @@ static float label(const TouchUi* ui, float x, float y, const char* text)
     return y + LABEL_HEIGHT;
 }
 
-NavRequest quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const QuickMenuState* input, const PiccolettoSettings* settings,
-                          SettingsChange* change)
+NavRequest quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const Localization* strings, const QuickMenuState* input,
+                           const PiccolettoSettings* settings, SettingsChange* change)
 {
     const RetroUiPalette* palette = &ui->palette;
     float width = touch_ui_width(ui);
@@ -112,7 +113,7 @@ NavRequest quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const QuickMenuSt
     bool in_remote_play = input->current == Screen::remote_play;
     if (input->other_mode)
     {
-        if (touch_ui_button(ui, "##quick_switch", x, y, inner, row, in_remote_play ? "GAMEPAD" : "REMOTE PLAY",
+        if (touch_ui_button(ui, "##quick_switch", x, y, inner, row, piccoletto_text(strings, in_remote_play ? Str::cap_gamepad : Str::cap_remote_play),
                             TouchButton::primary, TouchText::normal))
         {
             picked = in_remote_play ? NavRequest::gamepad : NavRequest::remote_play;
@@ -123,8 +124,8 @@ NavRequest quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const QuickMenuSt
     // REMOTE PLAY's picture: the shader (- / + step through the presets) and the pacing.
     if (in_remote_play)
     {
-        y = label(ui, x, y, "SHADER");
-        const char* shader = shader_preset(settings->shader_gl, settings->shader)->label;
+        y = label(ui, x, y, piccoletto_text(strings, Str::quick_shader));
+        const char* shader = piccoletto_shader_label(strings, settings->shader_gl, settings->shader);
         int32_t step = touch_ui_stepper(ui, "##quick_shader", shader, x, y, inner, row);
         if (step != 0)
         {
@@ -135,8 +136,9 @@ NavRequest quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const QuickMenuSt
         }
         y += row + MENU_GAP;
 
-        y = label(ui, x, y, "PACING");
-        static const char* const PACINGS[] = {"LATENCY", "BALANCED", "SMOOTH"};
+        y = label(ui, x, y, piccoletto_text(strings, Str::quick_pacing));
+        const char* const PACINGS[] = {piccoletto_text(strings, Str::pacing_latency), piccoletto_text(strings, Str::pacing_balanced),
+                                       piccoletto_text(strings, Str::pacing_smooth)};
         int32_t pacing = touch_ui_choices(ui, "##quick_pacing", PACINGS, 3, static_cast<int32_t>(settings->pacing), x, y, inner,
                                           row);
         if (pacing >= 0)
@@ -154,35 +156,36 @@ NavRequest quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const QuickMenuSt
     int32_t count = 0;
     if (input->pause)
     {
-        labels[count] = input->paused ? "RESUME" : "PAUSE";
+        labels[count] = piccoletto_text(strings, input->paused ? Str::quick_resume : Str::quick_pause);
         actions[count++] = NavRequest::pause;
     }
-    labels[count] = "EDIT LAYOUT";
+    labels[count] = piccoletto_text(strings, Str::quick_edit_layout);
     actions[count++] = NavRequest::edit_layout;
     char play_on[48];
     if (input->headless == HeadlessItem::go)
     {
-        labels[count] = "GO HEADLESS";
+        labels[count] = piccoletto_text(strings, Str::quick_go_headless);
         actions[count++] = NavRequest::go_headless;
     }
     else if (input->headless == HeadlessItem::give_back)
     {
-        std::snprintf(play_on, sizeof(play_on), "PLAY ON %s", input->host);
+        std::snprintf(play_on, sizeof(play_on), piccoletto_text(strings, Str::quick_play_on), input->host);
         labels[count] = play_on;
         actions[count++] = NavRequest::play_on_host;
     }
     if (input->devices)
     {
-        labels[count] = "DEVICES";
+        labels[count] = piccoletto_text(strings, Str::quick_devices);
         actions[count++] = NavRequest::devices;
     }
     if (input->touch_toggle)
     {
-        labels[count] = landscape ? (input->touch_shown ? "HIDE TOUCH" : "SHOW TOUCH")
-                                  : (input->touch_shown ? "HIDE TOUCH CONTROLS" : "SHOW TOUCH CONTROLS");
+        Str touch = landscape ? (input->touch_shown ? Str::quick_hide_touch : Str::quick_show_touch)
+                              : (input->touch_shown ? Str::quick_hide_touch_controls : Str::quick_show_touch_controls);
+        labels[count] = piccoletto_text(strings, touch);
         actions[count++] = NavRequest::touch_controls;
     }
-    labels[count] = "ROTATE";
+    labels[count] = piccoletto_text(strings, Str::quick_rotate);
     actions[count++] = NavRequest::rotate;
     int32_t columns = landscape ? 2 : 1;
     float column_width = (inner - static_cast<float>(columns - 1) * MENU_GAP) / static_cast<float>(columns);
@@ -198,7 +201,7 @@ NavRequest quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const QuickMenuSt
         }
     }
     y += static_cast<float>((count + columns - 1) / columns) * (row + MENU_GAP);
-    if (touch_ui_button(ui, "##quick_leave", x, y, inner, row, "LEAVE", TouchButton::ghost, TouchText::normal))
+    if (touch_ui_button(ui, "##quick_leave", x, y, inner, row, piccoletto_text(strings, Str::quick_leave), TouchButton::ghost, TouchText::normal))
     {
         picked = NavRequest::home;
     }
@@ -208,7 +211,7 @@ NavRequest quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const QuickMenuSt
     float hint_y = height - MENU_PADDING - touch_ui_text_height(ui, TouchText::normal);
     if (hint_y > y)
     {
-        touch_ui_text(ui, x + 1.0f, hint_y, "HOLD START · B CLOSES", palette->text_disabled, TouchText::normal);
+        touch_ui_text(ui, x + 1.0f, hint_y, piccoletto_text(strings, Str::quick_hint), palette->text_disabled, TouchText::normal);
     }
 
     // Taps on the menu between buttons do nothing; outside it, they close it.

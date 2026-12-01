@@ -13,6 +13,7 @@
 #include "app_links.h"
 #include "app_shell.h"
 #include "hosts.h"
+#include "localization.h"
 #include "piccoletto_settings.h"
 #include "screens.h"
 #include "touch_ui.h"
@@ -40,6 +41,11 @@ struct App
     bool           testing_watch = false;   // --screen remote_play-watching: REMOTE PLAY as a host without GAMEPAD gives it
     WebShell       web;               // the browser: the page has the controls (web_shell.h)
     AppLinks       links;             // piccoletto:// links: one copy takes them (app_links.h, as piccolo's)
+    // The screens' words in LANGUAGE (piccoletto_text.h, as piccolo's App's
+    // `strings`): started in app_startup, loaded again by apply_settings
+    // when the setting changes.
+    Localization   strings;
+    AppLanguage    strings_setting = AppLanguage::count;   // the LANGUAGE `strings` was loaded for (count: not yet)
 
     AppFiles      files;      // settings/ and the files in it (app_files.h)
     AppOverlays   overlays;   // what is open over the pads: the quick menu, DEVICES (app_ui_modes.h)

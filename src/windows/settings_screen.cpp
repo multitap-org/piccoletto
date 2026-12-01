@@ -9,6 +9,7 @@
 
 #include "imgui.h"
 
+#include "piccoletto_text.h"
 #include "pixel_font_imgui.h"
 #include "touch_header.h"
 #include "shader_presets.h"
@@ -67,9 +68,9 @@ static bool theme_field(const TouchUi* ui, const char* value, float x, float y, 
     return tapped;
 }
 
-NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const PiccolettoSettings* settings,
-                               SettingsChange* change, const char* version, const char* const* paired, int32_t paired_count,
-                               int32_t* forget)
+NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const Localization* strings,
+                                const PiccolettoSettings* settings, SettingsChange* change, const char* version,
+                                const char* const* paired, int32_t paired_count, int32_t* forget)
 {
     const RetroUiPalette* palette = &ui->palette;
     float width = touch_ui_width(ui);
@@ -88,7 +89,8 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
         action = NavRequest::home;
     }
     touch_ui_text(ui, TOUCH_HEADER_MARGIN + TOUCH_HEADER_ICON + 4.0f,
-                  touch_ui_centered_text_y(ui, header_y, TOUCH_HEADER_ICON, TouchText::big), "SETTINGS", palette->text_highlight, TouchText::big);
+                  touch_ui_centered_text_y(ui, header_y, TOUCH_HEADER_ICON, TouchText::big),
+                  piccoletto_text(strings, Str::settings_title), palette->text_highlight, TouchText::big);
     if (touch_header_icon(ui, "##rotate", 0, 1, PIXEL_FONT_UTF8_ROTATE))
     {
         action = NavRequest::rotate;
@@ -106,23 +108,25 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
     }
     float y = list_top + 4.0f - screen->scroll;
 
-    y = label(ui, x, y, "THIS PHONE'S NAME");
+    y = label(ui, x, y, piccoletto_text(strings, Str::settings_phone_name));
     if (text_field(ui, "##phone_name", "", change->next.phone_name, sizeof(change->next.phone_name), true, x, y, column))
     {
         change->changed = true;
     }
     y += CONTROL + ROW_GAP;
 
-    y = label(ui, x, y, "THEME");
+    y = label(ui, x, y, piccoletto_text(strings, Str::settings_theme));
     // Eight themes don't fit a row of buttons: a field that opens a list.
-    if (theme_field(ui, app_theme_name(settings->theme), x, y, column))
+    if (theme_field(ui, piccoletto_theme_name(strings, settings->theme), x, y, column))
     {
         screen->theme_list_open = true;
     }
     y += CONTROL + ROW_GAP;
 
-    y = label(ui, x, y, "LANGUAGE");
-    const char* languages[3] = {"AUTO", "ENGLISH", "ESPAÑOL"};
+    y = label(ui, x, y, piccoletto_text(strings, Str::settings_language));
+    // The languages' own names stay as they are in every language (the .po leaves them).
+    const char* languages[3] = {piccoletto_text(strings, Str::value_language_auto), piccoletto_text(strings, Str::value_language_en),
+                                piccoletto_text(strings, Str::value_language_es)};
     int32_t language = touch_ui_choices(ui, "##language", languages, 3, static_cast<int32_t>(settings->language), x, y, column, CONTROL);
     if (language >= 0)
     {
@@ -131,8 +135,8 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
     }
     y += CONTROL + ROW_GAP;
 
-    y = label(ui, x, y, "VIBRATE ON PRESS");
-    const char* on_off[2] = {"ON", "OFF"};
+    y = label(ui, x, y, piccoletto_text(strings, Str::settings_vibrate));
+    const char* on_off[2] = {piccoletto_text(strings, Str::value_on), piccoletto_text(strings, Str::value_off)};
     int32_t vibrate = touch_ui_choices(ui, "##vibrate", on_off, 2, settings->vibrate ? 0 : 1, x, y, column, CONTROL);
     if (vibrate >= 0)
     {
@@ -141,7 +145,7 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
     }
     y += CONTROL + ROW_GAP;
 
-    y = label(ui, x, y, "OVERLAY OPACITY");
+    y = label(ui, x, y, piccoletto_text(strings, Str::settings_opacity));
     char percent[16];
     std::snprintf(percent, sizeof(percent), "%d%%", static_cast<int>(std::lround(settings->overlay_opacity * 100.0f)));
     const char* opacity_steps[3] = {"-", percent, "+"};
@@ -154,8 +158,9 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
     }
     y += CONTROL + ROW_GAP;
 
-    y = label(ui, x, y, "REMOTE PLAY PACING");
-    const char* pacings[3] = {"LATENCY", "BALANCED", "SMOOTH"};
+    y = label(ui, x, y, piccoletto_text(strings, Str::settings_pacing));
+    const char* pacings[3] = {piccoletto_text(strings, Str::pacing_latency), piccoletto_text(strings, Str::pacing_balanced),
+                              piccoletto_text(strings, Str::pacing_smooth)};
     int32_t pacing = touch_ui_choices(ui, "##pacing", pacings, 3, static_cast<int32_t>(settings->pacing), x, y, column, CONTROL);
     if (pacing >= 0)
     {
@@ -165,8 +170,8 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
     y += CONTROL + ROW_GAP;
 
     // Lightest first; - / + step through them.
-    y = label(ui, x, y, "REMOTE PLAY SHADER");
-    const char* shader_steps[3] = {"-", shader_preset(settings->shader_gl, settings->shader)->label, "+"};
+    y = label(ui, x, y, piccoletto_text(strings, Str::settings_shader));
+    const char* shader_steps[3] = {"-", piccoletto_shader_label(strings, settings->shader_gl, settings->shader), "+"};
     int32_t shader = touch_ui_choices(ui, "##shader", shader_steps, 3, 1, x, y, column, CONTROL);
     if (shader == 0 || shader == 2)
     {
@@ -178,14 +183,14 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
 
     // ENTER A CODE and GENERATE PAIRING CODE go through it (a link's own wins);
     // empty is the default one. A paired host keeps the beacon it was paired on.
-    y = label(ui, x, y, "BEACON SERVER");
-    if (text_field(ui, "##beacon", "THE DEFAULT ONE", change->next.beacon, sizeof(change->next.beacon), false, x, y, column))
+    y = label(ui, x, y, piccoletto_text(strings, Str::settings_beacon));
+    if (text_field(ui, "##beacon", piccoletto_text(strings, Str::settings_beacon_default), change->next.beacon, sizeof(change->next.beacon), false, x, y, column))
     {
         change->changed = true;
     }
     y += CONTROL + ROW_GAP;
 
-    y = label(ui, x, y, "PAIRED DEVICES");
+    y = label(ui, x, y, piccoletto_text(strings, Str::settings_paired));
     for (int32_t i = 0; i < paired_count; i++)
     {
         touch_ui_rect(ui, x, y, column, CONTROL + 4.0f, palette->panel_face);
@@ -194,7 +199,7 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
         char forget_id[32];
         std::snprintf(forget_id, sizeof(forget_id), "##forget%d", static_cast<int>(i));
         float forget_width = 56.0f;
-        if (touch_ui_button(ui, forget_id, x + column - forget_width - 2.0f, y + 2.0f, forget_width, CONTROL, "FORGET",
+        if (touch_ui_button(ui, forget_id, x + column - forget_width - 2.0f, y + 2.0f, forget_width, CONTROL, piccoletto_text(strings, Str::settings_forget),
                             TouchButton::normal, TouchText::normal))
         {
             *forget = i;
@@ -203,15 +208,16 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
     }
     y += ROW_GAP - GAP;
 
-    y = label(ui, x, y, "ABOUT");
+    y = label(ui, x, y, piccoletto_text(strings, Str::settings_about));
     char about[96];
-    std::snprintf(about, sizeof(about), "PICCOLETTO %s", version);
+    std::snprintf(about, sizeof(about), piccoletto_text(strings, Str::settings_version), version);
     touch_ui_text(ui, x + 2.0f, y, about, palette->text, TouchText::normal);
     y += LABEL_HEIGHT;
-    touch_ui_text(ui, x + 2.0f, y, "PICCOLO'S COMPANION · MIT LICENSE", palette->text_disabled, TouchText::normal);
+    touch_ui_text(ui, x + 2.0f, y, piccoletto_text(strings, Str::settings_about_line), palette->text_disabled, TouchText::normal);
     y += LABEL_HEIGHT + GAP;
     // Every screen and card with example data (as piccolo's MENU > DEBUG).
-    if (touch_ui_button(ui, "##debug", x, y, column, CONTROL, "DEBUG", TouchButton::normal, TouchText::normal))
+    if (touch_ui_button(ui, "##debug", x, y, column, CONTROL, piccoletto_text(strings, Str::debug_title), TouchButton::normal,
+                        TouchText::normal))
     {
         action = NavRequest::debug;
     }
@@ -250,8 +256,8 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
     return action;
 }
 
-void settings_screen_draw_theme_list(SettingsScreen* screen, const TouchUi* ui, const PiccolettoSettings* settings,
-                                     SettingsChange* change)
+void settings_screen_draw_theme_list(SettingsScreen* screen, const TouchUi* ui, const Localization* strings,
+                                     const PiccolettoSettings* settings, SettingsChange* change)
 {
     const RetroUiPalette* palette = &ui->palette;
     float width = touch_ui_width(ui);
@@ -274,7 +280,8 @@ void settings_screen_draw_theme_list(SettingsScreen* screen, const TouchUi* ui, 
     touch_ui_begin_overlay(ui, "##theme_list_window");
     touch_ui_rect(ui, 0.0f, 0.0f, width, height, 0x80000000u);
     touch_ui_rect(ui, card_x, card_y, card_width, card_height, palette->panel_face);
-    touch_ui_text(ui, card_x + 8.0f, card_y + 6.0f, "THEME", palette->text_disabled, TouchText::normal);
+    touch_ui_text(ui, card_x + 8.0f, card_y + 6.0f, piccoletto_text(strings, Str::settings_theme), palette->text_disabled,
+                  TouchText::normal);
     float y = card_y + LABEL_HEIGHT + 8.0f;
     for (int32_t i = 0; i < count; i++)
     {
@@ -283,7 +290,7 @@ void settings_screen_draw_theme_list(SettingsScreen* screen, const TouchUi* ui, 
         std::snprintf(id, sizeof(id), "##theme_row%d", static_cast<int>(i));
         float row_x = card_x + GAP;
         float row_width = card_width - 2.0f * GAP;
-        if (touch_ui_button(ui, id, row_x, y, row_width, ROW, app_theme_name(theme), TouchButton::card, TouchText::normal))
+        if (touch_ui_button(ui, id, row_x, y, row_width, ROW, piccoletto_theme_name(strings, theme), TouchButton::card, TouchText::normal))
         {
             change->next.theme = theme;
             change->changed = true;

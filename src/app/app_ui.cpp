@@ -23,6 +23,7 @@
 #include "home_screen.h"
 #include "hosts.h"
 #include "imgui.h"
+#include "piccoletto_text.h"
 #include "piccoletto_version.h"
 #include "ports_widget.h"
 #include "quick_menu.h"
@@ -45,7 +46,7 @@ static void draw_trust_strip(App* app)
     {
         return;
     }
-    const char* text = "PAIRED LIST UNREADABLE: PAIRINGS AREN'T SAVED";
+    const char* text = piccoletto_text(&app->strings, Str::trust_unreadable);
     float text_width = touch_ui_text_width(&app->ui, text, TouchText::normal);
     float text_height = touch_ui_text_height(&app->ui, TouchText::normal);
     float x = (touch_ui_width(&app->ui) - text_width) / 2.0f;
@@ -67,32 +68,33 @@ static void draw_pause_banner(App* app)
     {
         return;
     }
+    const Localization* strings = &app->strings;
     const char* why = "";
     if ((causes & NET_PAUSE_MENU) != 0)
     {
-        why = "MENU";
+        why = piccoletto_text(strings, Str::pause_menu);
     }
     else if ((causes & NET_PAUSE_FOCUS) != 0)
     {
-        why = "FOCUS LOST";
+        why = piccoletto_text(strings, Str::pause_focus);
     }
     else if ((causes & NET_PAUSE_CONTROLLERS) != 0)
     {
-        why = "NO CONTROLLERS";
+        why = piccoletto_text(strings, Str::pause_controllers);
     }
     else if ((causes & NET_PAUSE_BACKGROUND) != 0)
     {
-        why = "IN THE BACKGROUND";
+        why = piccoletto_text(strings, Str::pause_background);
     }
     float width = touch_ui_width(&app->ui);
     char text[128];
     if (why[0] != '\0')
     {
-        std::snprintf(text, sizeof(text), "PAUSED ON %s: %s", selected_host(app), why);
+        std::snprintf(text, sizeof(text), piccoletto_text(strings, Str::pause_on_why), selected_host(app), why);
     }
     else
     {
-        std::snprintf(text, sizeof(text), "PAUSED ON %s", selected_host(app));
+        std::snprintf(text, sizeof(text), piccoletto_text(strings, Str::pause_on), selected_host(app));
     }
     // A long host name: the cause matters more than the name.
     constexpr float MARGIN = 30.0f;   // clear of the quick menu's arrow at the top right
@@ -100,11 +102,11 @@ static void draw_pause_banner(App* app)
     {
         if (why[0] != '\0')
         {
-            std::snprintf(text, sizeof(text), "PAUSED: %s", why);
+            std::snprintf(text, sizeof(text), piccoletto_text(strings, Str::pause_why), why);
         }
         else
         {
-            std::snprintf(text, sizeof(text), "PAUSED");
+            std::snprintf(text, sizeof(text), "%s", piccoletto_text(strings, Str::pause_paused));
         }
     }
     float text_width = touch_ui_text_width(&app->ui, text, TouchText::normal);
@@ -122,8 +124,8 @@ static void draw_pause_banner(App* app)
 struct WatchCard
 {
     bool        shown = false;
-    const char* title = "";
-    const char* line = "";
+    const char* title = "";   // translated
+    const char* line = "";    // translated
     bool        failed = false;   // with an OK button
     const char* ok_id = "##guest_ok";
 };
@@ -131,6 +133,7 @@ struct WatchCard
 // What the card says this frame (and the clock of its few seconds).
 static WatchCard watch_card_state(App* app)
 {
+    const Localization* strings = &app->strings;
     WatchCard card;
     card.failed = guest_mode(app) && app->hosts.link.status == LinkStatus::failed;
     if (!guest_mode(app))
@@ -148,19 +151,20 @@ static WatchCard watch_card_state(App* app)
         {
             return card;
         }
-        card.title = "WATCHING";
-        card.line = "THIS HOST GAVE REMOTE PLAY WITHOUT GAMEPAD";
+        card.title = piccoletto_text(strings, Str::card_watching);
+        card.line = piccoletto_text(strings, Str::card_no_gamepad);
     }
     else if (card.failed)
     {
-        card.title = app->hosts.guest.ended ? "STREAM ENDED"
-                : app->hosts.link.refusal == NetClientRefusal::guest_full ? "SESSION FULL" : "COULDN'T JOIN";
-        card.line = hosts_failure_text(&app->hosts);
+        Str title = app->hosts.guest.ended ? Str::card_stream_ended
+                    : app->hosts.link.refusal == NetClientRefusal::guest_full ? Str::card_session_full : Str::card_couldnt_join;
+        card.title = piccoletto_text(strings, title);
+        card.line = piccoletto_text(strings, hosts_failure_text(&app->hosts));
     }
     else if (app->hosts.link.status != LinkStatus::ready)
     {
-        card.title = "JOINING";
-        card.line = "CONNECTING TO THE HOST...";
+        card.title = piccoletto_text(strings, Str::card_joining);
+        card.line = piccoletto_text(strings, Str::card_connecting);
         app->screens.guest_ready_at = 0;
     }
     else
@@ -182,8 +186,8 @@ static WatchCard watch_card_state(App* app)
         {
             return card;
         }
-        card.title = !play ? "WATCHING" : (port ? "PLAYING" : "WATCHING");
-        card.line = !play ? "THE HOST GAVE THIS LINK WATCH ONLY" : (port ? "YOUR PAD PLAYS. ENJOY!" : "NO FREE PORT: PRESS START WHEN ONE FREES UP");
+        card.title = piccoletto_text(strings, play && port ? Str::card_playing : Str::card_watching);
+        card.line = piccoletto_text(strings, !play ? Str::card_watch_only : (port ? Str::card_pad_plays : Str::card_no_port));
     }
     card.shown = true;
     return card;
@@ -246,7 +250,7 @@ static bool draw_watch_card(App* app, const WatchCard* card)
         touch_ui_text(&app->ui, x + 8.0f, y + 28.0f + line_height, second, dim, TouchText::normal);
     }
     return failed && touch_ui_button(&app->ui, card->ok_id, x + card_width - 68.0f, y + card_height - 26.0f, 60.0f, 20.0f,
-                                     "OK", TouchButton::primary, TouchText::normal);
+                                     piccoletto_text(&app->strings, Str::common_ok), TouchButton::primary, TouchText::normal);
 }
 
 // --- DEVICES ----------------------------------------------------------------
@@ -407,17 +411,17 @@ void draw_screen(App* app)
     switch (app->screen)
     {
         case Screen::home:
-            action = home_screen_draw(&app->screens.home, &app->ui, shown, shown_count, hosts_unpaired_count(&app->hosts));
+            action = home_screen_draw(&app->screens.home, &app->ui, &app->strings, shown, shown_count, hosts_unpaired_count(&app->hosts));
             break;
         case Screen::pair:
             action = draw_pair(app, &taps.pair, &taps.pair_found);
             break;
         case Screen::gamepad:
-            action = gamepad_screen_draw(&app->ui, hosts_pad_port(&app->hosts), &link,
+            action = gamepad_screen_draw(&app->ui, &app->strings, hosts_pad_port(&app->hosts), &link,
                                          selected_allows(app, NET_CAP_STREAM), &app->screens.touch_pad.layouts, &app->screens.touch_pad.editor);
             break;
         case Screen::remote_play:
-            action = remote_play_screen_draw(&app->ui, selected_host(app), hosts_pad_port(&app->hosts), &link,
+            action = remote_play_screen_draw(&app->ui, &app->strings, selected_host(app), hosts_pad_port(&app->hosts), &link,
                                              selected_allows(app, NET_CAP_STREAM), show_touch, &app->stream.shape, &app->screens.touch_pad.layouts,
                                              &app->screens.touch_pad.editor);
             break;
@@ -431,8 +435,8 @@ void draw_screen(App* app)
             {
                 names[i] = shown[i].name;
             }
-            action = settings_screen_draw(&app->screens.settings, &app->ui, &app->settings, &taps.settings, PICCOLETTO_VERSION, names,
-                                          shown_count, &taps.forget);
+            action = settings_screen_draw(&app->screens.settings, &app->ui, &app->strings, &app->settings, &taps.settings,
+                                          PICCOLETTO_VERSION, names, shown_count, &taps.forget);
             break;
         }
     }
@@ -450,10 +454,10 @@ void draw_screen(App* app)
     if (app->files.error_open && !taps.card_ok)
     {
         char line[160];
-        std::snprintf(line, sizeof(line), "%s: AT THEIR DEFAULTS FOR NOW, NOTHING IS SAVED OVER THEM", app->files.error_files);
+        std::snprintf(line, sizeof(line), piccoletto_text(&app->strings, Str::files_error_line), app->files.error_files);
         WatchCard card;
         card.shown = true;
-        card.title = "SETTINGS COULD NOT BE READ";
+        card.title = piccoletto_text(&app->strings, Str::files_error_title);
         card.line = line;
         card.failed = true;
         card.ok_id = "##files_ok";
@@ -464,18 +468,18 @@ void draw_screen(App* app)
     // while the sheet or DEVICES covers them.
     if (app->screen == Screen::gamepad || app->screen == Screen::remote_play)
     {
-        ports_widget_draw_tabs(&app->screens.ports, &app->ui, app->overlays.menu_open || app->overlays.devices_open, SDL_GetTicks());
+        ports_widget_draw_tabs(&app->screens.ports, &app->ui, &app->strings, app->overlays.menu_open || app->overlays.devices_open, SDL_GetTicks());
     }
     // SETTINGS' THEME list above SETTINGS.
     if (app->screen == Screen::settings && app->screens.settings.theme_list_open)
     {
-        settings_screen_draw_theme_list(&app->screens.settings, &app->ui, &app->settings, &taps.settings);
+        settings_screen_draw_theme_list(&app->screens.settings, &app->ui, &app->strings, &app->settings, &taps.settings);
     }
     // HOME's sidebar (landscape) the same way, above HOME.
     if (app->screen == Screen::home && app->screens.home.sidebar_open)
     {
         touch_ui_begin_overlay(&app->ui, "##sidebar_window");
-        home_sidebar_draw(&app->screens.home, &app->ui, shown, shown_count);
+        home_sidebar_draw(&app->screens.home, &app->ui, &app->strings, shown, shown_count);
         touch_ui_end_screen();
     }
     // DEVICES over the pads (the game shows through, dimmed). A window under
@@ -488,7 +492,8 @@ void draw_screen(App* app)
         touch_ui_end_screen();
         bool known = false;
         std::vector<NetDevice>* list = ports_list(app, &known);
-        NavRequest board = ports_widget_draw_board(&app->screens.ports, &app->ui, SDL_GetTicks(), list, known, &taps.move);
+        NavRequest board = ports_widget_draw_board(&app->screens.ports, &app->ui, &app->strings, SDL_GetTicks(), list, known,
+                                                   &taps.move);
         action = board != NavRequest::none ? board : action;
         taps.move_example = list == &app->screens.example_devices;
     }
@@ -518,15 +523,20 @@ void draw_screen(App* app)
         uint32_t pause_causes = 0;
         input.pause = hosts_pause(&app->hosts, &pause_causes);
         input.paused = (pause_causes & NET_PAUSE_USER) != 0;
-        action = quick_menu_draw(&app->overlays.quick_menu, &app->ui, &input, &app->settings, &taps.settings);
+        action = quick_menu_draw(&app->overlays.quick_menu, &app->ui, &app->strings, &input, &app->settings, &taps.settings);
         touch_ui_end_screen();
     }
     // A preset too slow for this phone: KEEP / REVERT above everything (the
     // quick menu too: the preset may have been stepped to from it).
     if (app->screen == Screen::remote_play && app->shaders.check.state == ShaderCheckState::asking)
     {
-        ShaderCheckText words;   // (piccoletto's UI is English for now)
-        const char* name = shader_preset(app->settings.shader_gl, app->settings.shader)->label;
+        ShaderCheckText words;
+        words.title = piccoletto_text(&app->strings, Str::shader_slow_title);
+        words.speed = piccoletto_text(&app->strings, Str::shader_slow_text);
+        words.question = piccoletto_text(&app->strings, Str::shader_slow_question);
+        words.keep = piccoletto_text(&app->strings, Str::shader_slow_keep);
+        words.revert = piccoletto_text(&app->strings, Str::shader_slow_revert_n);
+        const char* name = piccoletto_shader_label(&app->strings, app->settings.shader_gl, app->settings.shader);
         taps.answer = shader_check_view_draw_sheet(&app->ui, &words, name, 1e9 / app->shaders.check.measured_ns,
                                                    display_hz(app), app->shaders.check_asked_ms, SDL_GetTicks());
     }

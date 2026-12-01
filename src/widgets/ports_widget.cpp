@@ -3,6 +3,7 @@
 
 #include "ports_widget.h"
 
+#include "piccoletto_text.h"
 #include "retro_ui.h"
 
 // Taller chips than piccolo's: the board is tapped.
@@ -172,18 +173,34 @@ void ports_widget_update(PortsWidget* widget, const std::vector<NetDevice>* devi
     }
 }
 
-void ports_widget_draw_tabs(PortsWidget* widget, const TouchUi* ui, bool hidden, uint64_t now_ms)
+// retroui's words for the ports view, in the current language (as piccolo's).
+static PortsViewText view_text(const Localization* strings)
+{
+    PortsViewText text;
+    text.tab = piccoletto_text(strings, Str::ports_tab);
+    text.port = piccoletto_text(strings, Str::ports_port);
+    text.ping = piccoletto_text(strings, Str::ports_ping);
+    text.nobody = piccoletto_text(strings, Str::ports_nobody);
+    text.off = piccoletto_text(strings, Str::ports_off);
+    text.out = piccoletto_text(strings, Str::ports_out);
+    text.title = piccoletto_text(strings, Str::ports_title);
+    text.done = piccoletto_text(strings, Str::ports_done);
+    text.move_here = piccoletto_text(strings, Str::ports_move_here);
+    return text;
+}
+
+void ports_widget_draw_tabs(PortsWidget* widget, const TouchUi* ui, const Localization* strings, bool hidden, uint64_t now_ms)
 {
     if (!widget->known)
     {
         return;
     }
-    PortsViewText text;
+    PortsViewText text = view_text(strings);
     ports_view_draw_tabs(&widget->view, ui->font, ui->scale, &text, false, hidden, true, now_ms);
 }
 
-NavRequest ports_widget_draw_board(PortsWidget* widget, const TouchUi* ui, uint64_t now_ms, const std::vector<NetDevice>* devices,
-                                   bool known, PortsWidgetAction* move)
+NavRequest ports_widget_draw_board(PortsWidget* widget, const TouchUi* ui, const Localization* strings, uint64_t now_ms,
+                                   const std::vector<NetDevice>* devices, bool known, PortsWidgetAction* move)
 {
     *move = PortsWidgetAction{};
     PortsView* view = &widget->view;
@@ -193,8 +210,9 @@ NavRequest ports_widget_draw_board(PortsWidget* widget, const TouchUi* ui, uint6
     {
         view->has_pick = false;   // gone from the new list
     }
-    PortsViewText text;
-    text.help = !known ? "ASKING THE HOST\xE2\x80\xA6" : (view->has_pick ? "TAP ITS NEW PORT" : "TAP A DEVICE TO MOVE IT");
+    PortsViewText text = view_text(strings);
+    Str help = !known ? Str::ports_asking : (view->has_pick ? Str::ports_tap_new_port : Str::ports_tap_device);
+    text.help = piccoletto_text(strings, help);
     PortsViewBoardInput input;
     ports_view_draw_board(view, ui->font, ui->scale, &text, now_ms, &input);
     if (input.move)

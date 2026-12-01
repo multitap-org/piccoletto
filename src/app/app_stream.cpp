@@ -12,6 +12,7 @@
 
 #include "app_shell.h"
 #include "piccoletto_settings.h"
+#include "piccoletto_text.h"
 #include "shader_presets.h"
 #include "stream_view.h"
 
@@ -140,15 +141,15 @@ void update_stream(App* app)
     }
     else if (app->hosts.link.status != LinkStatus::ready)
     {
-        stream->status = "CONNECTING…";
+        stream->status = piccoletto_text(&app->strings, Str::stream_connecting);
     }
     else if (hosts_game_running(&app->hosts) == 0)
     {
-        stream->status = "NO GAME RUNNING";
+        stream->status = piccoletto_text(&app->strings, Str::stream_no_game);
     }
     else
     {
-        stream->status = "WAITING FOR THE PICTURE…";
+        stream->status = piccoletto_text(&app->strings, Str::stream_waiting_picture);
     }
 }
 

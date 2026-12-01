@@ -8,24 +8,51 @@
 #include <cstdlib>
 #include <cstring>
 
+#include <SDL3/SDL_locale.h>
+#include <SDL3/SDL_stdinc.h>
+
 #include "platform.h"
 #include "retro_ui_theme.h"
 #include "settings_file.h"
 #include "shader_presets.h"
 
-// In RetroUiTheme's order; the console themes are named after the hardware
-// their colors come from.
-static const char* const THEME_NAMES[] = {"BLUE",         "ATOMIC PURPLE",        "ZSNES",         "BLACK",
-                                          "8-BIT GRAY",   "8-BIT RED",     "16-BIT GRAY A", "16-BIT GRAY B"};
-static_assert(sizeof(THEME_NAMES) / sizeof(THEME_NAMES[0]) == static_cast<size_t>(RetroUiTheme::count),
-              "a name for every theme");
 static const char* const LANGUAGE_KEYS[] = {"auto", "en", "es"};
+static_assert(sizeof(LANGUAGE_KEYS) / sizeof(LANGUAGE_KEYS[0]) == static_cast<size_t>(AppLanguage::count),
+              "a key for every language");
 static const char* const PACING_KEYS[] = {"latency", "balanced", "smooth"};
 
-const char* app_theme_name(RetroUiTheme theme)
+const char* app_language_key(AppLanguage language)
 {
-    int32_t index = static_cast<int32_t>(theme);
-    return index >= 0 && index < static_cast<int32_t>(RetroUiTheme::count) ? THEME_NAMES[index] : "?";
+    int32_t index = static_cast<int32_t>(language);
+    return index >= 0 && index < static_cast<int32_t>(AppLanguage::count) ? LANGUAGE_KEYS[index] : "auto";
+}
+
+AppLanguage piccoletto_settings_language(const PiccolettoSettings* settings)
+{
+    if (settings->language != AppLanguage::automatic)
+    {
+        return settings->language;
+    }
+    // As piccolo's "auto": the first of the system's languages we have.
+    int count = 0;
+    SDL_Locale** locales = SDL_GetPreferredLocales(&count);
+    AppLanguage language = AppLanguage::english;
+    bool found = false;
+    for (int i = 0; locales != nullptr && i < count && !found; i++)
+    {
+        const char* code = locales[i]->language;   // "es", "en", ...
+        for (int32_t j = 1; code != nullptr && j < static_cast<int32_t>(AppLanguage::count); j++)
+        {
+            if (std::strcmp(code, LANGUAGE_KEYS[j]) == 0)
+            {
+                language = static_cast<AppLanguage>(j);
+                found = true;
+                break;
+            }
+        }
+    }
+    SDL_free(locales);
+    return language;
 }
 
 // The index of `value` in `keys`, or `fallback`.

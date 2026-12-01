@@ -29,6 +29,7 @@
 #include "haptics.h"
 #include "imgui.h"
 #include "imgui_impl_sdl3.h"
+#include "piccoletto_text.h"
 #include "piccoletto_version.h"
 #include "pixel_font.h"
 #include "pixel_font_imgui.h"
@@ -254,6 +255,9 @@ static bool app_startup(App* app, const AppOptions* options)
     {
         return false;
     }
+    // The words before anything can show them (English until apply_settings
+    // loads LANGUAGE's, on the first frame).
+    piccoletto_text_init(&app->strings);
     app->shell_tried = true;
     if (!app_shell_create(&app->shell, &config))
     {

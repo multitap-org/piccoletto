@@ -157,7 +157,7 @@ void pairing_code_update(Hosts* hosts, double now)
             hosts->code.deadline = now + PAIR_WAIT_SECONDS;
             hosts->code.host = event.info.name;
             hosts->code.granted_known = false;
-            hosts->code.notice = "";
+            hosts->code.notice = HOSTS_NO_TEXT;
             hosts->code.kind = event.info.kind;
             if (event.device >= 0 &&
                 static_cast<size_t>(event.device) < hosts->code.service.access.trust.devices.size())
@@ -186,7 +186,7 @@ void pairing_code_update(Hosts* hosts, double now)
             break;
         case NetAccessEventType::code_expired:
             hosts->code.status = CodeStatus::failed;
-            hosts->code.error = "PAIRING TIMED OUT";
+            hosts->code.error = Str::pair_timed_out;
             done = true;
             break;
         case NetAccessEventType::code_ended:
@@ -195,14 +195,14 @@ void pairing_code_update(Hosts* hosts, double now)
             // tries run out after 5, pairing_failed below): it's gone; RETRY
             // shows a new one.
             hosts->code.status = CodeStatus::failed;
-            hosts->code.error = "TOO MANY WRONG PAIRING ATTEMPTS";
+            hosts->code.error = Str::pair_too_many;
             done = true;
             SDL_Log("Network: our code was ended after too many wrong guesses");
             break;
         case NetAccessEventType::pairing_failed:
             // A device ran out of tries at our code: it is closed, the code
             // stays up for another (piccolo shows its PAIRING FAILED card).
-            hosts->code.notice = "TOO MANY WRONG PAIRING ATTEMPTS";
+            hosts->code.notice = Str::pair_too_many;
             SDL_Log("Network: a device ran out of tries at our code");
             break;
         case NetAccessEventType::pairing_requested:
@@ -252,7 +252,7 @@ bool hosts_show_code(Hosts* hosts, const char* beacon)
     }
     pairing_end_shown(hosts);
     hosts->code.status = CodeStatus::failed;
-    hosts->code.error = "NO NETWORK";
+    hosts->code.error = Str::pair_no_network;
     hosts->code.host.clear();
     hosts->code.granted = 0;
     std::memset(hosts->code.key, 0, sizeof(hosts->code.key));
@@ -284,7 +284,7 @@ bool hosts_show_code(Hosts* hosts, const char* beacon)
         return false;
     }
     hosts->code.status = CodeStatus::showing;
-    hosts->code.error = "";
+    hosts->code.error = HOSTS_NO_TEXT;
     SDL_Log("Network: showing a pairing code on %s", server);
     return true;
 }

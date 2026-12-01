@@ -84,10 +84,14 @@
 #include "net_settings.h"   // NetDevice
 #include "net_speed.h"
 #include "pad_link.h"
+#include "piccoletto_strings.h"   // generated: Str, the words the screens show
 #include "settings_file.h"
 
 constexpr int32_t HOSTS_MAX_FOUND = 16;
 constexpr int32_t HOSTS_GUEST = -2;   // the guest link's host, as an index (hosts_set_guest)
+// The network layer names the words a screen shows by Str and never holds a
+// language: the app translates them (piccoletto_text). This one is "no words".
+constexpr Str HOSTS_NO_TEXT = Str::count;
 
 struct KnownHost
 {
@@ -240,8 +244,8 @@ struct HostsCode
     NetAppKind             kind = NetAppKind::piccolo;
     NetCaps                granted = 0;
     bool                   granted_known = false;   // paired: it said what it lets us use (else NOT KNOWN YET)
-    const char*            error = "";
-    const char*            notice = "";        // showing: a device that gave up on it (the code stays up)
+    Str                    error = HOSTS_NO_TEXT;
+    Str                    notice = HOSTS_NO_TEXT;   // showing: a device that gave up on it (the code stays up)
     double                 deadline = 0.0;      // chosen: shown as paired, what it grants not known, at this time
     bool                   running = false;     // `service` runs
     NetService             service;
@@ -454,12 +458,16 @@ bool hosts_streaming(const Hosts* hosts);
 // The pads' status: offline, connecting, or ready with the last ping and loss.
 PadLink hosts_pad_link(const Hosts* hosts);
 
-// "WRONG CODE" etc., for the screens.
-const char* hosts_refusal_text(NetClientRefusal refusal);
+// Why a connection or a pairing was refused, for the screens to translate
+// (HOSTS_NO_TEXT for none).
+Str hosts_refusal_text(NetClientRefusal refusal);
 
 // What the guest card and the web shell say when the link failed: the host
 // ending the stream, or why it refused.
-const char* hosts_failure_text(const Hosts* hosts);
+Str hosts_failure_text(const Hosts* hosts);
 // What PAIR says when pairing failed (hosts_refusal_text, or that the host
 // still lists this phone and has to remove it first).
-const char* hosts_pair_failure_text(const Hosts* hosts);
+Str hosts_pair_failure_text(const Hosts* hosts);
+
+// A Str in English, for the log ("" for HOSTS_NO_TEXT).
+const char* hosts_text_english(Str text);

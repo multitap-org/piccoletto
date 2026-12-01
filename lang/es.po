@@ -1,0 +1,604 @@
+# piccoletto: Spanish translation (Latin-American, neutral).
+# msgctxt = the string key from src/ui/strings.txt; msgid = the English text.
+# Language names (ENGLISH, ESPAÑOL) stay as they are on purpose. The words
+# piccolo has are piccolo's (its lang/es.po), so both apps say the same.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: es\n"
+
+msgctxt "common_ok"
+msgid "OK"
+msgstr "ACEPTAR"
+
+msgctxt "common_cancel"
+msgid "CANCEL"
+msgstr "CANCELAR"
+
+msgctxt "common_done"
+msgid "DONE"
+msgstr "LISTO"
+
+msgctxt "cap_gamepad"
+msgid "GAMEPAD"
+msgstr "GAMEPAD"
+
+msgctxt "cap_remote_play"
+msgid "REMOTE PLAY"
+msgstr "JUGAR A DISTANCIA"
+
+msgctxt "cap_settings"
+msgid "SETTINGS"
+msgstr "AJUSTES"
+
+msgctxt "cap_file_transfer"
+msgid "FILE TRANSFER"
+msgstr "TRANSFERIR ARCHIVOS"
+
+msgctxt "caps_not_known"
+msgid "NOT KNOWN YET"
+msgstr "TODAVÍA NO SE SABE"
+
+msgctxt "home_online"
+msgid "ONLINE"
+msgstr "EN LÍNEA"
+
+msgctxt "home_internet"
+msgid "INTERNET"
+msgstr "INTERNET"
+
+msgctxt "home_offline"
+msgid "OFFLINE"
+msgstr "DESCONECTADO"
+
+msgctxt "home_measuring"
+msgid "MEASURING…"
+msgstr "MIDIENDO…"
+
+msgctxt "home_more_host"
+msgid "%d MORE HOST"
+msgstr "%d ANFITRIÓN MÁS"
+
+msgctxt "home_more_hosts"
+msgid "%d MORE HOSTS"
+msgstr "%d ANFITRIONES MÁS"
+
+msgctxt "home_no_devices"
+msgid "NO DEVICES YET"
+msgstr "TODAVÍA NO HAY DISPOSITIVOS"
+
+msgctxt "home_pair_one"
+msgid "PAIR ONE TO PLAY ON IT"
+msgstr "VINCULA UNO PARA JUGAR EN ÉL"
+
+msgctxt "home_found"
+msgid "%d FOUND ON THIS NETWORK"
+msgstr "%d ENCONTRADOS EN ESTA RED"
+
+msgctxt "home_hosts"
+msgid "HOSTS"
+msgstr "ANFITRIONES"
+
+msgctxt "pair_title"
+msgid "PAIR"
+msgstr "VINCULAR"
+
+msgctxt "pair_title_paired"
+msgid "PAIRED"
+msgstr "VINCULADO"
+
+msgctxt "pair_mode_device"
+msgid "PAIR A DEVICE"
+msgstr "VINCULAR UN DISPOSITIVO"
+
+msgctxt "pair_mode_code"
+msgid "GENERATE PAIRING CODE"
+msgstr "GENERAR CÓDIGO"
+
+msgctxt "pair_discover"
+msgid "DISCOVER DEVICES"
+msgstr "DISPOSITIVOS ENCONTRADOS"
+
+msgctxt "pair_none_found"
+msgid "NONE FOUND ON THIS NETWORK"
+msgstr "NINGUNO EN ESTA RED"
+
+msgctxt "pair_enter_code"
+msgid "ENTER A CODE"
+msgstr "ESCRIBIR UN CÓDIGO"
+
+msgctxt "pair_other_device"
+msgid "THE OTHER DEVICE"
+msgstr "EL OTRO DISPOSITIVO"
+
+msgctxt "pair_granted_on"
+msgid "PERMISSIONS GRANTED ON %s"
+msgstr "PERMISOS DADOS EN %s"
+
+msgctxt "pair_type_shown_on"
+msgid "TYPE THE CODE SHOWN ON %s"
+msgstr "ESCRIBE EL CÓDIGO QUE MUESTRA %s"
+
+msgctxt "pair_wrong_code"
+msgid "INCORRECT CODE, TYPE THE NEW ONE"
+msgstr "CÓDIGO INCORRECTO, ESCRIBE EL NUEVO"
+
+msgctxt "pair_waiting_for"
+msgid "WAITING FOR %s"
+msgstr "ESPERANDO A %s"
+
+msgctxt "pair_waiting_minutes"
+msgid "WAITING FOR THE OTHER DEVICE · 5 MIN"
+msgstr "ESPERANDO AL OTRO DISPOSITIVO · 5 MIN"
+
+msgctxt "pair_button"
+msgid "PAIR"
+msgstr "VINCULAR"
+
+msgctxt "pair_typed_your_code"
+msgid "TYPED YOUR CODE."
+msgstr "ESCRIBIÓ TU CÓDIGO."
+
+msgctxt "pair_making_code"
+msgid "MAKING A CODE"
+msgstr "CREANDO UN CÓDIGO"
+
+msgctxt "pair_try_again"
+msgid "TRY AGAIN"
+msgstr "INTENTAR DE NUEVO"
+
+msgctxt "pair_type_this_code"
+msgid "TYPE THIS CODE ON THE OTHER DEVICE"
+msgstr "ESCRIBE ESTE CÓDIGO EN EL OTRO DISPOSITIVO"
+
+msgctxt "pair_send_code"
+msgid "SEND CODE"
+msgstr "ENVIAR CÓDIGO"
+
+msgctxt "pair_share_text"
+msgid "PICCOLETTO PAIRING CODE: %.3s %.3s %.3s. TYPE IT ON THE PICCOLO IN PAIR... > PAIR A DEVICE > ENTER A CODE."
+msgstr "CÓDIGO PARA VINCULAR PICCOLETTO: %.3s %.3s %.3s. ESCRÍBELO EN EL PICCOLO EN VINCULAR... > VINCULAR UN DISPOSITIVO > ESCRIBIR UN CÓDIGO."
+
+msgctxt "pair_no_network"
+msgid "NO NETWORK"
+msgstr "SIN RED"
+
+msgctxt "pair_timed_out"
+msgid "PAIRING TIMED OUT"
+msgstr "SE AGOTÓ EL TIEMPO PARA VINCULAR"
+
+msgctxt "pair_too_many"
+msgid "TOO MANY WRONG PAIRING ATTEMPTS"
+msgstr "DEMASIADOS INTENTOS FALLIDOS DE VINCULAR"
+
+msgctxt "pair_remove_first"
+msgid "REMOVE THIS PHONE ON IT FIRST"
+msgstr "QUITA ESTE TELÉFONO EN ÉL PRIMERO"
+
+msgctxt "trust_unreadable"
+msgid "PAIRED LIST UNREADABLE: PAIRINGS AREN'T SAVED"
+msgstr "NO SE PUDO LEER LA LISTA DE VINCULADOS: LOS VÍNCULOS NO SE GUARDAN"
+
+msgctxt "refusal_not_paired"
+msgid "DEVICE UNPAIRED, PAIR AGAIN"
+msgstr "DISPOSITIVO DESVINCULADO, VINCULA DE NUEVO"
+
+msgctxt "refusal_pairing_closed"
+msgid "IT ISN'T PAIRING NOW: OPEN PAIRING ON IT FIRST."
+msgstr "NO ESTÁ EMPAREJANDO: ABRE EL EMPAREJAMIENTO EN ÉL PRIMERO."
+
+msgctxt "refusal_refused"
+msgid "HOST REFUSED PAIRING REQUEST"
+msgstr "EL ANFITRIÓN RECHAZÓ LA SOLICITUD DE VINCULAR"
+
+msgctxt "refusal_unknown_host"
+msgid "IT ISN'T THE PICCOLO WE PAIRED WITH."
+msgstr "NO ES EL PICCOLO CON EL QUE NOS EMPAREJAMOS."
+
+msgctxt "refusal_connection"
+msgid "COULDN'T CONNECT."
+msgstr "NO SE PUDO CONECTAR."
+
+msgctxt "refusal_beacon_unreachable"
+msgid "NO ANSWER FROM THE BEACON SERVER."
+msgstr "EL SERVIDOR BEACON NO RESPONDE."
+
+msgctxt "refusal_host_offline"
+msgid "IT ISN'T ONLINE (INTERNET ON THERE?)."
+msgstr "NO ESTÁ EN LÍNEA (¿TIENE INTERNET ACTIVADO?)."
+
+msgctxt "refusal_no_route"
+msgid "THE NETWORKS DIDN'T LET US THROUGH."
+msgstr "LAS REDES NO NOS DEJARON PASAR."
+
+msgctxt "refusal_guest_full"
+msgid "SESSION FULL: ALL SEATS ARE TAKEN"
+msgstr "SESIÓN LLENA: TODOS LOS LUGARES ESTÁN OCUPADOS"
+
+msgctxt "refusal_guest_link"
+msgid "THIS SESSION ENDED, OR THE HOST MADE A NEW LINK"
+msgstr "ESTA SESIÓN TERMINÓ, O EL ANFITRIÓN CREÓ UN ENLACE NUEVO"
+
+msgctxt "refusal_guest_kicked"
+msgid "THE HOST REMOVED YOU FROM THIS SESSION"
+msgstr "EL ANFITRIÓN TE QUITÓ DE ESTA SESIÓN"
+
+msgctxt "guest_host_ended"
+msgid "THE HOST ENDED THE STREAM"
+msgstr "EL ANFITRIÓN TERMINÓ LA TRANSMISIÓN"
+
+msgctxt "settings_title"
+msgid "SETTINGS"
+msgstr "AJUSTES"
+
+msgctxt "settings_phone_name"
+msgid "THIS PHONE'S NAME"
+msgstr "NOMBRE DE ESTE TELÉFONO"
+
+msgctxt "settings_theme"
+msgid "THEME"
+msgstr "TEMA"
+
+msgctxt "settings_language"
+msgid "LANGUAGE"
+msgstr "IDIOMA"
+
+msgctxt "value_language_auto"
+msgid "AUTO"
+msgstr "AUTO"
+
+msgctxt "settings_vibrate"
+msgid "VIBRATE ON PRESS"
+msgstr "VIBRAR AL PRESIONAR"
+
+msgctxt "value_on"
+msgid "ON"
+msgstr "SÍ"
+
+msgctxt "value_off"
+msgid "OFF"
+msgstr "NO"
+
+msgctxt "settings_opacity"
+msgid "OVERLAY OPACITY"
+msgstr "OPACIDAD DE LOS CONTROLES"
+
+msgctxt "settings_pacing"
+msgid "REMOTE PLAY PACING"
+msgstr "RITMO DE JUGAR A DISTANCIA"
+
+msgctxt "pacing_latency"
+msgid "LATENCY"
+msgstr "LATENCIA"
+
+msgctxt "pacing_balanced"
+msgid "BALANCED"
+msgstr "EQUILIBRADO"
+
+msgctxt "pacing_smooth"
+msgid "SMOOTH"
+msgstr "FLUIDO"
+
+msgctxt "settings_shader"
+msgid "REMOTE PLAY SHADER"
+msgstr "SHADER DE JUGAR A DISTANCIA"
+
+msgctxt "shader_none"
+msgid "NONE"
+msgstr "NINGUNO"
+
+msgctxt "settings_beacon"
+msgid "BEACON SERVER"
+msgstr "SERVIDOR BEACON"
+
+msgctxt "settings_beacon_default"
+msgid "THE DEFAULT ONE"
+msgstr "EL PREDETERMINADO"
+
+msgctxt "settings_paired"
+msgid "PAIRED DEVICES"
+msgstr "DISPOSITIVOS VINCULADOS"
+
+msgctxt "settings_forget"
+msgid "FORGET"
+msgstr "OLVIDAR"
+
+msgctxt "settings_about"
+msgid "ABOUT"
+msgstr "ACERCA DE"
+
+msgctxt "settings_version"
+msgid "PICCOLETTO %s"
+msgstr "PICCOLETTO %s"
+
+msgctxt "settings_about_line"
+msgid "PICCOLO'S COMPANION · MIT LICENSE"
+msgstr "COMPAÑERO DE PICCOLO · LICENCIA MIT"
+
+msgctxt "theme_blue"
+msgid "BLUE"
+msgstr "AZUL"
+
+msgctxt "theme_purple"
+msgid "ATOMIC PURPLE"
+msgstr "MORADO ATÓMICO"
+
+msgctxt "theme_zsnes"
+msgid "ZSNES"
+msgstr "ZSNES"
+
+msgctxt "theme_black"
+msgid "BLACK"
+msgstr "NEGRO"
+
+msgctxt "theme_gray8"
+msgid "8-BIT GRAY"
+msgstr "8-BIT GRIS"
+
+msgctxt "theme_red8"
+msgid "8-BIT RED"
+msgstr "8-BIT ROJO"
+
+msgctxt "theme_gray16a"
+msgid "16-BIT GRAY A"
+msgstr "16-BIT GRIS A"
+
+msgctxt "theme_gray16b"
+msgid "16-BIT GRAY B"
+msgstr "16-BIT GRIS B"
+
+msgctxt "debug_title"
+msgid "DEBUG"
+msgstr "DEPURACIÓN"
+
+msgctxt "debug_previews"
+msgid "PREVIEWS WITH EXAMPLE DATA"
+msgstr "VISTAS PREVIAS CON DATOS DE EJEMPLO"
+
+msgctxt "quick_shader"
+msgid "SHADER"
+msgstr "SHADER"
+
+msgctxt "quick_pacing"
+msgid "PACING"
+msgstr "RITMO"
+
+msgctxt "quick_resume"
+msgid "RESUME"
+msgstr "CONTINUAR"
+
+msgctxt "quick_pause"
+msgid "PAUSE"
+msgstr "PAUSA"
+
+msgctxt "quick_edit_layout"
+msgid "EDIT LAYOUT"
+msgstr "EDITAR LAYOUT"
+
+msgctxt "quick_go_headless"
+msgid "GO HEADLESS"
+msgstr "JUGAR SOLO AQUÍ"
+
+msgctxt "quick_play_on"
+msgid "PLAY ON %s"
+msgstr "JUGAR EN %s"
+
+msgctxt "quick_devices"
+msgid "DEVICES"
+msgstr "DISPOSITIVOS"
+
+msgctxt "quick_hide_touch"
+msgid "HIDE TOUCH"
+msgstr "OCULTAR TÁCTIL"
+
+msgctxt "quick_show_touch"
+msgid "SHOW TOUCH"
+msgstr "MOSTRAR TÁCTIL"
+
+msgctxt "quick_hide_touch_controls"
+msgid "HIDE TOUCH CONTROLS"
+msgstr "OCULTAR CONTROLES TÁCTILES"
+
+msgctxt "quick_show_touch_controls"
+msgid "SHOW TOUCH CONTROLS"
+msgstr "MOSTRAR CONTROLES TÁCTILES"
+
+msgctxt "quick_rotate"
+msgid "ROTATE"
+msgstr "ROTAR"
+
+msgctxt "quick_leave"
+msgid "LEAVE"
+msgstr "SALIR"
+
+msgctxt "quick_hint"
+msgid "HOLD START · B CLOSES"
+msgstr "MANTÉN START · B CIERRA"
+
+msgctxt "pad_hotkey"
+msgid "HOTKEY"
+msgstr "HOTKEY"
+
+msgctxt "status_headless"
+msgid "HEADLESS"
+msgstr "SOLO AQUÍ"
+
+msgctxt "status_delay"
+msgid "DELAY"
+msgstr "RETARDO"
+
+msgctxt "status_lost"
+msgid "LOST"
+msgstr "PERDIDOS"
+
+msgctxt "status_gaps"
+msgid "GAPS"
+msgstr "HUECOS"
+
+msgctxt "stream_game_video"
+msgid "GAME VIDEO"
+msgstr "VIDEO DEL JUEGO"
+
+msgctxt "stream_connecting"
+msgid "CONNECTING…"
+msgstr "CONECTANDO…"
+
+msgctxt "stream_no_game"
+msgid "NO GAME RUNNING"
+msgstr "NINGÚN JUEGO CORRIENDO"
+
+msgctxt "stream_waiting_picture"
+msgid "WAITING FOR THE PICTURE…"
+msgstr "ESPERANDO LA IMAGEN…"
+
+msgctxt "pause_menu"
+msgid "MENU"
+msgstr "MENÚ"
+
+msgctxt "pause_focus"
+msgid "FOCUS LOST"
+msgstr "SIN FOCO"
+
+msgctxt "pause_controllers"
+msgid "NO CONTROLLERS"
+msgstr "SIN CONTROLES"
+
+msgctxt "pause_background"
+msgid "IN THE BACKGROUND"
+msgstr "EN SEGUNDO PLANO"
+
+msgctxt "pause_on_why"
+msgid "PAUSED ON %s: %s"
+msgstr "EN PAUSA EN %s: %s"
+
+msgctxt "pause_on"
+msgid "PAUSED ON %s"
+msgstr "EN PAUSA EN %s"
+
+msgctxt "pause_why"
+msgid "PAUSED: %s"
+msgstr "EN PAUSA: %s"
+
+msgctxt "pause_paused"
+msgid "PAUSED"
+msgstr "EN PAUSA"
+
+msgctxt "card_watching"
+msgid "WATCHING"
+msgstr "VIENDO"
+
+msgctxt "card_no_gamepad"
+msgid "THIS HOST GAVE REMOTE PLAY WITHOUT GAMEPAD"
+msgstr "ESTE ANFITRIÓN DIO JUGAR A DISTANCIA SIN GAMEPAD"
+
+msgctxt "card_stream_ended"
+msgid "STREAM ENDED"
+msgstr "TRANSMISIÓN TERMINADA"
+
+msgctxt "card_session_full"
+msgid "SESSION FULL"
+msgstr "SESIÓN LLENA"
+
+msgctxt "card_couldnt_join"
+msgid "COULDN'T JOIN"
+msgstr "NO SE PUDO UNIR"
+
+msgctxt "card_joining"
+msgid "JOINING"
+msgstr "UNIÉNDOSE"
+
+msgctxt "card_connecting"
+msgid "CONNECTING TO THE HOST..."
+msgstr "CONECTANDO CON EL ANFITRIÓN..."
+
+msgctxt "card_playing"
+msgid "PLAYING"
+msgstr "JUGANDO"
+
+msgctxt "card_watch_only"
+msgid "THE HOST GAVE THIS LINK WATCH ONLY"
+msgstr "EL ANFITRIÓN DIO ESTE ENLACE SOLO PARA VER"
+
+msgctxt "card_pad_plays"
+msgid "YOUR PAD PLAYS. ENJOY!"
+msgstr "TU CONTROL JUEGA. ¡DISFRUTA!"
+
+msgctxt "card_no_port"
+msgid "NO FREE PORT: PRESS START WHEN ONE FREES UP"
+msgstr "NO HAY PUERTO LIBRE: PRESIONA START CUANDO SE LIBERE UNO"
+
+msgctxt "files_error_title"
+msgid "SETTINGS COULD NOT BE READ"
+msgstr "NO SE PUDIERON LEER LOS AJUSTES"
+
+msgctxt "files_error_line"
+msgid "%s: AT THEIR DEFAULTS FOR NOW, NOTHING IS SAVED OVER THEM"
+msgstr "%s: CON SUS VALORES POR DEFECTO POR AHORA, NO SE GUARDA NADA ENCIMA"
+
+msgctxt "ports_tab"
+msgid "P%u"
+msgstr "P%u"
+
+msgctxt "ports_port"
+msgid "PORT %u"
+msgstr "PUERTO %u"
+
+msgctxt "ports_ping"
+msgid "%u MS"
+msgstr "%u MS"
+
+msgctxt "ports_nobody"
+msgid "NOBODY"
+msgstr "NADIE"
+
+msgctxt "ports_off"
+msgid "OFF"
+msgstr "DESC."
+
+msgctxt "ports_out"
+msgid "OUT"
+msgstr "SIN PUERTO"
+
+msgctxt "ports_title"
+msgid "DEVICES"
+msgstr "DISPOSITIVOS"
+
+msgctxt "ports_done"
+msgid "DONE"
+msgstr "LISTO"
+
+msgctxt "ports_move_here"
+msgid "MOVE HERE"
+msgstr "MOVER AQUÍ"
+
+msgctxt "ports_asking"
+msgid "ASKING THE HOST…"
+msgstr "PREGUNTANDO AL ANFITRIÓN…"
+
+msgctxt "ports_tap_new_port"
+msgid "TAP ITS NEW PORT"
+msgstr "TOCA SU NUEVO PUERTO"
+
+msgctxt "ports_tap_device"
+msgid "TAP A DEVICE TO MOVE IT"
+msgstr "TOCA UN DISPOSITIVO PARA MOVERLO"
+
+msgctxt "shader_slow_title"
+msgid "SHADER TOO SLOW"
+msgstr "SHADER DEMASIADO LENTO"
+
+msgctxt "shader_slow_text"
+msgid "RUNS AT %.0f FPS. THE GAME NEEDS %.0f."
+msgstr "CORRE A %.0f FPS. EL JUEGO NECESITA %.0f."
+
+msgctxt "shader_slow_question"
+msgid "KEEP IT?"
+msgstr "¿MANTENERLO?"
+
+msgctxt "shader_slow_keep"
+msgid "KEEP"
+msgstr "MANTENER"
+
+msgctxt "shader_slow_revert_n"
+msgid "REVERT (%d)"
+msgstr "REVERTIR (%d)"

@@ -8,6 +8,7 @@
 
 #include <cstdint>
 
+#include "localization.h"
 #include "pad_link.h"
 #include "screens.h"
 #include "touch_header.h"
@@ -30,8 +31,8 @@ float title_bar_port_leds(const TouchUi* ui, float x, float y, int32_t port);
 // yellow, else one red; all dim while connecting or offline. Then the ms
 // and the packet loss ("20 MS 0%"), "…" while connecting or OFFLINE.
 // Returns the width.
-float title_bar_ping(const TouchUi* ui, float x, float y, const PadLink* link, uint32_t text_argb);
-float title_bar_ping_width(const TouchUi* ui, const PadLink* link);
+float title_bar_ping(const TouchUi* ui, const Localization* strings, float x, float y, const PadLink* link, uint32_t text_argb);
+float title_bar_ping_width(const TouchUi* ui, const Localization* strings, const PadLink* link);
 
 // The pads' status in the screen's bottom left corner: the port LEDs and the ping.
-void title_bar_pad_status(const TouchUi* ui, int32_t port, const PadLink* link, uint32_t text_argb);
+void title_bar_pad_status(const TouchUi* ui, const Localization* strings, int32_t port, const PadLink* link, uint32_t text_argb);

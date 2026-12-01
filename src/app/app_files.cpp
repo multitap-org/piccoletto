@@ -17,6 +17,7 @@
 #include "host_fs.h"
 #include "imgui.h"
 #include "piccoletto_settings.h"
+#include "piccoletto_text.h"
 #include "retro_ui.h"
 #include "settings_file.h"
 #include "touch_pad.h"
@@ -111,10 +112,27 @@ void find_unreadable_files(App* app)
 
 // --- Following the settings -------------------------------------------------
 
-// What follows the settings every frame: the theme, and the overlays' opacity
-// where EDIT LAYOUT didn't set one.
+// LANGUAGE -> the screens' words. Only redone when the setting changes: AUTO
+// asks the system and the .po file is read, which allocates. The user's copy
+// of lang/ is in piccoletto's folder, the parent of settings/.
+static void apply_language(App* app)
+{
+    if (app->settings.language == app->strings_setting)
+    {
+        return;
+    }
+    app->strings_setting = app->settings.language;
+    AppLanguage language = piccoletto_settings_language(&app->settings);
+    std::string root = app->files.settings_folder.empty() ? std::string() : app->files.settings_folder + "/..";
+    piccoletto_text_load_language(&app->strings, language, root.c_str());
+    SDL_Log("Language: %s", app_language_key(language));
+}
+
+// What follows the settings every frame: the words, the theme, and the
+// overlays' opacity where EDIT LAYOUT didn't set one.
 void apply_settings(App* app)
 {
+    apply_language(app);
     app->ui.palette = *retro_ui_theme_palette(app->settings.theme);
     retro_ui_set_palette(&app->ui.palette);   // once a frame: retroui's own drawing (DEVICES' ports view) uses it
     // The gamepad's focus (ImGui draws it around the button) in the theme's highlight.

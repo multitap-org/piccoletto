@@ -19,6 +19,7 @@
 
 #include "hosts.h"
 #include "piccoletto_settings.h"
+#include "piccoletto_text.h"
 #include "piccoletto_version.h"
 #include "shader_presets.h"
 #include "web_shell.h"
@@ -302,7 +303,9 @@ void publish_web_state(App* app)
     web_shell_open(web, "link", '{');
     web_shell_string(web, "state", link_name(hosts->link.status));
     web_shell_string(web, "host", selected_host(app));
-    web_shell_string(web, "refusal", hosts->link.status == LinkStatus::failed ? hosts_failure_text(hosts) : "");
+    // The words in piccoletto's language: the page shows what it gets.
+    web_shell_string(web, "refusal",
+                     hosts->link.status == LinkStatus::failed ? piccoletto_text(&app->strings, hosts_failure_text(hosts)) : "");
     web_shell_int(web, "ping_ms", link.ping_ms);
     web_shell_number(web, "loss", static_cast<double>(link.loss));
     // The port from 0, -1 = none, as guest.port below (hosts_pad_port counts
@@ -362,7 +365,7 @@ void publish_web_state(App* app)
     web_shell_open(web, "shaders", '[');
     for (int32_t i = 0; i < shader_preset_count(settings->shader_gl); i++)
     {
-        web_shell_string(web, nullptr, shader_preset(settings->shader_gl, i)->label);
+        web_shell_string(web, nullptr, piccoletto_shader_label(&app->strings, settings->shader_gl, i));
     }
     web_shell_close(web, ']');
     web_shell_close(web, '}');
@@ -370,7 +373,7 @@ void publish_web_state(App* app)
     bool asking = app->shaders.check.state == ShaderCheckState::asking;
     web_shell_open(web, "shader_check", '{');
     web_shell_bool(web, "asking", asking);
-    web_shell_string(web, "name", asking ? shader_preset(settings->shader_gl, settings->shader)->label : "");
+    web_shell_string(web, "name", asking ? piccoletto_shader_label(&app->strings, settings->shader_gl, settings->shader) : "");
     web_shell_number(web, "fps", asking && app->shaders.check.measured_ns > 0.0 ? 1e9 / app->shaders.check.measured_ns : 0.0);
     web_shell_number(web, "target", display_hz(app));
     web_shell_close(web, '}');

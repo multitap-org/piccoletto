@@ -147,5 +147,5 @@ NavRequest draw_debug(App* app, int32_t* picked)
     {
         labels[i] = PREVIEWS[i].label;
     }
-    return debug_screen_draw(&app->screens.debug, &app->ui, labels, PREVIEW_COUNT, picked);
+    return debug_screen_draw(&app->screens.debug, &app->ui, &app->strings, labels, PREVIEW_COUNT, picked);
 }

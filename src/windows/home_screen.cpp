@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdio>
 
+#include "piccoletto_text.h"
 #include "pixel_font_imgui.h"   // PIXEL_FONT_UTF8_ARROW_*
 #include "title_bar.h"
 
@@ -24,13 +25,13 @@ constexpr float REFRESH_SIZE  = 24.0f;   // the bandwidth's refresh by the host'
 
 // The word under a host's lamp: on the LAN now, across the internet (its
 // beacon: whether it's there shows when connecting), or neither.
-static const char* status_word(const HomeHost* host)
+static const char* status_word(const Localization* strings, const HomeHost* host)
 {
     if (host->online)
     {
-        return "ONLINE";
+        return piccoletto_text(strings, Str::home_online);
     }
-    return host->internet ? "INTERNET" : "OFFLINE";
+    return piccoletto_text(strings, host->internet ? Str::home_internet : Str::home_offline);
 }
 
 // A light and a status word ("ONLINE"), the light level with the letters
@@ -91,7 +92,8 @@ static float card_buttons_height(const HostAccess* access)
 }
 
 // The selected host: status, name, game, and its modes at the bottom.
-static NavRequest draw_card(const TouchUi* ui, const HomeHost* host, float x, float y, float width, float height)
+static NavRequest draw_card(const TouchUi* ui, const Localization* strings, const HomeHost* host, float x, float y, float width,
+                            float height)
 {
     const RetroUiPalette* palette = &ui->palette;
     touch_ui_rect(ui, x, y, width, height, palette->panel_face);
@@ -99,7 +101,7 @@ static NavRequest draw_card(const TouchUi* ui, const HomeHost* host, float x, fl
     float inner_x = x + CARD_PADDING;
     float inner_width = width - 2.0f * CARD_PADDING;
     float line = y + CARD_PADDING;
-    draw_status(ui, inner_x, line, host->online, status_word(host));
+    draw_status(ui, inner_x, line, host->online, status_word(strings, host));
     line += touch_ui_text_height(ui, TouchText::normal) + 10.0f;
     float name_width = touch_ui_text(ui, inner_x, line, host->name, palette->text_highlight, TouchText::big);
     NavRequest action = NavRequest::none;
@@ -127,7 +129,7 @@ static NavRequest draw_card(const TouchUi* ui, const HomeHost* host, float x, fl
     }
     if (host->measuring)
     {
-        touch_ui_text(ui, inner_x, line, "MEASURING…", palette->text_disabled, TouchText::normal);
+        touch_ui_text(ui, inner_x, line, piccoletto_text(strings, Str::home_measuring), palette->text_disabled, TouchText::normal);
     }
     else if (host->down_kbps > 0 || host->up_kbps > 0)
     {
@@ -142,7 +144,7 @@ static NavRequest draw_card(const TouchUi* ui, const HomeHost* host, float x, fl
     float button_y = y + height - CARD_PADDING - card_buttons_height(&host->access);
     if (host->access.gamepad)
     {
-        if (touch_ui_button(ui, "##gamepad", inner_x, button_y, inner_width, MAIN_BUTTON, "GAMEPAD",
+        if (touch_ui_button(ui, "##gamepad", inner_x, button_y, inner_width, MAIN_BUTTON, piccoletto_text(strings, Str::cap_gamepad),
                             TouchButton::primary, TouchText::big))
         {
             action = NavRequest::gamepad;
@@ -152,7 +154,7 @@ static NavRequest draw_card(const TouchUi* ui, const HomeHost* host, float x, fl
     int32_t small_count = small_button_count(&host->access);
     if (small_count > 0)
     {
-        if (touch_ui_button(ui, "##remote_play", inner_x, button_y, inner_width, SMALL_BUTTON, "REMOTE PLAY",
+        if (touch_ui_button(ui, "##remote_play", inner_x, button_y, inner_width, SMALL_BUTTON, piccoletto_text(strings, Str::cap_remote_play),
                             TouchButton::normal, TouchText::normal))
         {
             action = NavRequest::remote_play;
@@ -206,8 +208,8 @@ static void draw_tab(HomeScreen* home, const TouchUi* ui, int32_t others, float 
 // Portrait: the hosts bar across the bottom, like a status bar: an arrow,
 // how many other hosts there are, and a light for each. Tapping it opens the
 // sidebar upward.
-static void draw_bar(HomeScreen* home, const TouchUi* ui, const HomeHost* hosts, int32_t host_count, int32_t others, float y,
-                     float width)
+static void draw_bar(HomeScreen* home, const TouchUi* ui, const Localization* strings, const HomeHost* hosts, int32_t host_count,
+                     int32_t others, float y, float width)
 {
     const RetroUiPalette* palette = &ui->palette;
     bool held = false;
@@ -220,7 +222,9 @@ static void draw_bar(HomeScreen* home, const TouchUi* ui, const HomeHost* hosts,
     float x = MARGIN + 2.0f;
     x += touch_ui_text(ui, x, text_y, PIXEL_FONT_UTF8_ARROW_UP, palette->text_highlight, TouchText::normal) + 6.0f;
     char label[32];
-    std::snprintf(label, sizeof(label), others == 1 ? "%d MORE HOST" : "%d MORE HOSTS", static_cast<int>(others));
+    // (The format is the translation's, its conversions checked against English's by the loader.)
+    std::snprintf(label, sizeof(label), piccoletto_text(strings, others == 1 ? Str::home_more_host : Str::home_more_hosts),
+                  static_cast<int>(others));
     touch_ui_text(ui, x, text_y, label, palette->text_highlight, TouchText::normal);
     float lamp_x = width - MARGIN - 2.0f - LAMP;
     for (int32_t i = host_count - 1; i >= 0; i--)
@@ -235,24 +239,25 @@ static void draw_bar(HomeScreen* home, const TouchUi* ui, const HomeHost* hosts,
 }
 
 // No paired host yet: one card that says so, PAIR A DEVICE as its button.
-static NavRequest draw_empty(const TouchUi* ui, int32_t found_count, float x, float y, float width, float height)
+static NavRequest draw_empty(const TouchUi* ui, const Localization* strings, int32_t found_count, float x, float y, float width,
+                             float height)
 {
     const RetroUiPalette* palette = &ui->palette;
     touch_ui_rect(ui, x, y, width, height, palette->panel_face);
     float inner_x = x + CARD_PADDING;
     float line = y + CARD_PADDING;
-    touch_ui_text(ui, inner_x, line, "NO DEVICES YET", palette->text_highlight, TouchText::big);
+    touch_ui_text(ui, inner_x, line, piccoletto_text(strings, Str::home_no_devices), palette->text_highlight, TouchText::big);
     line += touch_ui_text_height(ui, TouchText::big) + 8.0f;
-    touch_ui_text(ui, inner_x, line, "PAIR ONE TO PLAY ON IT", palette->text_disabled, TouchText::normal);
+    touch_ui_text(ui, inner_x, line, piccoletto_text(strings, Str::home_pair_one), palette->text_disabled, TouchText::normal);
     line += touch_ui_text_height(ui, TouchText::normal) + 6.0f;
     if (found_count > 0)
     {
         char found[48];
-        std::snprintf(found, sizeof(found), "%d FOUND ON THIS NETWORK", static_cast<int>(found_count));
+        std::snprintf(found, sizeof(found), piccoletto_text(strings, Str::home_found), static_cast<int>(found_count));
         touch_ui_text(ui, inner_x, line, found, palette->text_disabled, TouchText::normal);
     }
     float button_y = y + height - CARD_PADDING - MAIN_BUTTON;
-    if (touch_ui_button(ui, "##empty_pair", inner_x, button_y, width - 2.0f * CARD_PADDING, MAIN_BUTTON, "PAIR A DEVICE",
+    if (touch_ui_button(ui, "##empty_pair", inner_x, button_y, width - 2.0f * CARD_PADDING, MAIN_BUTTON, piccoletto_text(strings, Str::pair_mode_device),
                         TouchButton::primary, TouchText::big))
     {
         return NavRequest::pair;
@@ -260,8 +265,8 @@ static NavRequest draw_empty(const TouchUi* ui, int32_t found_count, float x, fl
     return NavRequest::none;
 }
 
-NavRequest home_screen_draw(HomeScreen* home, const TouchUi* ui, const HomeHost* hosts, int32_t host_count,
-                            int32_t found_count)
+NavRequest home_screen_draw(HomeScreen* home, const TouchUi* ui, const Localization* strings, const HomeHost* hosts,
+                            int32_t host_count, int32_t found_count)
 {
     float width = touch_ui_width(ui);
     float height = touch_ui_height(ui);
@@ -279,7 +284,7 @@ NavRequest home_screen_draw(HomeScreen* home, const TouchUi* ui, const HomeHost*
     if (host_count == 0)
     {
         float empty_height = landscape ? height - content_y - MARGIN : 120.0f;
-        NavRequest empty = draw_empty(ui, found_count, MARGIN, content_y, width - 2.0f * MARGIN, empty_height);
+        NavRequest empty = draw_empty(ui, strings, found_count, MARGIN, content_y, width - 2.0f * MARGIN, empty_height);
         return empty != NavRequest::none ? empty : action;
     }
     int32_t others = other_count(host_count);
@@ -294,8 +299,8 @@ NavRequest home_screen_draw(HomeScreen* home, const TouchUi* ui, const HomeHost*
         }
         if (host_count > 0)
         {
-            NavRequest card = draw_card(ui, &hosts[home->selected], MARGIN, content_y, card_right - MARGIN,
-                                       height - content_y - MARGIN);
+            NavRequest card = draw_card(ui, strings, &hosts[home->selected], MARGIN, content_y, card_right - MARGIN,
+                                        height - content_y - MARGIN);
             action = card != NavRequest::none ? card : action;
         }
         return action;
@@ -305,26 +310,27 @@ NavRequest home_screen_draw(HomeScreen* home, const TouchUi* ui, const HomeHost*
     if (host_count > 0)
     {
         float card = card_height(ui, &hosts[home->selected]);
-        NavRequest tapped = draw_card(ui, &hosts[home->selected], MARGIN, content_y, width - 2.0f * MARGIN, card);
+        NavRequest tapped = draw_card(ui, strings, &hosts[home->selected], MARGIN, content_y, width - 2.0f * MARGIN, card);
         action = tapped != NavRequest::none ? tapped : action;
     }
     if (others > 0)
     {
-        draw_bar(home, ui, hosts, host_count, others, height - BAR_HEIGHT, width);
+        draw_bar(home, ui, strings, hosts, host_count, others, height - BAR_HEIGHT, width);
     }
     return action;
 }
 
 // One host in the sidebar, a card like a port in DEVICES: its status, its
 // name, what it's playing. Tapping it puts it on HOME's card.
-static bool draw_sidebar_host(const TouchUi* ui, const HomeHost* host, int32_t index, float x, float y, float width)
+static bool draw_sidebar_host(const TouchUi* ui, const Localization* strings, const HomeHost* host, int32_t index, float x, float y,
+                              float width)
 {
     const RetroUiPalette* palette = &ui->palette;
     char id[24];
     std::snprintf(id, sizeof(id), "##side_host%d", static_cast<int>(index));
     bool tapped = touch_ui_button(ui, id, x, y, width, SIDEBAR_CARD, nullptr, TouchButton::card, TouchText::normal);
     float line = y + CARD_PADDING;
-    draw_status(ui, x + CARD_PADDING, line, host->online, status_word(host));
+    draw_status(ui, x + CARD_PADDING, line, host->online, status_word(strings, host));
     line += touch_ui_text_height(ui, TouchText::normal) + 8.0f;
     bool reachable = host->online || host->internet;
     touch_ui_text(ui, x + CARD_PADDING, line, host->name, reachable ? palette->text_highlight : palette->text_disabled,
@@ -337,7 +343,7 @@ static bool draw_sidebar_host(const TouchUi* ui, const HomeHost* host, int32_t i
     return tapped;
 }
 
-void home_sidebar_draw(HomeScreen* home, const TouchUi* ui, const HomeHost* hosts, int32_t host_count)
+void home_sidebar_draw(HomeScreen* home, const TouchUi* ui, const Localization* strings, const HomeHost* hosts, int32_t host_count)
 {
     const RetroUiPalette* palette = &ui->palette;
     float width = touch_ui_width(ui);
@@ -394,7 +400,8 @@ void home_sidebar_draw(HomeScreen* home, const TouchUi* ui, const HomeHost* host
 
     // Its title where the title bar's is in landscape; at its top in portrait.
     float header_y = landscape ? touch_header_y(ui) : side_y + 6.0f;
-    touch_ui_text(ui, side_x + MARGIN + 4.0f, touch_ui_centered_text_y(ui, header_y, TOUCH_HEADER_ICON, TouchText::big), "HOSTS",
+    touch_ui_text(ui, side_x + MARGIN + 4.0f, touch_ui_centered_text_y(ui, header_y, TOUCH_HEADER_ICON, TouchText::big),
+                  piccoletto_text(strings, Str::home_hosts),
                   palette->text_highlight, TouchText::big);
     float x = side_x + MARGIN;
     float y = landscape ? touch_header_bottom(ui) + 6.0f : side_y + title_height;
@@ -405,7 +412,7 @@ void home_sidebar_draw(HomeScreen* home, const TouchUi* ui, const HomeHost* host
         {
             continue;
         }
-        if (draw_sidebar_host(ui, &hosts[i], i, x, y, card_width))
+        if (draw_sidebar_host(ui, strings, &hosts[i], i, x, y, card_width))
         {
             home->selected = i;
             home->sidebar_open = false;

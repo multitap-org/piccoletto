@@ -5,13 +5,15 @@
 #include <cstdio>
 
 #include "imgui.h"
+#include "piccoletto_text.h"
 #include "pixel_font_imgui.h"
 #include "touch_header.h"
 
 constexpr float ROW = 26.0f;
 constexpr float GAP = 4.0f;
 
-NavRequest debug_screen_draw(DebugScreen* screen, const TouchUi* ui, const char* const* names, int32_t count, int32_t* picked)
+NavRequest debug_screen_draw(DebugScreen* screen, const TouchUi* ui, const Localization* strings, const char* const* names, int32_t count,
+                             int32_t* picked)
 {
     float width = touch_ui_width(ui);
     float height = touch_ui_height(ui);
@@ -26,7 +28,8 @@ NavRequest debug_screen_draw(DebugScreen* screen, const TouchUi* ui, const char*
         action = NavRequest::debug;   // DEBUG again: back to SETTINGS
     }
     touch_ui_text(ui, TOUCH_HEADER_MARGIN + TOUCH_HEADER_ICON + 4.0f,
-                  touch_ui_centered_text_y(ui, header_y, TOUCH_HEADER_ICON, TouchText::big), "DEBUG", ui->palette.text_highlight,
+                  touch_ui_centered_text_y(ui, header_y, TOUCH_HEADER_ICON, TouchText::big),
+                  piccoletto_text(strings, Str::debug_title), ui->palette.text_highlight,
                   TouchText::big);
 
     float list_top = touch_header_bottom(ui) + 6.0f;
@@ -35,7 +38,7 @@ NavRequest debug_screen_draw(DebugScreen* screen, const TouchUi* ui, const char*
     float column = landscape ? (width - 2.0f * TOUCH_HEADER_MARGIN) * 0.6f : width - 2.0f * TOUCH_HEADER_MARGIN;
     float x = landscape ? (width - column) * 0.5f : TOUCH_HEADER_MARGIN;
     float y = list_top + 4.0f - screen->scroll;
-    touch_ui_text(ui, x + 2.0f, y, "PREVIEWS WITH EXAMPLE DATA", ui->palette.text_disabled, TouchText::normal);
+    touch_ui_text(ui, x + 2.0f, y, piccoletto_text(strings, Str::debug_previews), ui->palette.text_disabled, TouchText::normal);
     y += 14.0f;
     for (int32_t i = 0; i < count; i++)
     {

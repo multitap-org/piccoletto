@@ -5,14 +5,16 @@
 
 #include <cstdio>
 
+#include "piccoletto_text.h"
 #include "pixel_font_imgui.h"
 #include "quick_menu.h"
 #include "title_bar.h"
 
 // The pad's layout (or its editor, while editing).
-static NavRequest draw_pad(const TouchUi* ui, const PadFrame* frame, PadLayout* layout, PadEditor* editor, bool hotkeys)
+static NavRequest draw_pad(const TouchUi* ui, const Localization* strings, const PadFrame* frame, PadLayout* layout, PadEditor* editor,
+                           bool hotkeys)
 {
-    layout->action_label = hotkeys ? "HOTKEY" : nullptr;   // (retroui's action button: piccoletto's HOTKEY)
+    layout->action_label = hotkeys ? piccoletto_text(strings, Str::pad_hotkey) : nullptr;   // (retroui's action button: piccoletto's HOTKEY)
     // retroui's menu button, between SELECT and START: the quick menu (as its arrow and holding START do).
     layout->menu_label = PIXEL_FONT_UTF8_MENU;
     if (editor->active)
@@ -23,7 +25,7 @@ static NavRequest draw_pad(const TouchUi* ui, const PadFrame* frame, PadLayout* 
     return layout->menu_pressed ? NavRequest::menu : NavRequest::none;
 }
 
-NavRequest gamepad_screen_draw(const TouchUi* ui, int32_t port, const PadLink* link,
+NavRequest gamepad_screen_draw(const TouchUi* ui, const Localization* strings, int32_t port, const PadLink* link,
                               bool hotkeys, PadLayouts* layouts, PadEditor* editor)
 {
     const RetroUiPalette* palette = &ui->palette;
@@ -38,13 +40,13 @@ NavRequest gamepad_screen_draw(const TouchUi* ui, int32_t port, const PadLink* l
         if (!editor->active)
         {
             // No title bar: the quick menu's arrow (the host is in the menu).
-            title_bar_pad_status(ui, port, link, palette->text_highlight);
+            title_bar_pad_status(ui, strings, port, link, palette->text_highlight);
             if (quick_menu_arrow(ui))
             {
                 action = NavRequest::menu;
             }
         }
-        NavRequest pad = draw_pad(ui, &frame, layout, editor, hotkeys);
+        NavRequest pad = draw_pad(ui, strings, &frame, layout, editor, hotkeys);
         return pad != NavRequest::none ? pad : action;
     }
 
@@ -55,12 +57,12 @@ NavRequest gamepad_screen_draw(const TouchUi* ui, int32_t port, const PadLink* l
     if (!editor->active)
     {
         // No title bar: the quick menu's arrow; the port and the ping at the bottom left.
-        title_bar_pad_status(ui, port, link, palette->text_highlight);
+        title_bar_pad_status(ui, strings, port, link, palette->text_highlight);
         if (quick_menu_arrow(ui))
         {
             action = NavRequest::menu;
         }
     }
-    NavRequest pad = draw_pad(ui, &frame, layout, editor, hotkeys);
+    NavRequest pad = draw_pad(ui, strings, &frame, layout, editor, hotkeys);
     return pad != NavRequest::none ? pad : action;
 }

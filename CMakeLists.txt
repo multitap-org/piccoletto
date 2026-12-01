@@ -213,17 +213,34 @@ set(PICCOLETTO_SOURCES
     src/widgets/touch_pad.cpp
     src/input/real_gamepad.cpp
     src/ui/web_shell.cpp
+    src/ui/piccoletto_text.cpp
 )
+# UI text: src/ui/strings.txt is the one English source (as piccolo's). The
+# build turns it into the string IDs (enum class Str), the English table and
+# piccoletto.pot (the translators' template), all in the build folder. The
+# table is built into piccoletto_logic: the network layer names its words by
+# Str (hosts_refusal_text...) and the screens translate them.
+set(PICCOLETTO_GENERATED "${CMAKE_CURRENT_BINARY_DIR}/generated")
+add_custom_command(
+    OUTPUT "${PICCOLETTO_GENERATED}/piccoletto_strings.h" "${PICCOLETTO_GENERATED}/piccoletto_strings.cpp"
+           "${PICCOLETTO_GENERATED}/piccoletto.pot"
+    COMMAND multitap_strings_generator "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/strings.txt" piccoletto "${PICCOLETTO_GENERATED}"
+    DEPENDS multitap_strings_generator "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/strings.txt"
+    COMMENT "Generating piccoletto's string IDs from strings.txt"
+    VERBATIM)
+
 set(PICCOLETTO_LOGIC_FOLDERS
     "${CMAKE_CURRENT_SOURCE_DIR}/src/net"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/settings"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/platform"
+    "${PICCOLETTO_GENERATED}"
 )
 add_library(piccoletto_logic STATIC
     ${PICCOLETTO_NET_SOURCES}
     src/settings/piccoletto_settings.cpp
     src/settings/shader_presets.cpp
     src/platform/platform.cpp
+    "${PICCOLETTO_GENERATED}/piccoletto_strings.cpp"
 )
 target_include_directories(piccoletto_logic PUBLIC ${PICCOLETTO_LOGIC_FOLDERS})
 target_link_libraries(piccoletto_logic PUBLIC frontend_common frontend_net retroui)
@@ -247,7 +264,6 @@ endif()
 target_include_directories(piccoletto PRIVATE ${PICCOLETTO_SOURCE_FOLDERS})
 target_link_libraries(piccoletto PRIVATE piccoletto_logic frontend_common frontend_net retroui)
 
-set(PICCOLETTO_GENERATED "${CMAKE_CURRENT_BINARY_DIR}/generated")
 set(PICCOLETTO_VERSION_BASE 0.3.1)
 multitap_version(PICCOLETTO_VERSION ${PICCOLETTO_VERSION_BASE} "${CMAKE_CURRENT_SOURCE_DIR}")
 multitap_write_version_header("${PICCOLETTO_GENERATED}" piccoletto PICCOLETTO_VERSION "${PICCOLETTO_VERSION}")
@@ -287,12 +303,31 @@ if(EMSCRIPTEN)
         -sWASMFS -sPTHREAD_POOL_SIZE=4
         "--embed-file=${CMAKE_CURRENT_SOURCE_DIR}/deps/piccolo-shaders-legacy@/shaders/gl"
         "--exclude-file=${CMAKE_CURRENT_SOURCE_DIR}/deps/piccolo-shaders-legacy/.git"
+        # The translations (lang/<code>.po, a few KB), where piccoletto_text.cpp
+        # looks next to the program.
+        "--embed-file=${CMAKE_CURRENT_SOURCE_DIR}/lang@/lang"
         # The page's FS calls (mkdirTree, writeFile: multitap-storage.js) need
         # the whole JS filesystem API.
         -sFORCE_FILESYSTEM
         $<$<CONFIG:Debug>:-sASSERTIONS=2>)
 elseif(NOT ANDROID)
     multitap_copy_after_build(piccoletto "${MULTITAP_PICCOLETTO_DIR}")
+endif()
+
+# Translations (lang/<code>.po) next to the program, in the build folder and
+# in piccoletto's own folder (as piccolo's). Android packs lang/ into the APK
+# (android/build-apk.sh) and the browser embeds it (above).
+if(NOT ANDROID AND NOT EMSCRIPTEN)
+    add_custom_command(TARGET piccoletto POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/lang" "$<TARGET_FILE_DIR:piccoletto>/lang"
+        VERBATIM)
+    if(MULTITAP_PICCOLETTO_DIR)
+        add_custom_target(copy_piccoletto_lang ALL
+            COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/lang" "${MULTITAP_PICCOLETTO_DIR}/lang"
+            DEPENDS piccoletto
+            COMMENT "Copying piccoletto's translations to ${MULTITAP_PICCOLETTO_DIR}/lang"
+            VERBATIM)
+    endif()
 endif()
 
 # REMOTE PLAY's shaders next to the program, where shader_presets.h looks:
@@ -346,6 +381,12 @@ if(MULTITAP_BUILD_TESTS AND NOT EMSCRIPTEN)
                     "${CMAKE_CURRENT_SOURCE_DIR}/web/page/piccoletto-shell.js")
     target_sources(piccoletto_web_shell_test PRIVATE src/ui/web_shell.cpp)
     target_include_directories(piccoletto_web_shell_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/ui")
+    # The UI text against the translations and the font (as piccolo's
+    # piccolo_strings): a key not translated, a translation for a key that no
+    # longer exists, a format that differs from English, a character the pixel
+    # font can't draw.
+    piccoletto_test(strings "${CMAKE_CURRENT_SOURCE_DIR}/lang" es)
+    target_link_libraries(piccoletto_strings_test PRIVATE retroui_font)
 endif()
 
 # Linux only: it runs a beacon in the process (beacon_core), and

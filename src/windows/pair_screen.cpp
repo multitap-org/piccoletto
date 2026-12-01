@@ -9,6 +9,7 @@
 
 #include <SDL3/SDL_timer.h>
 
+#include "piccoletto_text.h"
 #include "pixel_font_imgui.h"
 #include "touch_header.h"
 
@@ -30,7 +31,7 @@ constexpr float LAMP_GAP      = 3.0f;
 constexpr uint64_t LAMP_STEP_MS = 180;   // the lit lamp moves on this often: 1 2 3 4 3 2 1 ...
 constexpr uint64_t BLINK_MS     = 600;   // WAITING FOR ... on this long, off as long
 
-static const char* const MODE_LABELS[2] = {"PAIR A DEVICE", "GENERATE PAIRING CODE"};
+static const Str MODE_LABELS[2] = {Str::pair_mode_device, Str::pair_mode_code};
 
 void pair_screen_reset(PairScreen* pair)
 {
@@ -84,11 +85,13 @@ static float label(const TouchUi* ui, float x, float y, const char* text, float 
     return end - line_step(ui) + LABEL_GAP;
 }
 
-// "<PREFIX> <NAME>" as a label.
-static float label_named(const TouchUi* ui, float x, float y, const char* prefix, const char* name, float width)
+// `format` ("... %s") with a device's name (THE OTHER DEVICE when unknown) as a label.
+static float label_named(const TouchUi* ui, const Localization* strings, float x, float y, Str format, const char* name,
+                         float width)
 {
     char text[160];
-    std::snprintf(text, sizeof(text), "%s %s", prefix, name[0] != '\0' ? name : "THE OTHER DEVICE");
+    std::snprintf(text, sizeof(text), piccoletto_text(strings, format),
+                  name[0] != '\0' ? name : piccoletto_text(strings, Str::pair_other_device));
     return label(ui, x, y, text, width);
 }
 
@@ -134,7 +137,7 @@ static float draw_tabs(PairScreen* pair, const TouchUi* ui, const PairScreenStat
     int32_t lines = 1;
     for (int32_t i = 0; i < 2; i++)
     {
-        tab_lines(ui, MODE_LABELS[i], tab_width, first[i], second[i], sizeof(first[i]));
+        tab_lines(ui, piccoletto_text(view->strings, MODE_LABELS[i]), tab_width, first[i], second[i], sizeof(first[i]));
         lines = second[i][0] != '\0' ? 2 : lines;
     }
     float height = TAB_LINE * static_cast<float>(lines) + 8.0f;
@@ -174,10 +177,10 @@ static float draw_tabs(PairScreen* pair, const TouchUi* ui, const PairScreenStat
 static float draw_list(PairScreen* pair, const TouchUi* ui, const PairScreenState* view, float x, float y, float width)
 {
     const RetroUiPalette* palette = &ui->palette;
-    y = label(ui, x, y, "DISCOVER DEVICES", width);
+    y = label(ui, x, y, piccoletto_text(view->strings, Str::pair_discover), width);
     if (view->found_count == 0)
     {
-        y = text_wrapped(ui, x + 4.0f, y, width - 4.0f, "NONE FOUND ON THIS NETWORK", palette->text_disabled) + 4.0f;
+        y = text_wrapped(ui, x + 4.0f, y, width - 4.0f, piccoletto_text(view->strings, Str::pair_none_found), palette->text_disabled) + 4.0f;
     }
     for (int32_t i = 0; i <= view->found_count; i++)
     {
@@ -191,7 +194,8 @@ static float draw_list(PairScreen* pair, const TouchUi* ui, const PairScreenStat
         float text_y = touch_ui_centered_text_y(ui, y, ROW_HEIGHT, TouchText::normal);
         if (enter)
         {
-            touch_ui_text(ui, x + 10.0f, text_y, "ENTER A CODE", palette->text_highlight, TouchText::normal);
+            touch_ui_text(ui, x + 10.0f, text_y, piccoletto_text(view->strings, Str::pair_enter_code), palette->text_highlight,
+                          TouchText::normal);
         }
         else
         {
@@ -297,11 +301,12 @@ static void draw_waiting(const TouchUi* ui, float x, float y, const char* text, 
     }
 }
 
-// "WAITING FOR <NAME>" (THE OTHER DEVICE when unknown), and `suffix`.
-static void draw_waiting_for(const TouchUi* ui, float x, float y, const char* name, const char* suffix, float width)
+// "WAITING FOR <NAME>" (THE OTHER DEVICE when unknown).
+static void draw_waiting_for(const TouchUi* ui, const Localization* strings, float x, float y, const char* name, float width)
 {
     char text[160];
-    std::snprintf(text, sizeof(text), "WAITING FOR %s%s", name[0] != '\0' ? name : "THE OTHER DEVICE", suffix);
+    std::snprintf(text, sizeof(text), piccoletto_text(strings, Str::pair_waiting_for),
+                  name[0] != '\0' ? name : piccoletto_text(strings, Str::pair_other_device));
     draw_waiting(ui, x, y, text, width);
 }
 
@@ -331,7 +336,7 @@ static float draw_device_card(const TouchUi* ui, const char* name, const char* k
 static float draw_done(const TouchUi* ui, const PairScreenState* view, float x, float y, float width)
 {
     y = draw_device_card(ui, view->done_name, view->done_kind, true, x, y, width) + 12.0f;
-    y = label_named(ui, x, y, "PERMISSIONS GRANTED ON", view->done_name, width);
+    y = label_named(ui, view->strings, x, y, Str::pair_granted_on, view->done_name, width);
     return text_wrapped(ui, x + 4.0f, y, width - 4.0f, view->done_granted, ui->palette.text_highlight);
 }
 
@@ -406,7 +411,8 @@ static void draw_device(PairScreen* pair, const TouchUi* ui, const PairScreenSta
     if (view->step == PairDevicePhase::done)
     {
         draw_done(ui, view, at->left_x, at->y, column);
-        if (draw_buttons(ui, "DONE", true, nullptr, at->right_x, at->bottom, column, at->landscape) == 1)
+        if (draw_buttons(ui, piccoletto_text(view->strings, Str::common_done), true, nullptr, at->right_x, at->bottom, column,
+                         at->landscape) == 1)
         {
             *tap = PairScreenPress::done;
         }
@@ -417,26 +423,27 @@ static void draw_device(PairScreen* pair, const TouchUi* ui, const PairScreenSta
         float end = draw_list(pair, ui, view, at->left_x, at->y, column);
         draw_error(ui, view, at->landscape ? at->right_x : at->left_x, at->landscape ? at->y : end + 4.0f, column);
         bool picked = pair->selected >= 0 && pair->selected <= view->found_count;
-        if (draw_buttons(ui, "PAIR", picked, nullptr, at->right_x, at->bottom, column, at->landscape) == 1)
+        if (draw_buttons(ui, piccoletto_text(view->strings, Str::pair_button), picked, nullptr, at->right_x, at->bottom, column,
+                         at->landscape) == 1)
         {
             *tap = PairScreenPress::pair;
         }
         return;
     }
     // Typing: the code shown on the device.
-    float end = label_named(ui, at->left_x, at->y, "TYPE THE CODE SHOWN ON", view->host_name, column);
+    float end = label_named(ui, view->strings, at->left_x, at->y, Str::pair_type_shown_on, view->host_name, column);
     bool active = !view->checking;
     end = draw_code(ui, pair->typed, active, at->left_x, end, column) + 8.0f;
     if (view->wrong)
     {
-        end = text_wrapped(ui, at->left_x + 4.0f, end, column - 4.0f, "INCORRECT CODE, TYPE THE NEW ONE",
+        end = text_wrapped(ui, at->left_x + 4.0f, end, column - 4.0f, piccoletto_text(view->strings, Str::pair_wrong_code),
                            ui->palette.highlight) + 2.0f;
     }
     end = draw_error(ui, view, at->left_x, end, column);
     bool waiting = !view->code_ready || view->checking;
     if (at->landscape && waiting)
     {
-        draw_waiting_for(ui, at->left_x, end + 4.0f, view->host_name, "", column);
+        draw_waiting_for(ui, view->strings, at->left_x, end + 4.0f, view->host_name, column);
     }
     // The pad in what's left above the buttons (and, in portrait, the waiting line).
     float pad_y = at->landscape ? at->y : end + 4.0f;
@@ -447,10 +454,11 @@ static void draw_device(PairScreen* pair, const TouchUi* ui, const PairScreenSta
     pad_y = draw_keypad(pair, ui, active, at->right_x, pad_y, column, key_height);
     if (!at->landscape && waiting)
     {
-        draw_waiting_for(ui, at->right_x, pad_y + 8.0f, view->host_name, "", column);
+        draw_waiting_for(ui, view->strings, at->right_x, pad_y + 8.0f, view->host_name, column);
     }
     bool complete = net_pair_code_valid(pair->typed) && view->code_ready && !view->checking;
-    int32_t tapped = draw_buttons(ui, "PAIR", complete, "CANCEL", at->right_x, at->bottom, column, at->landscape);
+    int32_t tapped = draw_buttons(ui, piccoletto_text(view->strings, Str::pair_button), complete,
+                                  piccoletto_text(view->strings, Str::common_cancel), at->right_x, at->bottom, column, at->landscape);
     if (tapped == 1)
     {
         *tap = PairScreenPress::submit;
@@ -469,7 +477,8 @@ static void draw_shown(const TouchUi* ui, const PairScreenState* view, const Pai
     if (view->code_step == PairCodeStep::done)
     {
         draw_done(ui, view, at->left_x, at->y, column);
-        if (draw_buttons(ui, "DONE", true, nullptr, at->right_x, at->bottom, column, at->landscape) == 1)
+        if (draw_buttons(ui, piccoletto_text(view->strings, Str::common_done), true, nullptr, at->right_x, at->bottom, column,
+                         at->landscape) == 1)
         {
             *tap = PairScreenPress::done;
         }
@@ -478,9 +487,11 @@ static void draw_shown(const TouchUi* ui, const PairScreenState* view, const Pai
     if (view->code_step == PairCodeStep::chosen)
     {
         float end = draw_device_card(ui, view->done_name, view->done_kind, false, at->left_x, at->y, column) + 12.0f;
-        end = text_wrapped(ui, at->left_x + 4.0f, end, column - 4.0f, "TYPED YOUR CODE.", ui->palette.text) + 6.0f;
-        draw_waiting_for(ui, status_x, at->landscape ? at->y : end, view->done_name, "", column);
-        if (draw_buttons(ui, nullptr, false, "CANCEL", at->right_x, at->bottom, column, at->landscape) == 2)
+        end = text_wrapped(ui, at->left_x + 4.0f, end, column - 4.0f, piccoletto_text(view->strings, Str::pair_typed_your_code),
+                             ui->palette.text) + 6.0f;
+        draw_waiting_for(ui, view->strings, status_x, at->landscape ? at->y : end, view->done_name, column);
+        if (draw_buttons(ui, nullptr, false, piccoletto_text(view->strings, Str::common_cancel), at->right_x, at->bottom, column,
+                         at->landscape) == 2)
         {
             *tap = PairScreenPress::cancel;
         }
@@ -491,19 +502,20 @@ static void draw_shown(const TouchUi* ui, const PairScreenState* view, const Pai
         float end = draw_error(ui, view, at->left_x, at->y, column);
         if (view->error[0] == '\0')
         {
-            draw_waiting(ui, at->left_x, end, "MAKING A CODE", column);
+            draw_waiting(ui, at->left_x, end, piccoletto_text(view->strings, Str::pair_making_code), column);
         }
-        const char* again = view->error[0] != '\0' ? "TRY AGAIN" : nullptr;
+        const char* again = view->error[0] != '\0' ? piccoletto_text(view->strings, Str::pair_try_again) : nullptr;
         if (draw_buttons(ui, again, true, nullptr, at->right_x, at->bottom, column, at->landscape) == 1)
         {
             *tap = PairScreenPress::retry;
         }
         return;
     }
-    float end = label(ui, at->left_x, at->y, "TYPE THIS CODE ON THE OTHER DEVICE", column);
+    float end = label(ui, at->left_x, at->y, piccoletto_text(view->strings, Str::pair_type_this_code), column);
     end = draw_code(ui, view->shown_code, false, at->left_x, end, column);
-    draw_waiting_for(ui, status_x, at->landscape ? at->y : end + 12.0f, "", " · 5 MIN", column);
-    int32_t tapped = draw_buttons(ui, "SEND CODE", true, "CANCEL", at->right_x, at->bottom, column, at->landscape);
+    draw_waiting(ui, status_x, at->landscape ? at->y : end + 12.0f, piccoletto_text(view->strings, Str::pair_waiting_minutes), column);
+    int32_t tapped = draw_buttons(ui, piccoletto_text(view->strings, Str::pair_send_code), true,
+                                  piccoletto_text(view->strings, Str::common_cancel), at->right_x, at->bottom, column, at->landscape);
     if (tapped == 1)
     {
         *tap = PairScreenPress::send_code;
@@ -537,7 +549,8 @@ NavRequest pair_screen_draw(PairScreen* pair, const TouchUi* ui, const PairScree
         action = NavRequest::home;
     }
     touch_ui_text(ui, TOUCH_HEADER_MARGIN + TOUCH_HEADER_ICON + 4.0f,
-                  touch_ui_centered_text_y(ui, header_y, TOUCH_HEADER_ICON, TouchText::big), done ? "PAIRED" : "PAIR", ui->palette.text_highlight, TouchText::big);
+                  touch_ui_centered_text_y(ui, header_y, TOUCH_HEADER_ICON, TouchText::big),
+                  piccoletto_text(view->strings, done ? Str::pair_title_paired : Str::pair_title), ui->palette.text_highlight, TouchText::big);
     if (touch_header_icon(ui, "##rotate", 0, 1, PIXEL_FONT_UTF8_ROTATE))
     {
         action = NavRequest::rotate;

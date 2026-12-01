@@ -11,6 +11,7 @@
 
 #include <cstdint>
 
+#include "localization.h"
 #include "pad_editor.h"
 #include "pad_layouts.h"
 #include "pad_link.h"
@@ -30,14 +31,14 @@ struct RemoteStream
     char        label[16] = {};         // the stream's aspect as text (aspect_label points here then)
     StreamView* view = nullptr;         // the picture (nullptr: the placeholder only)
     AppShell*   shell = nullptr;
-    const char* status = nullptr;       // instead of the picture: why there's none ("NO GAME RUNNING"...)
+    const char* status = nullptr;       // instead of the picture: why there's none ("NO GAME RUNNING"..., translated)
 };
 
 // `hotkeys`: the host lets this phone use them (REMOTE PLAY granted: the HOTKEY button).
 // `show_touch` false: the touch controls aren't drawn (a real gamepad is
 // connected); EDIT LAYOUT still shows them.
 // `link`: the connection to the host (ping, loss), for the status line.
-NavRequest remote_play_screen_draw(const TouchUi* ui, const char* host, int32_t port, const PadLink* link,
+NavRequest remote_play_screen_draw(const TouchUi* ui, const Localization* strings, const char* host, int32_t port, const PadLink* link,
                                   bool hotkeys, bool show_touch, const RemoteStream* stream, PadLayouts* layouts,
                                   PadEditor* editor);
 

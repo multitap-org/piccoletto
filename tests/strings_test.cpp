@@ -1,0 +1,175 @@
+// piccoletto's UI text against its translations and its font (as piccolo's
+// tools/strings_check.cpp). Catches drift: a key added to strings.txt but not
+// translated, a translation for a key that no longer exists or whose English
+// changed since (its msgid), a translation whose printf conversions differ
+// from English's, or a character the pixel font can't draw (a box).
+//
+//   piccoletto_strings_test <lang directory> <code>...
+
+#include <cstdio>
+#include <cstring>
+#include <string>
+
+#include "host_fs.h"
+#include "localization.h"
+#include "piccoletto_strings.h"
+#include "pixel_font.h"
+
+static int g_failures = 0;
+
+// Every character of `text` has a glyph (line breaks aside).
+static void check_glyphs(const char* text, const char* key, const char* language)
+{
+    const char* cursor = text;
+    uint32_t codepoint = pixel_font_next_codepoint(&cursor);
+    while (codepoint != 0)
+    {
+        uint8_t rows[PIXEL_FONT_CELL_HEIGHT] = {};
+        if (codepoint != '\n' && !pixel_font_glyph_rows(codepoint, rows))
+        {
+            std::printf("FAIL: %s %s: U+%04X has no glyph in the pixel font\n", language, key, codepoint);
+            g_failures++;
+        }
+        codepoint = pixel_font_next_codepoint(&cursor);
+    }
+}
+
+// The text between the quotes of a .po line (`msgctxt "..."`), its escapes
+// undone (\" \\ \n: all strings.txt has).
+static std::string quoted(const std::string* line)
+{
+    std::string text;
+    size_t start = line->find('"');
+    size_t end = line->rfind('"');
+    if (start == std::string::npos || end <= start)
+    {
+        return text;
+    }
+    for (size_t i = start + 1; i < end; i++)
+    {
+        char c = (*line)[i];
+        if (c == '\\' && i + 1 < end)
+        {
+            i++;
+            c = (*line)[i] == 'n' ? '\n' : (*line)[i];
+        }
+        text += c;
+    }
+    return text;
+}
+
+// Each entry of the file names a key strings.txt has, with its English as it
+// is now: the loader skips an unknown key quietly (another version's file),
+// and a stale msgid means the English changed and the translation may not
+// say the same any more.
+static void check_entries(const Localization* strings, const std::string* all_text, const char* code)
+{
+    std::string key;
+    size_t at = 0;
+    while (at < all_text->size())
+    {
+        size_t end = all_text->find('\n', at);
+        end = end == std::string::npos ? all_text->size() : end;
+        std::string line = all_text->substr(at, end - at);
+        at = end + 1;
+        if (line.rfind("msgctxt ", 0) == 0)
+        {
+            key = quoted(&line);
+            if (localization_find(strings, key.c_str()) == UINT32_MAX)
+            {
+                std::printf("FAIL: %s: %s is not a key of strings.txt\n", code, key.c_str());
+                g_failures++;
+                key.clear();
+            }
+        }
+        else if (line.rfind("msgid ", 0) == 0 && !key.empty())
+        {
+            uint32_t id = localization_find(strings, key.c_str());
+            std::string english = quoted(&line);
+            if (english != strings->table[id].english)
+            {
+                std::printf("FAIL: %s: %s's msgid is not its English now (\"%s\")\n", code, key.c_str(), strings->table[id].english);
+                g_failures++;
+            }
+            key.clear();
+        }
+    }
+}
+
+int main(int argc, char** argv)
+{
+    if (argc < 2)
+    {
+        std::printf("usage: %s <lang directory> <code>...\n", argv[0]);
+        return 2;
+    }
+    if (!pixel_font_init())
+    {
+        std::printf("FAIL: the pixel font didn't start\n");
+        return 1;
+    }
+
+    const LocalizedString* table = piccoletto_strings_table();
+    uint32_t count = static_cast<uint32_t>(Str::count);
+    Localization strings = {};
+    if (!localization_init(&strings, table, count))
+    {
+        std::printf("FAIL: the strings table is broken (see the log)\n");
+        return 1;
+    }
+    for (uint32_t i = 0; i < count; i++)
+    {
+        check_glyphs(table[i].english, table[i].key, "en");
+    }
+
+    for (int i = 2; i < argc; i++)
+    {
+        const char* code = argv[i];
+        std::string path = std::string(argv[1]) + "/" + code + ".po";
+        uint8_t* data = nullptr;
+        size_t size = 0;
+        if (!host_fs_read_file(path.c_str(), &data, &size) || !localization_load_po(&strings, path.c_str(), code))
+        {
+            std::printf("FAIL: could not read %s\n", path.c_str());
+            g_failures++;
+            delete[] data;
+            continue;
+        }
+        std::string text(size, '\0');
+        for (size_t c = 0; c < size; c++)
+        {
+            text[c] = static_cast<char>(data[c]);
+        }
+        delete[] data;
+        check_entries(&strings, &text, code);
+        // The loader keeps English for a translation whose printf conversions
+        // differ from English's (undefined behaviour in snprintf): fail here
+        // so it is fixed, not silently shown in English. The log says which.
+        if (strings.refused > 0)
+        {
+            std::printf("FAIL: %s: %u translation(s) refused, their printf conversions differ from English (see the log)\n", code,
+                        strings.refused);
+            g_failures++;
+        }
+        // Language names are shown in their own language: not translated.
+        for (uint32_t id = 0; id < count; id++)
+        {
+            bool language_name = std::strncmp(table[id].key, "value_language_", 15) == 0 &&
+                                 std::strcmp(table[id].key, "value_language_auto") != 0;
+            if (strings.translations[id].empty() && !language_name)
+            {
+                std::printf("FAIL: %s: %s is not translated\n", code, table[id].key);
+                g_failures++;
+            }
+            check_glyphs(localization_get(&strings, id), table[id].key, code);
+        }
+    }
+
+    if (g_failures == 0)
+    {
+        std::printf("strings: all checks passed (%u strings)\n", count);
+        return 0;
+    }
+    std::printf("strings: %d check(s) failed\n", g_failures);
+    return 1;
+}

@@ -1,0 +1,195 @@
+# piccoletto's UI text, in English: the ONE source of every string ID (as
+# piccolo's src/ui/strings.txt).
+#
+# key = English text
+#
+# The build turns this into enum class Str (one ID per key, in this order),
+# the English table, and piccoletto.pot (the template translators start
+# from). Translations live in lang/<language>.po (msgctxt = the key).
+#
+# Keys: lowercase letters, digits and '_' (they become C++ names; never
+# rename one without updating the .po files). Text: the rest of the line;
+# \n is a line break, \" a quote, \\ a backslash. A printf-style % format
+# (%s, %d, %u) only where the words around a number or a name need their
+# own order; a translation keeps the same ones (the loader refuses it
+# otherwise and English shows). Log messages are never here: they stay
+# English.
+
+# Shared words
+common_ok = OK
+common_cancel = CANCEL
+common_done = DONE
+cap_gamepad = GAMEPAD
+cap_remote_play = REMOTE PLAY
+cap_settings = SETTINGS
+cap_file_transfer = FILE TRANSFER
+caps_not_known = NOT KNOWN YET
+
+# HOME
+home_online = ONLINE
+home_internet = INTERNET
+home_offline = OFFLINE
+home_measuring = MEASURING…
+home_more_host = %d MORE HOST
+home_more_hosts = %d MORE HOSTS
+home_no_devices = NO DEVICES YET
+home_pair_one = PAIR ONE TO PLAY ON IT
+home_found = %d FOUND ON THIS NETWORK
+home_hosts = HOSTS
+
+# PAIR
+pair_title = PAIR
+pair_title_paired = PAIRED
+pair_mode_device = PAIR A DEVICE
+pair_mode_code = GENERATE PAIRING CODE
+pair_discover = DISCOVER DEVICES
+pair_none_found = NONE FOUND ON THIS NETWORK
+pair_enter_code = ENTER A CODE
+pair_other_device = THE OTHER DEVICE
+pair_granted_on = PERMISSIONS GRANTED ON %s
+pair_type_shown_on = TYPE THE CODE SHOWN ON %s
+pair_wrong_code = INCORRECT CODE, TYPE THE NEW ONE
+pair_waiting_for = WAITING FOR %s
+pair_waiting_minutes = WAITING FOR THE OTHER DEVICE · 5 MIN
+pair_button = PAIR
+pair_typed_your_code = TYPED YOUR CODE.
+pair_making_code = MAKING A CODE
+pair_try_again = TRY AGAIN
+pair_type_this_code = TYPE THIS CODE ON THE OTHER DEVICE
+pair_send_code = SEND CODE
+pair_share_text = PICCOLETTO PAIRING CODE: %.3s %.3s %.3s. TYPE IT ON THE PICCOLO IN PAIR... > PAIR A DEVICE > ENTER A CODE.
+pair_no_network = NO NETWORK
+pair_timed_out = PAIRING TIMED OUT
+pair_too_many = TOO MANY WRONG PAIRING ATTEMPTS
+pair_remove_first = REMOVE THIS PHONE ON IT FIRST
+trust_unreadable = PAIRED LIST UNREADABLE: PAIRINGS AREN'T SAVED
+
+# Why a connection or a pairing failed (src/net/host_texts.cpp)
+refusal_not_paired = DEVICE UNPAIRED, PAIR AGAIN
+refusal_pairing_closed = IT ISN'T PAIRING NOW: OPEN PAIRING ON IT FIRST.
+refusal_refused = HOST REFUSED PAIRING REQUEST
+refusal_unknown_host = IT ISN'T THE PICCOLO WE PAIRED WITH.
+refusal_connection = COULDN'T CONNECT.
+refusal_beacon_unreachable = NO ANSWER FROM THE BEACON SERVER.
+refusal_host_offline = IT ISN'T ONLINE (INTERNET ON THERE?).
+refusal_no_route = THE NETWORKS DIDN'T LET US THROUGH.
+refusal_guest_full = SESSION FULL: ALL SEATS ARE TAKEN
+refusal_guest_link = THIS SESSION ENDED, OR THE HOST MADE A NEW LINK
+refusal_guest_kicked = THE HOST REMOVED YOU FROM THIS SESSION
+guest_host_ended = THE HOST ENDED THE STREAM
+
+# SETTINGS
+settings_title = SETTINGS
+settings_phone_name = THIS PHONE'S NAME
+settings_theme = THEME
+settings_language = LANGUAGE
+value_language_auto = AUTO
+value_language_en = ENGLISH
+value_language_es = ESPAÑOL
+settings_vibrate = VIBRATE ON PRESS
+value_on = ON
+value_off = OFF
+settings_opacity = OVERLAY OPACITY
+settings_pacing = REMOTE PLAY PACING
+pacing_latency = LATENCY
+pacing_balanced = BALANCED
+pacing_smooth = SMOOTH
+settings_shader = REMOTE PLAY SHADER
+shader_none = NONE
+settings_beacon = BEACON SERVER
+settings_beacon_default = THE DEFAULT ONE
+settings_paired = PAIRED DEVICES
+settings_forget = FORGET
+settings_about = ABOUT
+settings_version = PICCOLETTO %s
+settings_about_line = PICCOLO'S COMPANION · MIT LICENSE
+theme_blue = BLUE
+theme_purple = ATOMIC PURPLE
+theme_zsnes = ZSNES
+theme_black = BLACK
+theme_gray8 = 8-BIT GRAY
+theme_red8 = 8-BIT RED
+theme_gray16a = 16-BIT GRAY A
+theme_gray16b = 16-BIT GRAY B
+
+# DEBUG (the previews' own names stay English: a tool for whoever tests)
+debug_title = DEBUG
+debug_previews = PREVIEWS WITH EXAMPLE DATA
+
+# The quick menu
+quick_shader = SHADER
+quick_pacing = PACING
+quick_resume = RESUME
+quick_pause = PAUSE
+quick_edit_layout = EDIT LAYOUT
+quick_go_headless = GO HEADLESS
+quick_play_on = PLAY ON %s
+quick_devices = DEVICES
+quick_hide_touch = HIDE TOUCH
+quick_show_touch = SHOW TOUCH
+quick_hide_touch_controls = HIDE TOUCH CONTROLS
+quick_show_touch_controls = SHOW TOUCH CONTROLS
+quick_rotate = ROTATE
+quick_leave = LEAVE
+quick_hint = HOLD START · B CLOSES
+
+# The pads and their status line (units like MS, FPS, MBPS stay as they are)
+pad_hotkey = HOTKEY
+status_headless = HEADLESS
+status_delay = DELAY
+status_lost = LOST
+status_gaps = GAPS
+
+# REMOTE PLAY's picture
+stream_game_video = GAME VIDEO
+stream_connecting = CONNECTING…
+stream_no_game = NO GAME RUNNING
+stream_waiting_picture = WAITING FOR THE PICTURE…
+
+# The pause strip over the pads
+pause_menu = MENU
+pause_focus = FOCUS LOST
+pause_controllers = NO CONTROLLERS
+pause_background = IN THE BACKGROUND
+pause_on_why = PAUSED ON %s: %s
+pause_on = PAUSED ON %s
+pause_why = PAUSED: %s
+pause_paused = PAUSED
+
+# REMOTE PLAY's card (a guest, or a host that gave no GAMEPAD)
+card_watching = WATCHING
+card_no_gamepad = THIS HOST GAVE REMOTE PLAY WITHOUT GAMEPAD
+card_stream_ended = STREAM ENDED
+card_session_full = SESSION FULL
+card_couldnt_join = COULDN'T JOIN
+card_joining = JOINING
+card_connecting = CONNECTING TO THE HOST...
+card_playing = PLAYING
+card_watch_only = THE HOST GAVE THIS LINK WATCH ONLY
+card_pad_plays = YOUR PAD PLAYS. ENJOY!
+card_no_port = NO FREE PORT: PRESS START WHEN ONE FREES UP
+
+# SETTINGS COULD NOT BE READ (a file there that couldn't be read, at start)
+files_error_title = SETTINGS COULD NOT BE READ
+files_error_line = %s: AT THEIR DEFAULTS FOR NOW, NOTHING IS SAVED OVER THEM
+
+# DEVICES (retroui's ports view)
+ports_tab = P%u
+ports_port = PORT %u
+ports_ping = %u MS
+ports_nobody = NOBODY
+ports_off = OFF
+ports_out = OUT
+ports_title = DEVICES
+ports_done = DONE
+ports_move_here = MOVE HERE
+ports_asking = ASKING THE HOST…
+ports_tap_new_port = TAP ITS NEW PORT
+ports_tap_device = TAP A DEVICE TO MOVE IT
+
+# KEEP / REVERT (retroui's shader check: a preset too slow for this phone)
+shader_slow_title = SHADER TOO SLOW
+shader_slow_text = RUNS AT %.0f FPS. THE GAME NEEDS %.0f.
+shader_slow_question = KEEP IT?
+shader_slow_keep = KEEP
+shader_slow_revert_n = REVERT (%d)

@@ -171,7 +171,8 @@ void hosts_follow(App* app)
     bool on_pad_screen = app->screen == Screen::gamepad || app->screen == Screen::remote_play;
     if (on_pad_screen && app->hosts.link.status == LinkStatus::failed && !app->testing && !guest_mode(app))
     {
-        SDL_Log("Network: lost %s (%s): HOME", selected_host(app), hosts_refusal_text(app->hosts.link.refusal));
+        SDL_Log("Network: lost %s (%s): HOME", selected_host(app),
+                hosts_text_english(hosts_refusal_text(app->hosts.link.refusal)));
         go_to(app, Screen::home);
     }
     if (app->screen == Screen::remote_play && !selected_allows(app, NET_CAP_STREAM) && !app->testing)

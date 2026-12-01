@@ -23,6 +23,7 @@
 
 #include <cstdint>
 
+#include "localization.h"
 #include "net_pairing.h"
 #include "pairing.h"
 #include "screens.h"
@@ -65,6 +66,7 @@ struct PairScreen
 // What the app knows, to draw.
 struct PairScreenState
 {
+    const Localization* strings = nullptr;   // the words, in the current language (piccoletto_text.h)
     PairDevicePhase step = PairDevicePhase::list;   // (checking is drawn as typing, with `checking`)
     PairCodeStep code_step = PairCodeStep::starting;
     const char* const* found = nullptr;      // the pairable devices on this network
@@ -72,7 +74,7 @@ struct PairScreenState
     int32_t      found_count = 0;
     bool         busy_device = false;        // PAIR A DEVICE is past its list (GENERATE PAIRING CODE greyed)
     bool         busy_code = false;          // a code is up or being answered (PAIR A DEVICE greyed)
-    const char*  error = "";                 // why the last try failed ("" = none)
+    const char*  error = "";                 // why the last try failed, translated ("" = none)
     // typing
     const char*  host_name = "";             // "" = THE OTHER DEVICE (ENTER A CODE)
     bool         code_ready = false;         // the device shows its code (on this network), or ENTER A CODE
@@ -83,7 +85,7 @@ struct PairScreenState
     // done (both modes) and chosen
     const char*  done_name = "";
     const char*  done_kind = "";
-    const char*  done_granted = "";          // "GAMEPAD, REMOTE PLAY" or "-"
+    const char*  done_granted = "";          // "GAMEPAD, REMOTE PLAY" or "-", translated
 };
 
 // Back to a mode's start (the typed code forgotten).
