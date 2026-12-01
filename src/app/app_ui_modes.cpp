@@ -239,10 +239,16 @@ void handle_action(App* app, NavRequest action)
 // EDIT LAYOUT or HOME's sidebar, else goes back to HOME, else leaves the app.
 void go_back(App* app)
 {
+    // On the pads back opens the quick menu (LEAVE in it leaves) and back
+    // again closes it, as piccolo in a game: everywhere, Android's back and
+    // the desktop's Esc as the browser's Esc. (Natively EDIT LAYOUT's back
+    // still finishes the edit first.)
     bool on_pads = app->screen == Screen::gamepad || app->screen == Screen::remote_play;
-    if (app->web.active && on_pads && !app->overlays.menu_open && !app->overlays.devices_open)
+    bool nothing_over = !app->overlays.menu_open && !app->overlays.devices_open;
+    bool editing = !app->web.active && app->screens.touch_pad.editor.active;
+    if (on_pads && nothing_over && !editing)
     {
-        open_menu(app);   // the browser: Esc opens the page's quick menu (leaving is in it)
+        open_menu(app);
         return;
     }
     if (app->web.active && app->screen == Screen::home)
