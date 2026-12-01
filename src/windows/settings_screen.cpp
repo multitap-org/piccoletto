@@ -142,7 +142,7 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
     }
     float y = list_top + 4.0f - screen->scroll;
 
-    y = label(ui, x, y, piccoletto_text(strings, Str::settings_phone_name));
+    y = label(ui, x, y, piccoletto_text(strings, Str::settings_device_name));
     if (text_field(ui, "##phone_name", "", change->next.phone_name, sizeof(change->next.phone_name), true, x, y, column))
     {
         change->changed = true;

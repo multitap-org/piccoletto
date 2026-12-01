@@ -243,9 +243,9 @@ msgctxt "settings_title"
 msgid "SETTINGS"
 msgstr "AJUSTES"
 
-msgctxt "settings_phone_name"
-msgid "THIS PHONE'S NAME"
-msgstr "NOMBRE DE ESTE TELÉFONO"
+msgctxt "settings_device_name"
+msgid "DEVICE NAME"
+msgstr "NOMBRE DEL DISPOSITIVO"
 
 msgctxt "settings_theme"
 msgid "THEME"

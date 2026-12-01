@@ -83,7 +83,7 @@ guest_host_ended = THE HOST ENDED THE STREAM
 
 # SETTINGS
 settings_title = SETTINGS
-settings_phone_name = THIS PHONE'S NAME
+settings_device_name = DEVICE NAME
 settings_theme = THEME
 settings_language = LANGUAGE
 value_language_auto = AUTO
