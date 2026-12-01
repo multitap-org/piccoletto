@@ -68,9 +68,44 @@ static bool theme_field(const TouchUi* ui, const char* value, float x, float y, 
     return tapped;
 }
 
+// A paired host in PAIRED DEVICES, as piccolo's NETWORK rows (without what
+// is granted here, always nothing on a phone, nor CONNECT: that is HOME):
+// its name and kind, FORGET at the right, then PERMISSIONS GRANTED ON <NAME>
+// and what it lets this phone use. As tall as its text. Returns the y under it.
+static float draw_paired_row(const TouchUi* ui, const Localization* strings, const SettingsPairedRow* row, int32_t index, float x,
+                             float y, float width, int32_t* forget)
+{
+    const RetroUiPalette* palette = &ui->palette;
+    constexpr float TOP = CONTROL + 4.0f;   // the name's band, FORGET in it
+    constexpr float PADDING = 10.0f;
+    float forget_width = 56.0f;
+    float text_width = width - 2.0f * PADDING;
+    char granted_on[160];
+    std::snprintf(granted_on, sizeof(granted_on), piccoletto_text(strings, Str::pair_granted_on), row->name);
+    float height = TOP + touch_ui_text_wrapped_height(ui, text_width, granted_on, TouchText::normal) + 2.0f +
+                   touch_ui_text_wrapped_height(ui, text_width, row->granted, TouchText::normal) + 6.0f;
+    touch_ui_rect(ui, x, y, width, height, palette->panel_face);
+
+    float text_y = touch_ui_centered_text_y(ui, y, TOP, TouchText::normal);
+    float name_width = touch_ui_text(ui, x + PADDING, text_y, row->name, palette->text_highlight, TouchText::normal);
+    touch_ui_text(ui, x + PADDING + name_width + 8.0f, text_y, row->kind, palette->text_disabled, TouchText::normal);
+    char forget_id[32];
+    std::snprintf(forget_id, sizeof(forget_id), "##forget%d", static_cast<int>(index));
+    if (touch_ui_button(ui, forget_id, x + width - forget_width - 2.0f, y + 2.0f, forget_width, CONTROL,
+                        piccoletto_text(strings, Str::settings_forget), TouchButton::normal, TouchText::normal))
+    {
+        *forget = index;
+    }
+
+    float line = y + TOP;
+    line += touch_ui_text_wrapped(ui, x + PADDING, line, text_width, granted_on, palette->text_disabled, TouchText::normal) + 2.0f;
+    touch_ui_text_wrapped(ui, x + PADDING, line, text_width, row->granted, palette->text, TouchText::normal);
+    return y + height + GAP;
+}
+
 NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const Localization* strings,
                                 const PiccolettoSettings* settings, SettingsChange* change, const char* version,
-                                const char* const* paired, int32_t paired_count, int32_t* forget)
+                                const SettingsPairedRow* paired, int32_t paired_count, int32_t* forget)
 {
     const RetroUiPalette* palette = &ui->palette;
     float width = touch_ui_width(ui);
@@ -198,18 +233,7 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
     }
     for (int32_t i = 0; i < paired_count; i++)
     {
-        touch_ui_rect(ui, x, y, column, CONTROL + 4.0f, palette->panel_face);
-        touch_ui_text(ui, x + 10.0f, touch_ui_centered_text_y(ui, y, CONTROL + 4.0f, TouchText::normal), paired[i],
-                      palette->text_highlight, TouchText::normal);
-        char forget_id[32];
-        std::snprintf(forget_id, sizeof(forget_id), "##forget%d", static_cast<int>(i));
-        float forget_width = 56.0f;
-        if (touch_ui_button(ui, forget_id, x + column - forget_width - 2.0f, y + 2.0f, forget_width, CONTROL, piccoletto_text(strings, Str::settings_forget),
-                            TouchButton::normal, TouchText::normal))
-        {
-            *forget = i;
-        }
-        y += CONTROL + 4.0f + GAP;
+        y = draw_paired_row(ui, strings, &paired[i], i, x, y, column, forget);
     }
     y += ROW_GAP - GAP;
 

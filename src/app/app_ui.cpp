@@ -382,13 +382,19 @@ void draw_screen(App* app)
             break;
         case Screen::settings:
         {
-            const char* names[MAX_SHOWN_HOSTS];
+            // (HOME's list is hosts.known.list in order: row i is known host i.)
+            SettingsPairedRow rows[MAX_SHOWN_HOSTS];
+            char granted[MAX_SHOWN_HOSTS][CAPS_TEXT_MAX];
             for (int32_t i = 0; i < shown_count; i++)
             {
-                names[i] = shown[i].name;
+                const KnownHost* host = &app->hosts.known.list[static_cast<size_t>(i)];
+                pair_caps_text(&app->strings, host->granted, granted[i], sizeof(granted[i]));
+                rows[i].name = shown[i].name;
+                rows[i].kind = net_app_kind_label(host->kind);
+                rows[i].granted = granted[i];
             }
             action = settings_screen_draw(&app->screens.settings, &app->ui, &app->strings, &app->settings, &taps.settings,
-                                          PICCOLETTO_VERSION, names, shown_count, &taps.forget);
+                                          PICCOLETTO_VERSION, rows, shown_count, &taps.forget);
             break;
         }
     }

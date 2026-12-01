@@ -18,11 +18,19 @@ struct SettingsScreen
     bool  theme_list_open = false;    // THEME's list, over the screen
 };
 
-// `paired`: the paired hosts' names. *forget is set to the index of the one
+// A paired host's row in PAIRED DEVICES.
+struct SettingsPairedRow
+{
+    const char* name    = "";
+    const char* kind    = "";   // PICCOLO, PICCOLINO...
+    const char* granted = "";   // what it lets this phone use, translated ("-" for nothing)
+};
+
+// `paired`: the paired hosts. *forget is set to the index of the one
 // whose FORGET was tapped (-1 if none). What was changed goes in *change (the app sets it after the frame).
 NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const Localization* strings,
                                 const PiccolettoSettings* settings, SettingsChange* change, const char* version,
-                                const char* const* paired, int32_t paired_count, int32_t* forget);
+                                const SettingsPairedRow* paired, int32_t paired_count, int32_t* forget);
 
 // THEME's list over SETTINGS while screen->theme_list_open, in its own overlay
 // (call after the screen's window): a tap on a theme picks it and closes the

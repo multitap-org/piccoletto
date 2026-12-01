@@ -35,6 +35,11 @@ struct AppPair
     int32_t     example = 0;    // --screen pair-typing / pair-code / pair-paired: 1 / 2 / 3
 };
 
+// What `caps` lets this phone use, in PAIR's translated words ("GAMEPAD,
+// REMOTE PLAY"; "-" for nothing): PAIR and SETTINGS' PAIRED DEVICES.
+constexpr size_t CAPS_TEXT_MAX = 160;
+void pair_caps_text(const Localization* strings, NetCaps caps, char* out, size_t capacity);
+
 // Following the pairing
 void pair_update(App* app);
 

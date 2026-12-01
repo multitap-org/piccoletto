@@ -27,22 +27,31 @@
 // "GAMEPAD, REMOTE PLAY" (the labels on the pairing page) in the current
 // language, or "-". piccoletto's own, not multitap-net's net_caps_label: that
 // one is English only, and these words are translated (as piccolo's).
-static void caps_label(const Localization* strings, NetCaps caps, std::string* out)
+void pair_caps_text(const Localization* strings, NetCaps caps, char* out, size_t capacity)
 {
     static const Str NAMES[NET_CAP_COUNT] = {Str::cap_gamepad, Str::cap_remote_play, Str::cap_settings, Str::cap_file_transfer};
-    out->clear();
+    size_t used = 0;
+    out[0] = '\0';
     for (uint32_t i = 0; i < NET_CAP_COUNT; i++)
     {
-        if ((caps & (1u << i)) != 0)
+        if ((caps & (1u << i)) == 0 || used >= capacity)
         {
-            *out += out->empty() ? "" : ", ";
-            *out += piccoletto_text(strings, NAMES[i]);
+            continue;
         }
+        int written = std::snprintf(out + used, capacity - used, "%s%s", used > 0 ? ", " : "", piccoletto_text(strings, NAMES[i]));
+        used += written > 0 ? static_cast<size_t>(written) : 0;
     }
-    if (out->empty())
+    if (out[0] == '\0')
     {
-        *out = "-";
+        std::snprintf(out, capacity, "%s", "-");
     }
+}
+
+static void caps_label(const Localization* strings, NetCaps caps, std::string* out)
+{
+    char text[CAPS_TEXT_MAX];
+    pair_caps_text(strings, caps, text, sizeof(text));
+    *out = text;
 }
 
 // --- SEND CODE --------------------------------------------------------------
