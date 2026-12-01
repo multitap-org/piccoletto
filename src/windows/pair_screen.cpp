@@ -543,8 +543,7 @@ NavRequest pair_screen_draw(PairScreen* pair, const TouchUi* ui, const PairScree
     // retroui's touch header (piccolo's phone screens use it too): back, the
     // name after it, rotate at the right.
     float header_y = touch_header_y(ui);
-    if (touch_ui_button(ui, "##back", TOUCH_HEADER_MARGIN - 2.0f, header_y, TOUCH_HEADER_ICON, TOUCH_HEADER_ICON,
-                        PIXEL_FONT_UTF8_ARROW_LEFT, TouchButton::plain, TouchText::big))
+    if (touch_header_back(ui))
     {
         action = NavRequest::home;
     }
