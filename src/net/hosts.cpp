@@ -467,7 +467,7 @@ static void update_locked(Hosts* hosts, double now)
             SDL_Log("Network: %s shows a code%s", event.host.name, event.retry ? " (the last one was wrong)" : "");
             break;
         case NetClientEventType::closed:
-            hosts->speed.running = false;
+            speed_stop(hosts);
             hosts->game_known = false;
             hosts->pause_offered = false;
             hosts->devices_known = false;

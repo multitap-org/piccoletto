@@ -102,7 +102,8 @@ struct KnownHost
     bool           online = false;          // answering discovery now
     bool           unreachable = false;     // this run: the last try to reach it (the LAN, then its beacon) found
                                             // nobody; until it answers again HOME says OFFLINE
-    uint32_t       down_kbps = 0;           // last speed test: what got through, host -> phone (0 = never measured)
+    uint32_t       down_kbps = 0;           // last completed speed test: what got through, host -> phone
+                                            // (0 = no data: never measured, or this run's test didn't complete)
     uint32_t       up_kbps = 0;             // phone -> host
     bool           measured = false;        // speed-tested since the app started
 };
@@ -119,6 +120,13 @@ struct HostsSpeedTest
     double            asked_at = 0.0;       // a report that never comes ends the test
     NetSpeedReceiver  receiver;             // down
     NetSpeedSender    sender;               // up
+    // The host measured, by its key (the list may move meanwhile), and the
+    // best of each direction so far: its KnownHost gets them only when the
+    // test completes. One that doesn't is no data (0, as never measured: HOME
+    // shows no speed) and is not saved over the last good one in hosts.cfg.
+    uint8_t           key[NET_KEY_SIZE] = {};
+    uint32_t          down_kbps = 0;
+    uint32_t          up_kbps = 0;
 };
 
 // Outside the browser: a beacon's name to its addresses for UDP hole

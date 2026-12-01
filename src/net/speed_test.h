@@ -10,3 +10,4 @@
 void speed_start(Hosts* hosts);
 void speed_report(Hosts* hosts, const NetSpeedReport* report);
 void speed_update(Hosts* hosts);
+void speed_stop(Hosts* hosts);

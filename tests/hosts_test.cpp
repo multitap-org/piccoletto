@@ -446,6 +446,45 @@ static NetDeviceInfo device_info(const char* name, NetAppKind kind, NetCaps offe
     return info;
 }
 
+// HOME's refresh left halfway (down measured, up running): no data for the
+// host, neither half nor zero shown as a speed, and hosts.cfg keeps the last
+// completed test. Then the host is let finish its half before the next test.
+static void speed_test_interrupted(Pump* pump, const std::string& phone_dir)
+{
+    Hosts* hosts = pump->hosts;
+    if (hosts->known.size() != 1 || hosts->known[0].down_kbps == 0)
+    {
+        check(false, "interrupted: a host with a completed test");
+        return;
+    }
+    char hex[2 * NET_KEY_SIZE + 1];
+    net_bytes_to_hex(hosts->known[0].key, NET_KEY_SIZE, hex, sizeof(hex));
+    std::string section = std::string("host:") + hex;
+    uint32_t kept_down = hosts->known[0].down_kbps;
+    check(hosts_measure(hosts, 0), "interrupted: refresh starts");
+    double end = now_seconds() + 20.0;
+    while (now_seconds() < end && !(hosts->speed.running && hosts->speed.direction == NetSpeedDirection::up))
+    {
+        pump_once(pump);
+    }
+    check(hosts->speed.running && hosts->speed.direction == NetSpeedDirection::up, "interrupted: down done, up running");
+    hosts_disconnect(hosts);
+    check(!hosts_measuring(hosts, 0) && hosts->known[0].down_kbps == 0 && hosts->known[0].up_kbps == 0,
+          "interrupted: no data (HOME shows no speed)");
+    SettingsFile saved;
+    settings_file_load(&saved, (phone_dir + "/hosts.cfg").c_str());
+    const char* down = settings_file_get(&saved, section.c_str(), "down_kbps");
+    check(down != nullptr && std::strtoul(down, nullptr, 10) == kept_down, "interrupted: hosts.cfg keeps the last completed test");
+    // (The up request may reach the host only now: its half runs a second
+    // and a half from then, and it takes one test at a time.)
+    double settled = now_seconds() + 2.0;
+    end = now_seconds() + 6.0;
+    while (now_seconds() < end && (now_seconds() < settled || pump->sender.active || pump->receiver.active || pump->reporting))
+    {
+        pump_once(pump);
+    }
+}
+
 // The phone shows its code; a piccolo elsewhere types it and its user then
 // does nothing: the phone stays `chosen` until its deadline, then fails with
 // a reason and stops its listener. (The deadline is minutes: moved to now.)
@@ -919,6 +958,7 @@ int main(int argc, char** argv)
     {
         pump_once(&pump);
     }
+    speed_test_interrupted(&pump, phone_dir);
     check(hosts_measure(hosts, 0), "refresh starts");
     check(hosts_measuring(hosts, 0), "measuring");
     end = now_seconds() + 20.0;

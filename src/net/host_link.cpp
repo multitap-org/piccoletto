@@ -7,6 +7,7 @@
 #include "beacon_lookup.h"
 #include "discovery.h"
 #include "known_hosts.h"
+#include "speed_test.h"
 
 // --- Leaving ----------------------------------------------------------------
 
@@ -20,7 +21,7 @@ void hosts_disconnect(Hosts* hosts)
         hosts->resolve.cancelled = true;   // a lookup still running is dropped when it ends
         net_client_service_unlock(&hosts->net);
     }
-    hosts->speed.running = false;
+    speed_stop(hosts);
     hosts->has_stats = false;
     hosts->connect_pending = false;
     hosts->pause_offered = false;
