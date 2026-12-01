@@ -155,6 +155,10 @@ msgctxt "pair_send_code"
 msgid "SEND CODE"
 msgstr "ENVIAR CÓDIGO"
 
+msgctxt "pair_close"
+msgid "CLOSE"
+msgstr "CERRAR"
+
 msgctxt "pair_share_text"
 msgid "PICCOLETTO PAIRING CODE: %.3s %.3s %.3s. TYPE IT ON THE PICCOLO IN PAIR... > PAIR A DEVICE > ENTER A CODE."
 msgstr "CÓDIGO PARA VINCULAR PICCOLETTO: %.3s %.3s %.3s. ESCRÍBELO EN EL PICCOLO EN VINCULAR... > VINCULAR UN DISPOSITIVO > ESCRIBIR UN CÓDIGO."

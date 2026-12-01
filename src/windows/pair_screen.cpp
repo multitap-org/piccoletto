@@ -477,7 +477,8 @@ static void draw_shown(const TouchUi* ui, const PairScreenState* view, const Pai
     if (view->code_step == PairCodeStep::done)
     {
         draw_done(ui, view, at->left_x, at->y, column);
-        if (draw_buttons(ui, piccoletto_text(view->strings, Str::common_done), true, nullptr, at->right_x, at->bottom, column,
+        // CLOSE, piccolo's word here (it does what PAIR A DEVICE's DONE does).
+        if (draw_buttons(ui, piccoletto_text(view->strings, Str::pair_close), true, nullptr, at->right_x, at->bottom, column,
                          at->landscape) == 1)
         {
             *tap = PairScreenPress::done;

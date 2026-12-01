@@ -57,6 +57,7 @@ pair_making_code = MAKING A CODE
 pair_try_again = TRY AGAIN
 pair_type_this_code = TYPE THIS CODE ON THE OTHER DEVICE
 pair_send_code = SEND CODE
+pair_close = CLOSE
 pair_share_text = PICCOLETTO PAIRING CODE: %.3s %.3s %.3s. TYPE IT ON THE PICCOLO IN PAIR... > PAIR A DEVICE > ENTER A CODE.
 pair_no_network = NO NETWORK
 pair_timed_out = PAIRING TIMED OUT
