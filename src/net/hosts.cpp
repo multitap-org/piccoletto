@@ -298,7 +298,20 @@ static void update_locked(Hosts* hosts, double now)
                 {
                     uint8_t key[NET_KEY_SIZE];
                     std::memcpy(key, hosts->known[static_cast<size_t>(index)].key, NET_KEY_SIZE);
-                    net_client_unpair(&hosts->net.client, static_cast<uint32_t>(index));
+                    // The address may answer as another paired device now
+                    // (it changed hands): that one isn't told anything and
+                    // the connection to it goes; the one forgotten goes here only.
+                    const std::vector<NetTrustedDevice>* devices = &hosts->net.client.trust.devices;
+                    bool same = event.device >= 0 && static_cast<size_t>(event.device) < devices->size() &&
+                                std::memcmp((*devices)[static_cast<size_t>(event.device)].key, key, NET_KEY_SIZE) == 0;
+                    if (!same)
+                    {
+                        SDL_Log("Network: another paired device answered there; forgotten here only");
+                        net_client_close(&hosts->net.client);
+                        forget_here(hosts, index);
+                        break;
+                    }
+                    net_client_unpair(&hosts->net.client, static_cast<uint32_t>(event.device));
                     forget_info(hosts, key);
                     rebuild_known(hosts);
                     known_removed(hosts, index);

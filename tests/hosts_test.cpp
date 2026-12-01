@@ -449,8 +449,11 @@ static NetDeviceInfo device_info(const char* name, NetAppKind kind, NetCaps offe
 // A second paired device ("GHOST", a key nobody has) joins the phone's device
 // file, with a long global IPv6 address in hosts.cfg: the list reads it back
 // whole (hosts.cfg's round trip), and the host already there stays online
-// through the rebuild. Then GHOST is forgotten (offline: only here).
-static void ghost_host(Pump* pump, const std::string& phone_dir)
+// through the rebuild. Then FORGET of GHOST at an address where the test host
+// answers (an address that changed hands): GHOST is forgotten here only, the
+// test host stays paired on both sides, and the connection made to tell it
+// doesn't stay open.
+static void ghost_host(Pump* pump, const std::string& phone_dir, const NetAccess* access, NetAddress host_address)
 {
     Hosts* hosts = pump->hosts;
     KnownHost ghost;
@@ -485,8 +488,27 @@ static void ghost_host(Pump* pump, const std::string& phone_dir)
           "ghost: a long IPv6 address survives hosts.cfg");
     const KnownHost* other = &hosts->known[index == 0 ? 1u : 0u];
     check(other->name == "TEST HOST" && other->online, "ghost: the host already listed stays online through the rebuild");
+    hosts->known[static_cast<size_t>(index)].address = host_address;   // (as discovery would find it there)
+    hosts->known[static_cast<size_t>(index)].online = true;
     hosts_forget(hosts, index);
-    check(hosts->known.size() == 1 && hosts->known[0].name == "TEST HOST", "ghost: forgotten (offline: only here)");
+    check(hosts->pending_unpair == index, "ghost: FORGET connects to tell it");
+    end = now_seconds() + 5.0;
+    while (now_seconds() < end && hosts->known.size() != 1)
+    {
+        pump_once(pump);
+    }
+    check(hosts->known.size() == 1 && hosts->known[0].name == "TEST HOST" && access->trust.devices.size() == 1,
+          "ghost: another device answered: GHOST forgotten here only, the host paired on both sides");
+    bool idle = false;
+    end = now_seconds() + 5.0;
+    while (now_seconds() < end && !idle)
+    {
+        pump_once(pump);
+        net_client_service_lock(&hosts->net);
+        idle = hosts->net.client.state == NetClientState::idle;
+        net_client_service_unlock(&hosts->net);
+    }
+    check(idle && hosts->link == LinkStatus::idle, "ghost: the connection made to tell it is closed");
 }
 
 // HOME's refresh left halfway (down measured, up running): no data for the
@@ -1031,7 +1053,7 @@ int main(int argc, char** argv)
     check(hosts->link == LinkStatus::idle, "refresh left once done");
 
     // A second paired device whose last address is a long IPv6 one.
-    ghost_host(&pump, phone_dir);
+    ghost_host(&pump, phone_dir, access, address);
 
     // FORGET with the host online: it's told and forgets this phone too.
     end = now_seconds() + 5.0;
