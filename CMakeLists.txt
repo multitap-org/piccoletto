@@ -126,6 +126,12 @@ endif()
 # project's CMake helpers (multitap_set_project_flags, ...).
 # ---------------------------------------------------------------------------
 set(MULTITAP_DEPS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/deps")
+# The project's CMake helpers (hosts-common's cmake/multitap.cmake) included
+# here first, as piccolo does: MULTITAP_COPY_PRESETS_SCRIPT, set in
+# hosts-common's own scope, would not reach this file (the presets' copy got
+# an empty script on Windows and in the Flatpak). hosts-common's own include
+# then does nothing (include_guard).
+include("${CMAKE_CURRENT_SOURCE_DIR}/deps/common/hosts-common/cmake/multitap.cmake")
 add_subdirectory(deps/common/hosts-common)
 # The network core (no GUI), before frontends-common: its frontend_net builds on it.
 add_subdirectory(deps/common/multitap-net)
