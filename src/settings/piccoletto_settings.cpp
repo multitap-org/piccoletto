@@ -11,7 +11,7 @@
 #include <SDL3/SDL_locale.h>
 #include <SDL3/SDL_stdinc.h>
 
-#include "platform.h"
+#include "net_device_info.h"
 #include "retro_ui_theme.h"
 #include "settings_file.h"
 #include "shader_presets.h"
@@ -96,33 +96,6 @@ void piccoletto_settings_set_name(PiccolettoSettings* settings, const char* name
     settings->phone_name[bytes] = '\0';
 }
 
-void piccoletto_default_name(const char* host_name, char* out, size_t capacity)
-{
-    static const char SUFFIX[] = " (piccoletto)";
-    out[0] = '\0';
-    size_t suffix = sizeof(SUFFIX) - 1;
-    size_t host = 0;
-    while (host_name[host] != '\0' && host_name[host] != '.')
-    {
-        host++;   // (the first label: "kitchen.local" is KITCHEN)
-    }
-    if (host == 0 || capacity <= suffix + 1)
-    {
-        return;
-    }
-    char label[PHONE_NAME_SIZE] = {};
-    std::snprintf(label, sizeof(label), "%.*s", static_cast<int>(host), host_name);
-    size_t kept = utf8_fit(label, capacity - 1 - suffix);
-    for (size_t i = 0; i < kept; i++)
-    {
-        if (label[i] >= 'a' && label[i] <= 'z')
-        {
-            label[i] = static_cast<char>(label[i] - 'a' + 'A');
-        }
-    }
-    std::snprintf(out, capacity, "%.*s%s", static_cast<int>(kept), label, SUFFIX);
-}
-
 // `key`, or a file from before's `old_key`.
 static const char* get_either(const SettingsFile* file, const char* key, const char* old_key)
 {
@@ -147,16 +120,12 @@ void piccoletto_settings_load(PiccolettoSettings* settings, const SettingsFile* 
     }
     else
     {
-        // Never named: this machine's name, when it can be found (else MY PHONE).
-        char host_name[PHONE_NAME_SIZE * 4];
+        // Never named: "<HOST NAME> (piccoletto)" from this machine's name, as
+        // piccolo's (frontends-common), when it can be found (else MY PHONE).
         char first[PHONE_NAME_SIZE];
-        if (platform_host_name(host_name, sizeof(host_name)))
+        if (net_device_default_name_here(NetAppKind::piccoletto, first, sizeof(first)))
         {
-            piccoletto_default_name(host_name, first, sizeof(first));
-            if (first[0] != '\0')
-            {
-                piccoletto_settings_set_name(settings, first);
-            }
+            piccoletto_settings_set_name(settings, first);
         }
     }
     // piccolo's keys (Andrés, 2026-11-30: l7); a file from before has the old

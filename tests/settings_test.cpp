@@ -1,6 +1,6 @@
 // piccoletto's settings rules that need no GUI: a phone's name cut between
-// UTF-8 characters, the default name made from the machine's host name, the
-// old keys read once, the pacing's plan.
+// UTF-8 characters, the default name a phone starts with, the old keys read
+// once, the pacing's plan.
 //
 //   piccoletto_settings_test
 
@@ -10,7 +10,7 @@
 #include <string>
 
 #include "piccoletto_settings.h"
-#include "platform.h"
+#include "net_device_info.h"
 #include "retro_ui_theme.h"
 #include "settings_file.h"
 
@@ -43,29 +43,22 @@ int main()
     piccoletto_settings_set_name(&settings, (sixty + "\xE2\x82\xAC").c_str());   // 60 + 3 = 63: fits
     check(std::strlen(settings.phone_name) == 63, "name: a multibyte one that fits stays");
 
-    char name[32];   // (a small field: where the cut falls)
-    piccoletto_default_name("kitchen", name, sizeof(name));
-    check(std::strcmp(name, "KITCHEN (piccoletto)") == 0, "default: host name, capitals, suffix");
-    piccoletto_default_name("desktop.local", name, sizeof(name));
-    check(std::strcmp(name, "DESKTOP (piccoletto)") == 0, "default: only the first label");
-    piccoletto_default_name("a-very-long-machine-name-indeed", name, sizeof(name));
-    check(std::strlen(name) <= 31 && std::strcmp(name + std::strlen(name) - 13, " (piccoletto)") == 0 &&
-              std::strncmp(name, "A-VERY-LONG-MACHINE", 18) == 0,
-          "default: a long host name is cut, the suffix stays");
-    piccoletto_default_name("01234567890123456\xC3\xB1x", name, sizeof(name));   // 17 + 2-byte char ends at 19 > 18
-    check(std::strcmp(name, "01234567890123456 (piccoletto)") == 0, "default: cut between characters too");
-    piccoletto_default_name("", name, sizeof(name));
-    check(name[0] == '\0', "default: no host name, no name");
-    piccoletto_default_name(".local", name, sizeof(name));
-    check(name[0] == '\0', "default: nothing before the dot, no name");
-
-    // The platform's (Linux here): some name, and it fits what was asked.
-    char host[64];
-    bool found = platform_host_name(host, sizeof(host));
-    check(found == (host[0] != '\0') && std::strlen(host) < sizeof(host), "platform: a host name or nothing, within the buffer");
-    char tiny[4];
-    platform_host_name(tiny, sizeof(tiny));
-    check(std::strlen(tiny) <= 3, "platform: a small buffer is ended");
+    // The default name and the host name are the libraries' now (their own
+    // tests: frontends-common's frontend_net_device_info for the cut, the
+    // capitals and the first label, hosts-common's host_name_test for the
+    // machine's name). What stays piccoletto's: its suffix, and a file that
+    // never named the phone starts with this machine's name or MY PHONE.
+    char name[32];
+    net_device_default_name("kitchen", NetAppKind::piccoletto, name, sizeof(name));
+    check(std::strcmp(name, "KITCHEN (piccoletto)") == 0, "default: host name, capitals, piccoletto's suffix");
+    {
+        char here[PHONE_NAME_SIZE];
+        bool found = net_device_default_name_here(NetAppKind::piccoletto, here, sizeof(here));
+        PiccolettoSettings unnamed;
+        SettingsFile empty;
+        piccoletto_settings_load(&unnamed, &empty);
+        check(std::strcmp(unnamed.phone_name, found ? here : "MY PHONE") == 0, "default: this machine's name, else MY PHONE");
+    }
 
     // A piccoletto.cfg from before has the old keys: read once, saved as piccolo's (l7).
     {

@@ -58,11 +58,6 @@ struct SettingsChange
 // multibyte UTF-8 character is never left in half).
 void piccoletto_settings_set_name(PiccolettoSettings* settings, const char* name);
 
-// The name a phone starts with when its machine's host name is known:
-// "<HOST NAME> (piccoletto)", the host name capitals, cut at its first '.' and
-// then to fit `capacity` (the suffix stays). "" when `host_name` is.
-void piccoletto_default_name(const char* host_name, char* out, size_t capacity);
-
 // What a pacing sets while REMOTE PLAY is open (app_stream.cpp applies it).
 struct StreamPacingPlan
 {

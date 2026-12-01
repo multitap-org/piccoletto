@@ -370,7 +370,7 @@ endfunction()
 
 if(MULTITAP_BUILD_TESTS AND NOT EMSCRIPTEN)
     # The settings' rules (the name's cut, the default name, the old keys, the
-    # pacing's plan) and the host name the platform gives: no GUI, no network.
+    # pacing's plan): no GUI, no network.
     piccoletto_test(settings)
     # The page's bridge: the state written as JSON, the commands' queue, and the
     # command and screen numbers the page's script has against the program's.
