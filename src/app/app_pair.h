@@ -42,4 +42,4 @@ NavAction pair_tap(App* app, PairTap tap, int32_t found_count);
 
 // Drawing
 void pair_example(App* app, PairView* view);
-NavAction draw_pair(App* app);
+NavAction draw_pair(App* app, PairTap* tap, int32_t* found_count);

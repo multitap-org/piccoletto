@@ -273,14 +273,14 @@ void pair_example(App* app, PairView* view)
     }
 }
 
-NavAction draw_pair(App* app)
+// Draws PAIR; *tap is what was tapped (pair_tap does it, after the frame)
+// and *found_count the list's length it was tapped in.
+NavAction draw_pair(App* app, PairTap* tap, int32_t* found_count)
 {
     PairLists lists;
     PairView view;
     pair_view(app, &view, &lists);
     pair_example(app, &view);
-    PairTap tap = PairTap::none;
-    NavAction action = pair_screen_draw(&app->pair.screen, &app->ui, &view, &tap);
-    NavAction tapped = pair_tap(app, tap, lists.count);
-    return tapped != NavAction::none ? tapped : action;
+    *found_count = lists.count;
+    return pair_screen_draw(&app->pair.screen, &app->ui, &view, tap);
 }

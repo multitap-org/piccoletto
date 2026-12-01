@@ -72,7 +72,8 @@ static float label(const TouchUi* ui, float x, float y, const char* text)
     return y + LABEL_HEIGHT;
 }
 
-NavAction quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const QuickMenuInput* input, PiccolettoSettings* settings)
+NavAction quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const QuickMenuInput* input, const PiccolettoSettings* settings,
+                          SettingsChange* change)
 {
     const RetroUiPalette* palette = &ui->palette;
     float width = touch_ui_width(ui);
@@ -127,7 +128,8 @@ NavAction quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const QuickMenuInp
         if (step != 0)
         {
             int32_t count = shader_preset_count(settings->shader_gl);
-            settings->shader = (settings->shader + count + step) % count;
+            change->next.shader = (settings->shader + count + step) % count;
+            change->changed = true;
             menu->settings_changed = true;
         }
         y += row + MENU_GAP;
@@ -138,7 +140,8 @@ NavAction quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const QuickMenuInp
                                           row);
         if (pacing >= 0)
         {
-            settings->pacing = static_cast<StreamPacing>(pacing);
+            change->next.pacing = static_cast<StreamPacing>(pacing);
+            change->changed = true;
             menu->settings_changed = true;
         }
         y += row + MENU_GAP + 2.0f;

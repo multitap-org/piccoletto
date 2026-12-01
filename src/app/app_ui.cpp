@@ -261,11 +261,18 @@ struct ScreenTaps
     PortsWidgetMove  move;                              // DEVICES: put a device on a port
     bool              move_example = false;              // ... in the example list (--screen devices)
     ShaderCheckChoice answer = ShaderCheckChoice::none;  // KEEP / REVERT
+    PairTap           pair = PairTap::none;              // PAIR
+    int32_t           pair_found = 0;                    // ... the length of the list it was tapped in
+    SettingsChange    settings;                          // SETTINGS, the quick menu: what was set
     bool              card_ok = false;                   // REMOTE PLAY's card: OK (a guest that couldn't join)
 };
 
 static void apply_taps(App* app, const ScreenTaps* taps)
 {
+    if (taps->settings.changed)
+    {
+        app->settings = taps->settings.next;
+    }
     if (taps->forget >= 0)
     {
         forget_host(app, taps->forget);
@@ -292,7 +299,8 @@ static void apply_taps(App* app, const ScreenTaps* taps)
     {
         SDL_Log("%s on %s", nav_action_name(taps->action), selected_host(app));
     }
-    handle_action(app, taps->action);
+    NavAction paired = pair_tap(app, taps->pair, taps->pair_found);
+    handle_action(app, paired != NavAction::none ? paired : taps->action);
 }
 
 // The frame's screens, top to bottom: what the pads are given, the screen
@@ -305,6 +313,7 @@ void draw_screen(App* app)
         return;
     }
     ScreenTaps taps;
+    taps.settings.next = app->settings;
     NavAction action = NavAction::none;
     // The pads take fingers only while nothing covers them.
     bool covered = app->modes.menu_open || app->modes.devices_open || (app->screen == Screen::home && app->screens.home.sidebar_open);
@@ -337,7 +346,7 @@ void draw_screen(App* app)
             action = home_screen_draw(&app->screens.home, &app->ui, shown, shown_count, hosts_unpaired_count(&app->hosts));
             break;
         case Screen::pair:
-            action = draw_pair(app);
+            action = draw_pair(app, &taps.pair, &taps.pair_found);
             break;
         case Screen::gamepad:
             action = gamepad_screen_draw(&app->ui, hosts_pad_port(&app->hosts), &link,
@@ -355,8 +364,8 @@ void draw_screen(App* app)
             {
                 names[i] = shown[i].name;
             }
-            action = settings_screen_draw(&app->screens.settings, &app->ui, &app->settings, PICCOLETTO_VERSION, names, shown_count,
-                                          &taps.forget);
+            action = settings_screen_draw(&app->screens.settings, &app->ui, &app->settings, &taps.settings, PICCOLETTO_VERSION, names,
+                                          shown_count, &taps.forget);
             break;
         }
     }
@@ -387,7 +396,7 @@ void draw_screen(App* app)
     // SETTINGS' THEME list above SETTINGS.
     if (app->screen == Screen::settings && app->screens.settings.theme_list_open)
     {
-        settings_screen_draw_theme_list(&app->screens.settings, &app->ui, &app->settings);
+        settings_screen_draw_theme_list(&app->screens.settings, &app->ui, &app->settings, &taps.settings);
     }
     // HOME's sidebar (landscape) the same way, above HOME.
     if (app->screen == Screen::home && app->screens.home.sidebar_open)
@@ -436,7 +445,7 @@ void draw_screen(App* app)
         uint32_t pause_causes = 0;
         input.pause = hosts_pause(&app->hosts, &pause_causes);
         input.paused = (pause_causes & NET_PAUSE_USER) != 0;
-        action = quick_menu_draw(&app->modes.quick_menu, &app->ui, &input, &app->settings);
+        action = quick_menu_draw(&app->modes.quick_menu, &app->ui, &input, &app->settings, &taps.settings);
         touch_ui_end_screen();
     }
     // A preset too slow for this phone: KEEP / REVERT above everything (the

@@ -42,6 +42,14 @@ struct PiccolettoSettings
                                                               // from the GPU path; not saved)
 };
 
+// What a screen changed while it was drawn: `next` is the settings with it
+// (the app starts it as a copy and sets it after the frame).
+struct SettingsChange
+{
+    bool               changed = false;
+    PiccolettoSettings next;
+};
+
 // `name` as this phone's, cut to the field at a character boundary (a
 // multibyte UTF-8 character is never left in half).
 void piccoletto_settings_set_name(PiccolettoSettings* settings, const char* name);
