@@ -180,6 +180,10 @@ void find_unreadable_files(App* app)
     {
         names[count++] = "NET_IDENTITY.CFG";
     }
+    if (count == 0)
+    {
+        return;   // nothing to say (and DEBUG's preview of the card, set before start, stays up)
+    }
     app->files.error_files[0] = '\0';
     for (int32_t i = 0; i < settings_count; i++)
     {
@@ -192,7 +196,7 @@ void find_unreadable_files(App* app)
                      names[i], i < settings_count ? "defaults" : "no networking");
     }
     app->files.error_identity = app->hosts.identity_unreadable;
-    app->files.error_open = count > 0;
+    app->files.error_open = true;
 }
 
 // Later (PAIR's TRY AGAIN started networking, GENERATE PAIRING CODE read the
