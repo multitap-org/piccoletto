@@ -27,6 +27,7 @@ static const DebugPreview PREVIEWS[] = {
     {"pair-too-many", "PAIR: TOO MANY ATTEMPTS"},
     {"pair-paired", "PAIR: PAIRED WITH"},
     {"pair-not-known", "PAIR: PAIRED, NOT KNOWN YET"},
+    {"pair-no-network", "PAIR: NETWORK ERROR"},
     {"gamepad", "GAMEPAD"},
     {"devices", "GAMEPAD: DEVICES"},
     {"remote_play", "REMOTE PLAY"},
@@ -61,7 +62,7 @@ void debug_preview_clear(App* app)
 bool debug_preview_setup(App* app, const char* name, Screen* screen, bool* open_devices)
 {
     static const char* const PAIR_EXAMPLES[] = {"pair-typing", "pair-code", "pair-paired", "pair-timed-out", "pair-too-many",
-                                                "pair-not-known"};
+                                                "pair-not-known", "pair-no-network"};
     static const char* const SCREEN_NAMES[] = {"home", "pair", "gamepad", "remote_play", "settings"};
     static const Screen SCREENS[] = {Screen::home, Screen::pair, Screen::gamepad, Screen::remote_play, Screen::settings};
     *open_devices = false;
@@ -74,11 +75,12 @@ bool debug_preview_setup(App* app, const char* name, Screen* screen, bool* open_
             return true;
         }
     }
-    for (int32_t e = 0; e < 6; e++)
+    constexpr int32_t PAIR_EXAMPLE_COUNT = static_cast<int32_t>(sizeof(PAIR_EXAMPLES) / sizeof(PAIR_EXAMPLES[0]));
+    for (int32_t e = 0; e < PAIR_EXAMPLE_COUNT; e++)
     {
         if (std::strcmp(name, PAIR_EXAMPLES[e]) == 0)
         {
-            app->pair.example = e + 1;   // pair_example: 1 typing, 2 code, 3 paired, 4 timed out, 5 too many, 6 not known
+            app->pair.example = e + 1;   // pair_example: 1 typing, 2 code, 3 paired, 4 timed out, 5 too many, 6 not known, 7 no network
             app->testing = true;
             *screen = Screen::pair;
             return true;

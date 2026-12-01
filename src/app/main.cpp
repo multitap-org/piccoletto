@@ -295,12 +295,7 @@ static bool app_startup(App* app, const AppOptions* options)
     // The shader list follows the GPU path (OpenGL ES: .glpreset).
     app->settings.shader_gl = app->shell.api == GpuApi::gl;
     load_files(app);
-    if (!app->files.settings_folder.empty())
-    {
-        NetDeviceInfo info;
-        device_info(app, &info);
-        hosts_create(&app->hosts, app->files.settings_folder.c_str(), &info);
-    }
+    networking_start(app);
     find_unreadable_files(app);
     haptics_open(&app->input.haptics);
     // librashader (REMOTE PLAY SHADER): next to the program, in piccoletto's

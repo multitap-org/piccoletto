@@ -145,6 +145,20 @@ void device_info(const App* app, NetDeviceInfo* info)
     SDL_Log("Network: this build is %s", info->record_size > 0 ? "signed" : "unsigned");
 }
 
+// Starts networking (hosts_create) when it isn't running: at start, and
+// again from PAIR's TRY AGAIN (a phone's network comes back). hosts_create
+// undoes what it did when it fails, so it can be called again.
+void networking_start(App* app)
+{
+    if (app->hosts.ok || app->files.settings_folder.empty())
+    {
+        return;
+    }
+    NetDeviceInfo info;
+    device_info(app, &info);
+    hosts_create(&app->hosts, app->files.settings_folder.c_str(), &info);
+}
+
 // --- Following the connection -----------------------------------------------
 
 // Every frame after hosts_update: what the app does about the connection (the

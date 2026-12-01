@@ -4,6 +4,7 @@
 #include "app_pair.h"
 #include "app.h"
 
+#include "app_hosts.h"
 #include "platform.h"
 
 #include <cstdio>
@@ -115,11 +116,12 @@ void pair_view(App* app, PairScreenState* view, PairLists* lists)
     view->busy_code = hosts->code.status == CodeStatus::showing || hosts->code.status == CodeStatus::chosen;
     if (!hosts->ok)
     {
-        // piccolo's words: PAIR A DEVICE's list can't be used (PAIR greyed);
-        // GENERATE PAIRING CODE keeps TRY AGAIN (a phone's network comes back).
+        // NETWORK ERROR on both tabs, their actions greyed; TRY AGAIN starts
+        // networking again (a phone's network comes back). (piccolo also has
+        // ENABLE NETWORK / ENABLE INTERNET DISCOVERY there, for its own
+        // settings: piccoletto has none.)
         view->no_network = true;
-        view->error = piccoletto_text(strings, app->pair.screen.mode == PairMode::code ? Str::pair_networking_off
-                                                                                      : Str::pair_network_off);
+        view->error = piccoletto_text(strings, Str::pair_network_error);
     }
     else if (app->pair.pairing.timed_out)
     {
@@ -243,7 +245,13 @@ NavRequest pair_tap(App* app, PairScreenPress tap, int32_t found_count)
         send_code(&app->strings, hosts->code.digits);
         break;
     case PairScreenPress::retry:
-        hosts_show_code(hosts, app->pair.pairing.beacon.c_str());
+        // TRY AGAIN: networking first if it isn't running, then (GENERATE
+        // PAIRING CODE) a new code.
+        networking_start(app);
+        if (hosts->ok && app->pair.screen.mode == PairMode::code)
+        {
+            hosts_show_code(hosts, app->pair.pairing.beacon.c_str());
+        }
         break;
     case PairScreenPress::done:
     {
@@ -275,7 +283,7 @@ NavRequest pair_tap(App* app, PairScreenPress tap, int32_t found_count)
 // --- Drawing ----------------------------------------------------------------
 
 // For testing without devices (DEBUG, and --screen pair-typing, pair-code,
-// pair-paired, pair-timed-out, pair-too-many, pair-not-known):
+// pair-paired, pair-timed-out, pair-too-many, pair-not-known, pair-no-network):
 // an example of that step over what pair_view found.
 void pair_example(App* app, PairScreenState* view)
 {
@@ -323,6 +331,13 @@ void pair_example(App* app, PairScreenState* view)
         view->done_name = "KITCHEN PC";
         view->done_kind = "PICCOLO";
         view->done_granted = piccoletto_text(strings, Str::caps_not_known);
+        break;
+    case 7:
+        // Both tabs as without networking (the tab can be switched).
+        view->step = PairDevicePhase::list;
+        view->code_step = PairCodeStep::starting;
+        view->no_network = true;
+        view->error = piccoletto_text(strings, Str::pair_network_error);
         break;
     default:
         break;

@@ -426,10 +426,13 @@ static void draw_device(PairScreen* pair, const TouchUi* ui, const PairScreenSta
     }
     if (view->step == PairDevicePhase::list && view->no_network)
     {
-        // As piccolo's: only why (dim), PAIR greyed.
-        text_wrapped(ui, at->left_x + 4.0f, at->y, column - 4.0f, view->error, ui->palette.text_disabled);
-        draw_buttons(ui, piccoletto_text(view->strings, Str::pair_button), false, nullptr, at->right_x, at->bottom, column,
-                     at->landscape);
+        // NETWORK ERROR, PAIR greyed, TRY AGAIN (starts networking again).
+        draw_error(ui, view, at->left_x, at->y, column);
+        if (draw_buttons(ui, piccoletto_text(view->strings, Str::pair_button), false,
+                         piccoletto_text(view->strings, Str::pair_try_again), at->right_x, at->bottom, column, at->landscape) == 2)
+        {
+            *tap = PairScreenPress::retry;
+        }
         return;
     }
     if (view->step == PairDevicePhase::list)
@@ -509,6 +512,17 @@ static void draw_shown(const TouchUi* ui, const PairScreenState* view, const Pai
                          at->landscape) == 2)
         {
             *tap = PairScreenPress::cancel;
+        }
+        return;
+    }
+    if (view->code_step == PairCodeStep::starting && view->no_network)
+    {
+        // NETWORK ERROR, SEND CODE greyed (no code), TRY AGAIN.
+        draw_error(ui, view, at->left_x, at->y, column);
+        if (draw_buttons(ui, piccoletto_text(view->strings, Str::pair_send_code), false,
+                         piccoletto_text(view->strings, Str::pair_try_again), at->right_x, at->bottom, column, at->landscape) == 2)
+        {
+            *tap = PairScreenPress::retry;
         }
         return;
     }

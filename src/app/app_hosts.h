@@ -29,6 +29,7 @@ void forget_host(App* app, int32_t index);
 
 // This phone
 void device_info(const App* app, NetDeviceInfo* info);
+void networking_start(App* app);
 
 // Following the connection
 void hosts_follow(App* app);
