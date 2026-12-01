@@ -23,6 +23,7 @@ struct PairLists
 {
     const char* names[NET_DISCOVERY_LIST_MAX] = {};
     const char* kinds[NET_DISCOVERY_LIST_MAX] = {};
+    bool        paired[NET_DISCOVERY_LIST_MAX] = {};
     int32_t     count = 0;
 };
 

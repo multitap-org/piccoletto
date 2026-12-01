@@ -304,8 +304,12 @@ void hosts_update(Hosts* hosts, double now);
 // This phone's name, sent to the hosts at every connection.
 void hosts_set_name(Hosts* hosts, const char* phone_name);
 
-// Unpaired devices found on the network that offer something this phone
-// uses, in order: the i-th one.
+// Devices found on the network that offer something this phone uses, in
+// order: the i-th one. PAIR A DEVICE's list: the paired ones too (marked
+// PAIRED there, as piccolo's, and not picked for pairing).
+int32_t hosts_listed_count(const Hosts* hosts);
+const NetFoundDevice* hosts_listed(const Hosts* hosts, int32_t index);
+// ... of them, the ones not paired yet (HOME's "+" counts these).
 int32_t hosts_unpaired_count(const Hosts* hosts);
 const NetFoundDevice* hosts_unpaired(const Hosts* hosts, int32_t index);
 

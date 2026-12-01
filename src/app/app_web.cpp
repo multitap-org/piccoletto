@@ -120,7 +120,7 @@ void run_web_commands(App* app)
             {
                 break;
             }
-            int32_t found_count = hosts_unpaired_count(hosts);
+            int32_t found_count = hosts_listed_count(hosts);
             PairScreenPress tap = PairScreenPress::cancel;
             if (command.command == WebCommand::pair_lan)
             {
@@ -293,6 +293,7 @@ void publish_web_state(App* app)
             web_shell_open(web, nullptr, '{');
             web_shell_string(web, "name", lists.names[i]);
             web_shell_string(web, "kind", lists.kinds[i]);
+            web_shell_bool(web, "paired", lists.paired[i]);
             web_shell_close(web, '}');
         }
         web_shell_close(web, ']');

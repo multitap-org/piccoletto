@@ -84,19 +84,22 @@ void pair_update(App* app)
 void pair_view(App* app, PairScreenState* view, PairLists* lists)
 {
     Hosts* hosts = &app->hosts;
-    lists->count = hosts_unpaired_count(hosts);
+    const Localization* strings = &app->strings;
+    lists->count = hosts_listed_count(hosts);
     for (int32_t i = 0; i < lists->count; i++)
     {
-        const NetFoundDevice* found = hosts_unpaired(hosts, i);
+        // A device already paired: PAIRED in place of its kind (piccolo's pair_paired).
+        const NetFoundDevice* found = hosts_listed(hosts, i);
         lists->names[i] = found->name.c_str();
-        lists->kinds[i] = net_app_kind_label(found->kind);
+        lists->paired[i] = found->paired;
+        lists->kinds[i] = found->paired ? piccoletto_text(strings, Str::pair_paired) : net_app_kind_label(found->kind);
     }
     *view = PairScreenState{};
-    const Localization* strings = &app->strings;
     view->strings = strings;
     view->step = app->pair.pairing.phase;
     view->found = lists->names;
     view->found_kinds = lists->kinds;
+    view->found_paired = lists->paired;
     view->found_count = lists->count;
     view->busy_device = app->pair.pairing.phase == PairDevicePhase::typing ||
                         app->pair.pairing.phase == PairDevicePhase::checking;

@@ -189,7 +189,8 @@ static float draw_list(PairScreen* pair, const TouchUi* ui, const PairScreenStat
         std::snprintf(id, sizeof(id), "##found%d", static_cast<int>(i));
         if (touch_ui_button(ui, id, x, y, width, ROW_HEIGHT, nullptr, TouchButton::card, TouchText::normal))
         {
-            pair->selected = i;
+            // A device already paired can't be picked: PAIR greys.
+            pair->selected = !enter && view->found_paired[i] ? -1 : i;
         }
         float text_y = touch_ui_centered_text_y(ui, y, ROW_HEIGHT, TouchText::normal);
         if (enter)

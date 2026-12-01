@@ -52,13 +52,46 @@ void discovery_send(Hosts* hosts, double now)
     discovery_match_known(hosts);
 }
 
-// --- The ones that can be paired --------------------------------------------
+// --- PAIR A DEVICE's list -----------------------------------------------------
 
-// Found, not paired, and offering something this phone uses (an old device
-// that doesn't say what it offers is listed too).
+// Found and offering something this phone uses (an old device that doesn't
+// say what it offers is listed too): PAIR A DEVICE lists it, paired or not.
+static bool listed(const Hosts* hosts, const NetFoundDevice* found)
+{
+    return !found->offers_known || (found->offers & hosts->device_info.uses) != 0;
+}
+
+// Listed and not paired yet: what can be paired (and what HOME's "+" counts).
 static bool pairable(const Hosts* hosts, const NetFoundDevice* found)
 {
-    return !found->paired && (!found->offers_known || (found->offers & hosts->device_info.uses) != 0);
+    return !found->paired && listed(hosts, found);
+}
+
+int32_t hosts_listed_count(const Hosts* hosts)
+{
+    int32_t count = 0;
+    for (uint32_t i = 0; i < hosts->found.list.count; i++)
+    {
+        count += listed(hosts, &hosts->found.list.found[i]) ? 1 : 0;
+    }
+    return count;
+}
+
+const NetFoundDevice* hosts_listed(const Hosts* hosts, int32_t index)
+{
+    for (uint32_t i = 0; i < hosts->found.list.count; i++)
+    {
+        if (!listed(hosts, &hosts->found.list.found[i]))
+        {
+            continue;
+        }
+        if (index == 0)
+        {
+            return &hosts->found.list.found[i];
+        }
+        index--;
+    }
+    return nullptr;
 }
 
 int32_t hosts_unpaired_count(const Hosts* hosts)

@@ -892,6 +892,13 @@ int main(int argc, char** argv)
         check(second.kind == PairPickKind::device && code.kind == PairPickKind::code &&
                   pairing_pick_at(hosts, 4).kind == PairPickKind::none && pairing_pick_at(hosts, -1).kind == PairPickKind::none,
               "pick: a device, ENTER A CODE after the last one, nothing elsewhere");
+        // A device already paired is listed (PAIRED) but can't be picked; HOME's "+" leaves it out.
+        hosts->found.list.found[2].paired = true;
+        PairPick paired = pairing_pick_at(hosts, 2);
+        check(hosts_listed_count(hosts) == 3 && hosts_unpaired_count(hosts) == 2 && paired.kind == PairPickKind::none &&
+                  pairing_pick_at(hosts, 3).kind == PairPickKind::code,
+              "pick: a paired device is listed, not pickable, not counted as unpaired");
+        hosts->found.list.found[2].paired = false;
         hosts->found.list.found[0] = hosts->found.list.found[1];   // the first device left: the others move up
         hosts->found.list.found[1] = hosts->found.list.found[2];
         hosts->found.list.count = 2;

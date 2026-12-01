@@ -310,11 +310,16 @@ int32_t pairing_host_index(const Pairing* pairing, const Hosts* hosts)
 PairPick pairing_pick_at(const Hosts* hosts, int32_t row)
 {
     PairPick pick;
-    int32_t count = hosts_unpaired_count(hosts);
+    int32_t count = hosts_listed_count(hosts);
     if (row >= 0 && row < count)
     {
-        pick.kind = PairPickKind::device;
-        pick.address = hosts_unpaired(hosts, row)->address;
+        // A device already paired is listed but can't be picked for pairing.
+        const NetFoundDevice* found = hosts_listed(hosts, row);
+        if (!found->paired)
+        {
+            pick.kind = PairPickKind::device;
+            pick.address = found->address;
+        }
     }
     else if (row == count)
     {
@@ -327,7 +332,7 @@ PairPick pairing_pick_at(const Hosts* hosts, int32_t row)
 // or the device picked is no longer there.
 int32_t pairing_pick_row(const Hosts* hosts, const PairPick* pick)
 {
-    int32_t count = hosts_unpaired_count(hosts);
+    int32_t count = hosts_listed_count(hosts);
     if (pick->kind == PairPickKind::code)
     {
         return count;
@@ -336,7 +341,8 @@ int32_t pairing_pick_row(const Hosts* hosts, const PairPick* pick)
     {
         for (int32_t i = 0; i < count; i++)
         {
-            if (known_hosts_same_address(hosts_unpaired(hosts, i)->address, pick->address))
+            const NetFoundDevice* found = hosts_listed(hosts, i);
+            if (!found->paired && known_hosts_same_address(found->address, pick->address))
             {
                 return i;
             }
@@ -428,9 +434,14 @@ void pairing_new_try(Pairing* pairing, Hosts* hosts)
 // A device on this network (its index among the unpaired ones): it pops its
 // code up for us to type. False if the request couldn't go out (the try
 // failed: hosts.pair.status says so).
-bool pairing_start_with_device(Pairing* pairing, Hosts* hosts, int32_t unpaired_index)
+bool pairing_start_with_device(Pairing* pairing, Hosts* hosts, int32_t row)
 {
-    const NetFoundDevice* found = hosts_unpaired(hosts, unpaired_index);
+    const NetFoundDevice* found = hosts_listed(hosts, row);
+    if (found == nullptr || found->paired)
+    {
+        SDL_Log("Pairing: row %d is no device to pair", static_cast<int>(row));
+        return false;
+    }
     pairing->internet = false;
     pairing->name = found->name;
     if (!hosts_pair(hosts, found->address))

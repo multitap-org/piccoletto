@@ -107,6 +107,10 @@ msgctxt "pair_enter_code"
 msgid "ENTER A CODE"
 msgstr "ESCRIBIR UN CÓDIGO"
 
+msgctxt "pair_paired"
+msgid "PAIRED"
+msgstr "VINCULADO"
+
 msgctxt "pair_other_device"
 msgid "THE OTHER DEVICE"
 msgstr "EL OTRO DISPOSITIVO"

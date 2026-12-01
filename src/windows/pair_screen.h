@@ -69,8 +69,9 @@ struct PairScreenState
     const Localization* strings = nullptr;   // the words, in the current language (piccoletto_text.h)
     PairDevicePhase step = PairDevicePhase::list;   // (checking is drawn as typing, with `checking`)
     PairCodeStep code_step = PairCodeStep::starting;
-    const char* const* found = nullptr;      // the pairable devices on this network
-    const char* const* found_kinds = nullptr;   // ... their kinds (PICCOLO, PICCOLINO)
+    const char* const* found = nullptr;      // the devices on this network offering something this phone uses
+    const char* const* found_kinds = nullptr;   // ... their kinds (PICCOLO, PICCOLINO), or PAIRED
+    const bool*  found_paired = nullptr;      // ... already paired: listed, not picked
     int32_t      found_count = 0;
     bool         busy_device = false;        // PAIR A DEVICE is past its list (GENERATE PAIRING CODE greyed)
     bool         busy_code = false;          // a code is up or being answered (PAIR A DEVICE greyed)

@@ -75,7 +75,7 @@ int32_t pairing_pick_row(const Hosts* hosts, const PairPick* pick);
 PairingFollowed pairing_follow(Pairing* pairing, Hosts* hosts, double now);
 void pairing_back_to_list(Pairing* pairing, Hosts* hosts);
 void pairing_new_try(Pairing* pairing, Hosts* hosts);
-bool pairing_start_with_device(Pairing* pairing, Hosts* hosts, int32_t unpaired_index);
+bool pairing_start_with_device(Pairing* pairing, Hosts* hosts, int32_t row);   // a row of hosts_listed
 void pairing_start_with_code(Pairing* pairing);
 void pairing_submit_code(Pairing* pairing, Hosts* hosts, const char* typed);
 

@@ -411,7 +411,7 @@ function piccoletto_pane_pair(s) {
       p.found.forEach(function (found, i) {
         rows += '<li><span class="lamp on"></span><span class="name">' + piccoletto_esc(found.name) + '</span>' +
                 '<span class="size">' + piccoletto_esc(found.kind) + '</span>' +
-                '<span class="actions" style="visibility:visible"><button type="button" class="go" data-pairlan="' + i + '">Pair</button></span></li>';
+                '<span class="actions" style="visibility:visible"><button type="button" class="go" data-pairlan="' + i + '"' + (found.paired ? ' disabled' : '') + '>Pair</button></span></li>';
       });
     }
     const who = p.host !== '' ? p.host : 'the other device';
