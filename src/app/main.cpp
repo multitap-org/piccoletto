@@ -16,7 +16,6 @@
 #include "platform.h"
 
 #include <string>
-#include <vector>
 
 #include <SDL3/SDL.h>
 
@@ -300,24 +299,17 @@ static bool app_startup(App* app, const AppOptions* options)
     }
     find_unreadable_files(app);
     haptics_open(&app->input.haptics);
-    // librashader (REMOTE PLAY SHADER): next to the program, or where the
-    // system finds it (Android: the APK's lib folder). Without it, no shaders.
+    // librashader (REMOTE PLAY SHADER): next to the program, in piccoletto's
+    // folder, or where the system finds it (Android: the APK's lib folder).
+    // Without it, no shaders. The presets are the shipped files (Android: the
+    // APK's, copied out once, as piccolo's; librashader reads plain files).
     {
-        std::vector<std::string> folders;
-        const char* base = SDL_GetBasePath();
-        if (base != nullptr)
+        shader_library_load_default(&app->shaders.library, app->files.root.c_str());
+        const char* const asset_folders[1] = {"shaders"};
+        std::string shipped = app_assets_shipped_folder(asset_folders, 1);
+        if (!shipped.empty())
         {
-            folders.push_back(base);
-            app->shaders.presets_folder = std::string(base) + "shaders/" + shader_presets_folder(app->settings.shader_gl);
-        }
-        shader_library_load(&app->shaders.library, folders);
-        // The presets live in the APK; librashader reads plain files.
-        if (PICCOLETTO_PRESETS_IN_APK && !app->files.settings_folder.empty())
-        {
-            std::string root = app->files.settings_folder + "/../";
-            const char* const asset_folders[1] = {"shaders"};
-            app_assets_unpack(asset_folders, 1, root.c_str(), app_assets_apk_stamp());
-            app->shaders.presets_folder = root + "shaders/" + shader_presets_folder(app->settings.shader_gl);
+            app->shaders.presets_folder = shipped + "shaders/" + shader_presets_folder(app->settings.shader_gl);
         }
     }
 

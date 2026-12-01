@@ -49,10 +49,6 @@ constexpr bool PICCOLETTO_FULL_SCREEN_ALWAYS = PICCOLETTO_MOBILE;
 // host is met through its beacon (hosts_create in hosts.cpp).
 constexpr bool PICCOLETTO_HAS_LAN = !PICCOLETTO_BROWSER;
 
-// The shader presets live inside the APK and are unpacked to plain files for
-// librashader to read (main.cpp). Only Android has an APK.
-constexpr bool PICCOLETTO_PRESETS_IN_APK = PICCOLETTO_MOBILE;
-
 // --- Functions: what a fact cannot say --------------------------------------
 
 // Turns the screen. On the desktop it swaps the window's width and height.
