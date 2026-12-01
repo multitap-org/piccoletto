@@ -59,6 +59,11 @@ constexpr bool PICCOLETTO_HAS_LAN = !PICCOLETTO_BROWSER;
 // only in full screen; elsewhere the browser says no and nothing turns).
 void platform_rotate_window(SDL_Window* window);
 
+// Back on HOME with nothing open: the app goes to the background (it keeps
+// running). Android: the activity's moveTaskToBack (PiccolettoActivity.toBackground);
+// the desktop: the window is minimized; the browser: nothing (the page stays).
+void platform_to_background(SDL_Window* window);
+
 // SEND CODE: `text` to whoever sits at the piccolo. Android: its share sheet
 // (PiccolettoActivity.shareText); elsewhere the clipboard.
 void platform_share_text(const char* text);

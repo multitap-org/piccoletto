@@ -236,8 +236,11 @@ void handle_action(App* app, NavRequest action)
 
 // --- Back -------------------------------------------------------------------
 
-// The back button (Android's, Escape on the desktop): closes the sheet or
-// EDIT LAYOUT or HOME's sidebar, else goes back to HOME, else leaves the app.
+// The back button (Android's, Escape on the desktop), the owner's rule (u14
+// c5/c6): in a mode it opens the quick menu; with something open (the quick
+// menu counts) it closes that; PAIR / SETTINGS go back to HOME (DEBUG to
+// SETTINGS); on HOME with nothing open the app goes to the background
+// (never quits).
 void go_back(App* app)
 {
     // On the pads back opens the quick menu (LEAVE in it leaves) and back
@@ -286,7 +289,7 @@ void go_back(App* app)
     }
     else
     {
-        app->running = false;
+        platform_to_background(app->shell.window);
     }
 }
 

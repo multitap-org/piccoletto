@@ -95,6 +95,18 @@ public class PiccolettoActivity extends SDLActivity {
         });
     }
 
+    // Back on HOME with nothing open: piccoletto goes to the background (as
+    // Android's home button), it doesn't quit. Called from platform.cpp
+    // through JNI on SDL's thread; done on the UI thread.
+    public void toBackground() {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                moveTaskToBack(true);
+            }
+        });
+    }
+
     // piccoletto://pair?k=..&b=.. as the pair link the app reads
     // (https://get-piccolo.app/pair/#k=..&b=..); null if it isn't one.
     private static String pairLink(Intent intent) {

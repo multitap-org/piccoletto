@@ -29,6 +29,38 @@ void platform_rotate_window(SDL_Window* window)
 }
 #endif
 
+void platform_to_background(SDL_Window* window)
+{
+#if defined(SDL_PLATFORM_ANDROID)
+    (void)window;
+    JNIEnv* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
+    jobject activity = static_cast<jobject>(SDL_GetAndroidActivity());
+    if (env != nullptr && activity != nullptr)
+    {
+        jclass type = env->GetObjectClass(activity);
+        jmethodID method = env->GetMethodID(type, "toBackground", "()V");
+        if (method != nullptr)
+        {
+            env->CallVoidMethod(activity, method);
+        }
+        if (env->ExceptionCheck())
+        {
+            env->ExceptionClear();
+            SDL_Log("Back: the app couldn't go to the background");
+        }
+        env->DeleteLocalRef(type);
+        env->DeleteLocalRef(activity);
+    }
+#elif defined(SDL_PLATFORM_EMSCRIPTEN)
+    (void)window;   // the page stays: nothing to leave to
+#else
+    if (!SDL_MinimizeWindow(window))
+    {
+        SDL_Log("Back: SDL_MinimizeWindow failed: %s", SDL_GetError());
+    }
+#endif
+}
+
 void platform_share_text(const char* text)
 {
 #if defined(SDL_PLATFORM_ANDROID)
