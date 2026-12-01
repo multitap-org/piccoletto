@@ -84,6 +84,7 @@ struct WatchCard
     const char* title = "";
     const char* line = "";
     bool        failed = false;   // with an OK button
+    const char* ok_id = "##guest_ok";
 };
 
 // What the card says this frame (and the clock of its few seconds).
@@ -203,7 +204,7 @@ static bool draw_watch_card(App* app, const WatchCard* card)
     {
         touch_ui_text(&app->ui, x + 8.0f, y + 28.0f + line_height, second, dim, TouchText::normal);
     }
-    return failed && touch_ui_button(&app->ui, "##guest_ok", x + card_width - 68.0f, y + card_height - 26.0f, 60.0f, 20.0f,
+    return failed && touch_ui_button(&app->ui, card->ok_id, x + card_width - 68.0f, y + card_height - 26.0f, 60.0f, 20.0f,
                                      "OK", TouchButton::primary, TouchText::normal);
 }
 
@@ -264,6 +265,7 @@ struct ScreenTaps
     PairTap           pair = PairTap::none;              // PAIR
     int32_t           pair_found = 0;                    // ... the length of the list it was tapped in
     SettingsChange    settings;                          // SETTINGS, the quick menu: what was set
+    bool              files_ok = false;                  // SETTINGS COULD NOT BE READ: OK
     bool              card_ok = false;                   // REMOTE PLAY's card: OK (a guest that couldn't join)
 };
 
@@ -290,6 +292,10 @@ static void apply_taps(App* app, const ScreenTaps* taps)
     if (taps->answer != ShaderCheckChoice::none)
     {
         shader_check_answer(app, taps->answer);
+    }
+    if (taps->files_ok)
+    {
+        app->files.error_open = false;
     }
     if (taps->card_ok)
     {
@@ -377,6 +383,19 @@ void draw_screen(App* app)
     {
         WatchCard card = watch_card_state(app);
         taps.card_ok = card.shown && draw_watch_card(app, &card);
+    }
+    // A settings file that could not be read, over any screen until OK.
+    if (app->files.error_open && !taps.card_ok)
+    {
+        char line[160];
+        std::snprintf(line, sizeof(line), "%s: AT THEIR DEFAULTS FOR NOW, NOTHING IS SAVED OVER THEM", app->files.error_files);
+        WatchCard card;
+        card.shown = true;
+        card.title = "SETTINGS COULD NOT BE READ";
+        card.line = line;
+        card.failed = true;
+        card.ok_id = "##files_ok";
+        taps.files_ok = draw_watch_card(app, &card);
     }
     touch_ui_end_screen();
     // The ports' tabs over the pads (whatever it grants: read only), down

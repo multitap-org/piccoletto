@@ -319,6 +319,7 @@ static bool app_startup(App* app, const AppOptions* options)
         device_info(app, &info);
         hosts_create(&app->hosts, app->files.settings_dir.c_str(), &info);
     }
+    find_unreadable_files(app);
     haptics_open(&app->input.haptics);
     // librashader (REMOTE PLAY SHADER): next to the program, or where the
     // system finds it (Android: the APK's lib folder). Without it, no shaders.

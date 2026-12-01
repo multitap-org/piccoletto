@@ -15,6 +15,12 @@ struct AppFiles
     std::string    layouts_path;      // settings/layouts.cfg
     SettingsFile   settings_file;
     SettingsFile   layouts_file;
+    // A file that is there but could not be read: its defaults this run, and
+    // nothing saved over it (piccolo's settings_unreadable); the card says so.
+    bool           settings_unreadable = false;
+    bool           layouts_unreadable = false;
+    bool           error_open = false;              // SETTINGS COULD NOT BE READ, until OK
+    char           error_files[96] = {};            // "PICCOLETTO.CFG, LAYOUTS.CFG"
 };
 
 // The folder
@@ -24,6 +30,7 @@ void find_files(App* app);
 void save_settings(App* app);
 void save_layouts(App* app);
 void load_files(App* app);
+void find_unreadable_files(App* app);
 
 // Following the settings
 void apply_settings(App* app);

@@ -46,6 +46,16 @@ static void read_info(const Hosts* hosts, KnownHost* host)
     host->up_kbps = up != nullptr ? static_cast<uint32_t>(std::strtoul(up, nullptr, 10)) : 0;
 }
 
+// hosts.cfg, unless it was there and could not be read (its hosts' addresses
+// and speeds are not known this run; saving would drop them).
+static void save_info(Hosts* hosts)
+{
+    if (!hosts->known.info_unreadable)
+    {
+        settings_file_save(&hosts->known.info, hosts->known.info_path.c_str(), "piccoletto's paired hosts: last address, beacon and speed");
+    }
+}
+
 void known_hosts_write_info(Hosts* hosts, const KnownHost* host)
 {
     std::string section = key_section(host->key);
@@ -78,7 +88,7 @@ void known_hosts_write_info(Hosts* hosts, const KnownHost* host)
         std::snprintf(kbps, sizeof(kbps), "%u", static_cast<unsigned>(host->up_kbps));
         settings_file_set(&hosts->known.info, section.c_str(), "up_kbps", kbps);
     }
-    settings_file_save(&hosts->known.info, hosts->known.info_path.c_str(), "piccoletto's paired hosts: last address, beacon and speed");
+    save_info(hosts);
 }
 
 // Drops a host from what hosts.cfg keeps (after the client's trust list lost
@@ -86,12 +96,12 @@ void known_hosts_write_info(Hosts* hosts, const KnownHost* host)
 void known_hosts_forget_info(Hosts* hosts, const uint8_t* key)
 {
     std::string section = key_section(key);
-    const char* const KEYS[] = {"address", "port", "access", "down_kbps", "up_kbps"};
+    const char* const KEYS[] = {"address", "port", "access", "beacon", "internet", "down_kbps", "up_kbps"};
     for (size_t i = 0; i < sizeof(KEYS) / sizeof(KEYS[0]); i++)
     {
         settings_file_remove(&hosts->known.info, section.c_str(), KEYS[i]);
     }
-    settings_file_save(&hosts->known.info, hosts->known.info_path.c_str(), "piccoletto's paired hosts: last address, beacon and speed");
+    save_info(hosts);
 }
 
 // --- The list ---------------------------------------------------------------

@@ -191,6 +191,7 @@ struct HostsKnown
     uint32_t               generation = 0;      // the device file's generation `list` was built from
     std::string            info_path;           // hosts.cfg
     SettingsFile           info;
+    bool                   info_unreadable = false;   // hosts.cfg is there but could not be read: never saved over
 };
 
 // Found on the LAN (discovery.cpp).

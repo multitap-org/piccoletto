@@ -20,7 +20,7 @@ bool hosts_create(Hosts* hosts, const char* settings_dir, const NetDeviceInfo* i
 {
     std::string dir = settings_dir;
     hosts->known.info_path = dir + "/hosts.cfg";
-    settings_file_load(&hosts->known.info, hosts->known.info_path.c_str());
+    hosts->known.info_unreadable = !settings_file_load(&hosts->known.info, hosts->known.info_path.c_str());
     if (!net_init())
     {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Network: can't start; pairing and playing are off");
