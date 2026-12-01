@@ -11,9 +11,9 @@
 
 #include <SDL3/SDL.h>
 
-#include "build_target.h"
 #include "hosts.h"
-#include "net_build.h"
+#include "net_device_info.h"
+#include "net_trust.h"
 #include "piccoletto_version.h"
 
 // --- The selected host ------------------------------------------------------
@@ -130,32 +130,18 @@ void forget_host(App* app, int32_t index)
 
 // --- This phone -------------------------------------------------------------
 
-// This phone as its hello tells it (net_pairing.h): its name, piccoletto,
-// offering nothing and using GAMEPAD, REMOTE PLAY and SETTINGS, and its
-// build proof when this is a signed release (net_build.h; only tags are
-// signed). A proof not kept yet is fetched on a thread of its own and used
-// from the next launch.
+// This phone as its hello tells it (net_pairing.h), filled as piccolo fills
+// its own (frontends-common's net_device_info_fill): its name, piccoletto,
+// what a piccoletto offers and uses (multitap-net's kind tables: nothing;
+// GAMEPAD, REMOTE PLAY and SETTINGS), and its build proof when this is a
+// signed release (only tags are signed). A proof not kept yet is fetched on a
+// thread of its own and used from the next launch. Called once at start.
 void device_info(const App* app, NetDeviceInfo* info)
 {
     *info = NetDeviceInfo{};
-    std::snprintf(info->name, sizeof(info->name), "%s", app->settings.phone_name);
-    info->kind = NetAppKind::piccoletto;
-    info->offers = 0;
-    info->uses = NET_CAP_GAMEPAD | NET_CAP_STREAM | NET_CAP_SETTINGS;
-    NetBuildIdentity build;
-    build.app = "piccoletto";
-    build.version = PICCOLETTO_VERSION;
-    build.target = build_target();   // as the release names its assets (build_target.h)
-    // (The browser's piccoletto has no release of its own: never signed.)
-    if (!net_build_find_program("piccoletto", &build))
-    {
-        SDL_Log("Network: this build is unsigned");
-        return;
-    }
-    if (!net_build_proof_load(&build, app->files.settings_folder.c_str(), false, info))
-    {
-        net_build_proof_fetch_later(&build, app->files.settings_folder.c_str());
-    }
+    bool tried = false;
+    net_device_info_fill(info, app->settings.phone_name, NetAppKind::piccoletto, net_app_kind_offers(NetAppKind::piccoletto),
+                         net_app_kind_uses(NetAppKind::piccoletto), PICCOLETTO_VERSION, app->files.settings_folder.c_str(), &tried);
     SDL_Log("Network: this build is %s", info->record_size > 0 ? "signed" : "unsigned");
 }
 
