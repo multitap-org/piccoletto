@@ -413,6 +413,12 @@ void home_sidebar_draw(HomeScreen* home, const TouchUi* ui, const Localization* 
     touch_ui_text(ui, side_x + MARGIN + 4.0f, touch_ui_centered_text_y(ui, header_y, TOUCH_HEADER_ICON, TouchText::big),
                   piccoletto_text(strings, Str::home_devices),
                   palette->text_highlight, TouchText::big);
+    // › at its header's right closes it (as piccolo's ☰ sidebar).
+    if (touch_ui_button(ui, "##sidebar_close", width - TOUCH_HEADER_MARGIN - TOUCH_HEADER_ICON, header_y, TOUCH_HEADER_ICON,
+                        TOUCH_HEADER_ICON, PIXEL_FONT_UTF8_ARROW_RIGHT, TouchButton::plain, TouchText::big))
+    {
+        home->sidebar_open = false;
+    }
     float x = side_x + MARGIN;
     float y = landscape ? touch_header_bottom(ui) + 6.0f : side_y + title_height;
     touch_ui_push_clip(ui, side_x, side_y, side_width, side_height);
