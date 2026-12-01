@@ -173,8 +173,8 @@ set(PICCOLETTO_SOURCE_FOLDERS
 # What needs no screen: talking to the hosts, the settings, the platform's
 # bodies. Built once as piccoletto_logic, which the app and the tests link (as
 # piccolo's piccolo_logic). It sees only its own folders: a file of src/net
-# that includes a screen's header fails to compile. (ImGui's headers still
-# reach it through frontends-common and retroui, which link it publicly.)
+# that includes a screen's header fails to compile, and so does one that
+# includes ImGui's: it links the libraries' no-ImGui parts (the _core targets).
 set(PICCOLETTO_NET_SOURCES
     src/net/hosts.cpp
     src/net/known_hosts.cpp
@@ -242,7 +242,7 @@ add_library(piccoletto_logic STATIC
     "${PICCOLETTO_GENERATED}/piccoletto_strings.cpp"
 )
 target_include_directories(piccoletto_logic PUBLIC ${PICCOLETTO_LOGIC_FOLDERS})
-target_link_libraries(piccoletto_logic PUBLIC frontend_common frontend_net retroui)
+target_link_libraries(piccoletto_logic PUBLIC frontend_common_core frontend_net_core retroui_core)
 multitap_set_project_flags(piccoletto_logic)
 if(EMSCRIPTEN)
     # platform.h's bodies that only the page has (ROTATE's orientation lock).
