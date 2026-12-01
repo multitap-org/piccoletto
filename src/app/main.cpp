@@ -89,6 +89,7 @@ static bool app_frame(App* app)
     }
     const ImGuiIO& io = ImGui::GetIO();
     app->ui.scale = touch_ui_scale_for(io.DisplaySize.x, io.DisplaySize.y);
+    retro_ui_set_text_shadow_scale(app->ui.scale);   // the shadows' offset follows the UI's pixels
     apply_settings(app);
     real_gamepad_update(&app->input.gamepad);
     update_gamepad_ui(app, SDL_GetTicks());
@@ -274,6 +275,9 @@ static bool app_startup(App* app, const AppOptions* options)
     {
         return false;
     }
+    // The text's shadows, as piccolo's (themes with shadows, ZSNES): retroui
+    // draws them once ImGui's frame is done.
+    retro_ui_start_text_shadows();
     app_loop_prepare_window(app->shell.window);
     ImGui::GetIO().IniFilename = nullptr;   // no window layout to remember: every screen is full screen
     // Gamepads for navigation are handed over by hand (update_gamepad_ui), none until then.
