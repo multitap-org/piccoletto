@@ -87,9 +87,10 @@ echo "== build tools for this machine"
 # src/ui/strings.txt); a cross build can't run what it builds, so it's built
 # for this machine first (as piccolo's build-apk.sh). SDL_UNIX_CONSOLE_BUILD:
 # nothing here opens a window, so SDL needn't find X11 / Wayland development
-# packages on the build machine (CI runners).
+# packages on the build machine (CI runners); no Vulkan or WebRTC either (the
+# runner has no Vulkan SDK, and the generator needs neither).
 cmake -S "$root" -B "$host_build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DMULTITAP_BUILD_TESTS=OFF \
-    -DMULTITAP_PICCOLETTO_DIR= -DSDL_UNIX_CONSOLE_BUILD=ON >/dev/null
+    -DMULTITAP_PICCOLETTO_DIR= -DSDL_UNIX_CONSOLE_BUILD=ON -DMULTITAP_GPU_VULKAN=OFF -DMULTITAP_NET_RTC=OFF >/dev/null
 cmake --build "$host_build" --target multitap_strings_generator
 generator=$(find "$host_build" -type f -name multitap_strings_generator | head -n 1)
 
