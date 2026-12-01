@@ -209,7 +209,13 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
     touch_ui_text(ui, x + 2.0f, y, about, palette->text, TouchText::normal);
     y += LABEL_HEIGHT;
     touch_ui_text(ui, x + 2.0f, y, "PICCOLO'S COMPANION · MIT LICENSE", palette->text_disabled, TouchText::normal);
-    y += LABEL_HEIGHT + ROW_GAP;
+    y += LABEL_HEIGHT + GAP;
+    // Every screen and card with example data (as piccolo's MENU > DEBUG).
+    if (touch_ui_button(ui, "##debug", x, y, column, CONTROL, "DEBUG", TouchButton::normal, TouchText::normal))
+    {
+        action = NavRequest::debug;
+    }
+    y += CONTROL + ROW_GAP;
 
     // Drag anywhere else to scroll (submitted last: the controls get their taps first).
     float content = y + screen->scroll - list_top;

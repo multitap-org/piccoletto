@@ -4,6 +4,7 @@
 #include <SDL3/SDL_main.h>
 
 #include "app.h"
+#include "app_debug.h"
 #include "app_files.h"
 #include "app_hosts.h"
 #include "app_input.h"
@@ -47,21 +48,6 @@
 // starts with the window turned, --aspect W:H sets the stream's shape (4:3,
 // 8:7, 2:3 for the DS...), --edit opens GAMEPAD / REMOTE PLAY in EDIT LAYOUT.
 // --pair-link and --join open a link (Android's intents arrive that way).
-static bool parse_screen(const char* name, Screen* screen)
-{
-    static const char* const NAMES[] = {"home", "pair", "gamepad", "remote_play", "settings"};
-    static const Screen SCREENS[] = {Screen::home, Screen::pair, Screen::gamepad, Screen::remote_play, Screen::settings};
-    for (int32_t i = 0; i < 5; i++)
-    {
-        if (SDL_strcmp(name, NAMES[i]) == 0)
-        {
-            *screen = SCREENS[i];
-            return true;
-        }
-    }
-    return false;
-}
-
 static bool parse_aspect(const char* text, RemoteStream* stream)
 {
     int width = 0;
@@ -189,43 +175,13 @@ static void parse_options(App* app, int argc, char** argv, AppOptions* options)
         {
             edit = true;
         }
-        else if (SDL_strcmp(argv[i], "--screen") == 0 && i + 1 < argc && parse_screen(argv[i + 1], &first))
+        else if (SDL_strcmp(argv[i], "--screen") == 0 && i + 1 < argc)
         {
-            app->testing = true;
-            i++;
-        }
-        else if (SDL_strcmp(argv[i], "--screen") == 0 && i + 1 < argc && SDL_strcmp(argv[i + 1], "remote_play-watching") == 0)
-        {
-            // REMOTE PLAY as a host that gave no GAMEPAD shows it (no host needed).
-            first = Screen::remote_play;
-            app->testing = true;
-            app->testing_watch = true;
-            i++;
-        }
-        else if (SDL_strcmp(argv[i], "--screen") == 0 && i + 1 < argc && SDL_strncmp(argv[i + 1], "pair-", 5) == 0)
-        {
-            // A PAIR step with example data (no device needed).
-            static const char* const EXAMPLES[3] = {"pair-typing", "pair-code", "pair-paired"};
-            for (int32_t e = 0; e < 3; e++)
+            // A screen or card with example data, as DEBUG shows it (app_debug.cpp).
+            if (!debug_preview_setup(app, argv[i + 1], &first, &open_devices))
             {
-                app->pair.example = SDL_strcmp(argv[i + 1], EXAMPLES[e]) == 0 ? e + 1 : app->pair.example;
+                SDL_Log("--screen %s: no such preview", argv[i + 1]);
             }
-            first = Screen::pair;
-            app->testing = true;
-            i++;
-        }
-        else if (SDL_strcmp(argv[i], "--screen") == 0 && i + 1 < argc && SDL_strcmp(argv[i + 1], "devices") == 0)
-        {
-            // DEVICES over GAMEPAD, with an example list (no host needed).
-            first = Screen::gamepad;
-            app->testing = true;
-            open_devices = true;
-            i++;
-        }
-        else if (SDL_strcmp(argv[i], "--screen") == 0 && i + 1 < argc && SDL_strcmp(argv[i + 1], "settings-themes") == 0)
-        {
-            first = Screen::settings;   // SETTINGS with THEME's list open
-            app->screens.settings.theme_list_open = true;
             i++;
         }
         else if (SDL_strcmp(argv[i], "--pair-link") == 0 && i + 1 < argc)
@@ -261,7 +217,7 @@ static void parse_options(App* app, int argc, char** argv, AppOptions* options)
         }
         else
         {
-            SDL_Log("Usage: piccoletto [--screen home|pair|pair-typing|pair-code|pair-paired|gamepad|remote_play|devices|settings|settings-themes] [--landscape] [--aspect W:H] [--edit] [--pair-link LINK] [--join LINK]");
+            SDL_Log("Usage: piccoletto [--screen NAME (DEBUG's previews: home, pair, pair-typing, devices, ...)] [--landscape] [--aspect W:H] [--edit] [--pair-link LINK] [--join LINK]");
         }
     }
     options->first = first;

@@ -1,0 +1,151 @@
+// DEBUG's previews (app_debug.h).
+
+#include "app_debug.h"
+#include "app.h"
+
+#include "app_ui_modes.h"
+
+#include <cstdio>
+#include <cstring>
+
+#include <SDL3/SDL_log.h>
+
+#include "debug_screen.h"
+
+struct DebugPreview
+{
+    const char* name;    // --screen's
+    const char* label;   // DEBUG's
+};
+
+static const DebugPreview PREVIEWS[] = {
+    {"home", "HOME"},
+    {"pair", "PAIR"},
+    {"pair-typing", "PAIR: TYPING A CODE"},
+    {"pair-timed-out", "PAIR: PAIRING TIMED OUT"},
+    {"pair-code", "PAIR: GENERATE PAIRING CODE"},
+    {"pair-too-many", "PAIR: TOO MANY ATTEMPTS"},
+    {"pair-paired", "PAIR: PAIRED WITH"},
+    {"pair-not-known", "PAIR: PAIRED, NOT KNOWN YET"},
+    {"gamepad", "GAMEPAD"},
+    {"devices", "GAMEPAD: DEVICES"},
+    {"remote_play", "REMOTE PLAY"},
+    {"remote_play-watching", "REMOTE PLAY: WATCHING"},
+    {"settings", "SETTINGS"},
+    {"settings-themes", "SETTINGS: THEME'S LIST"},
+    {"files-unreadable", "SETTINGS COULD NOT BE READ"},
+};
+constexpr int32_t PREVIEW_COUNT = static_cast<int32_t>(sizeof(PREVIEWS) / sizeof(PREVIEWS[0]));
+
+int32_t debug_preview_count()
+{
+    return PREVIEW_COUNT;
+}
+
+const char* debug_preview_label(int32_t index)
+{
+    return index >= 0 && index < PREVIEW_COUNT ? PREVIEWS[index].label : "";
+}
+
+// No preview: the example data and the no-host flag go.
+void debug_preview_clear(App* app)
+{
+    app->testing = false;
+    app->testing_watch = false;
+    app->pair.example = 0;
+    app->screens.settings.theme_list_open = false;
+}
+
+// Sets `app` up for the preview `name` (--screen's names) and says which
+// screen shows it and whether DEVICES opens over it. False for no such name.
+bool debug_preview_setup(App* app, const char* name, Screen* screen, bool* open_devices)
+{
+    static const char* const PAIR_EXAMPLES[] = {"pair-typing", "pair-code", "pair-paired", "pair-timed-out", "pair-too-many",
+                                                "pair-not-known"};
+    static const char* const SCREEN_NAMES[] = {"home", "pair", "gamepad", "remote_play", "settings"};
+    static const Screen SCREENS[] = {Screen::home, Screen::pair, Screen::gamepad, Screen::remote_play, Screen::settings};
+    *open_devices = false;
+    for (int32_t i = 0; i < 5; i++)
+    {
+        if (std::strcmp(name, SCREEN_NAMES[i]) == 0)
+        {
+            *screen = SCREENS[i];
+            app->testing = true;
+            return true;
+        }
+    }
+    for (int32_t e = 0; e < 6; e++)
+    {
+        if (std::strcmp(name, PAIR_EXAMPLES[e]) == 0)
+        {
+            app->pair.example = e + 1;   // pair_example: 1 typing, 2 code, 3 paired, 4 timed out, 5 too many, 6 not known
+            app->testing = true;
+            *screen = Screen::pair;
+            return true;
+        }
+    }
+    if (std::strcmp(name, "remote_play-watching") == 0)
+    {
+        // REMOTE PLAY as a host that gave no GAMEPAD shows it (no host needed).
+        app->testing = true;
+        app->testing_watch = true;
+        *screen = Screen::remote_play;
+        return true;
+    }
+    if (std::strcmp(name, "devices") == 0)
+    {
+        // DEVICES over GAMEPAD, with an example list (no host needed).
+        app->testing = true;
+        *open_devices = true;
+        *screen = Screen::gamepad;
+        return true;
+    }
+    if (std::strcmp(name, "settings-themes") == 0)
+    {
+        app->screens.settings.theme_list_open = true;
+        *screen = Screen::settings;
+        return true;
+    }
+    if (std::strcmp(name, "debug") == 0)
+    {
+        *screen = Screen::debug;   // the list itself (--screen debug)
+        return true;
+    }
+    if (std::strcmp(name, "files-unreadable") == 0)
+    {
+        app->files.error_open = true;   // the card over HOME (nothing is changed on disk)
+        std::snprintf(app->files.error_files, sizeof(app->files.error_files), "%s", "PICCOLETTO.CFG, HOSTS.CFG");
+        *screen = Screen::home;
+        return true;
+    }
+    return false;
+}
+
+// A tap on DEBUG's list: that preview, now.
+void debug_preview_open(App* app, int32_t index)
+{
+    if (index < 0 || index >= PREVIEW_COUNT)
+    {
+        return;
+    }
+    debug_preview_clear(app);
+    Screen screen = Screen::home;
+    bool open_devices = false;
+    if (!debug_preview_setup(app, PREVIEWS[index].name, &screen, &open_devices))
+    {
+        return;
+    }
+    SDL_Log("DEBUG: %s", PREVIEWS[index].label);
+    go_to(app, screen);
+    app->overlays.devices_open = open_devices;
+}
+
+NavRequest draw_debug(App* app, int32_t* picked)
+{
+    const char* labels[PREVIEW_COUNT];
+    for (int32_t i = 0; i < PREVIEW_COUNT; i++)
+    {
+        labels[i] = PREVIEWS[i].label;
+    }
+    return debug_screen_draw(&app->screens.debug, &app->ui, labels, PREVIEW_COUNT, picked);
+}

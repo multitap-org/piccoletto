@@ -15,7 +15,7 @@ const PICCOLETTO_CMD = {
   set_name: 8, set_shader: 9, set_pacing: 10, set_vibrate: 11, headless: 12, pause: 13, devices: 14,
   move_device: 15, shader_answer: 16, open_link: 17, pair_lan: 18, pair_mode: 19,
 };
-const PICCOLETTO_SCREEN = { home: 0, pair: 1, gamepad: 2, remote_play: 3, settings: 4 };
+const PICCOLETTO_SCREEN = { home: 0, pair: 1, gamepad: 2, remote_play: 3, settings: 4, debug: 5 };
 const PICCOLETTO_POLL_MS = 100;
 const PICCOLETTO_PACING = ['Latency', 'Balanced', 'Smooth'];
 

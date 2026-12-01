@@ -5,6 +5,8 @@
 #include "app_ui.h"
 #include "app.h"
 
+#include "app_debug.h"
+
 #include "app_hosts.h"
 #include "app_ui_modes.h"
 #include "app_pair.h"
@@ -304,6 +306,7 @@ struct ScreenTaps
     PairScreenPress           pair = PairScreenPress::none;              // PAIR
     int32_t           pair_found = 0;                    // ... the length of the list it was tapped in
     SettingsChange    settings;                          // SETTINGS, the quick menu: what was set
+    int32_t           debug_pick = -1;                   // DEBUG: the preview tapped
     bool              files_ok = false;                  // SETTINGS COULD NOT BE READ: OK
     bool              card_ok = false;                   // REMOTE PLAY's card: OK (a guest that couldn't join)
 };
@@ -331,6 +334,11 @@ static void apply_taps(App* app, const ScreenTaps* taps)
     if (taps->answer != ShaderCheckChoice::none)
     {
         shader_check_answer(app, taps->answer);
+    }
+    if (taps->debug_pick >= 0)
+    {
+        debug_preview_open(app, taps->debug_pick);
+        return;
     }
     if (taps->files_ok)
     {
@@ -412,6 +420,9 @@ void draw_screen(App* app)
             action = remote_play_screen_draw(&app->ui, selected_host(app), hosts_pad_port(&app->hosts), &link,
                                              selected_allows(app, NET_CAP_STREAM), show_touch, &app->stream.shape, &app->screens.touch_pad.layouts,
                                              &app->screens.touch_pad.editor);
+            break;
+        case Screen::debug:
+            action = draw_debug(app, &taps.debug_pick);
             break;
         case Screen::settings:
         {

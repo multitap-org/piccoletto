@@ -24,6 +24,7 @@ enum class NavRequest
     go_headless,      // REMOTE PLAY: take the game (the host's window hides)
     play_on_host,     // REMOTE PLAY: give it back (the host shows its window again)
     pause,            // GAMEPAD / REMOTE PLAY: the host's PAUSE (REMOTE PLAY granted): pause or resume its game
+    debug,            // SETTINGS' DEBUG: the previews (from DEBUG: back to SETTINGS)
 };
 
 enum class Screen
@@ -33,6 +34,7 @@ enum class Screen
     gamepad,
     remote_play,
     settings,
+    debug,      // the previews (app_debug.h); not one the page goes to
 };
 
 // "GAMEPAD" etc., for logs (English on purpose).

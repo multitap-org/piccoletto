@@ -48,6 +48,7 @@ const char* nav_request_name(NavRequest action)
         case NavRequest::go_headless: return "GO HEADLESS";
         case NavRequest::play_on_host: return "PLAY ON THE HOST";
         case NavRequest::pause:       return "PAUSE";
+        case NavRequest::debug:       return "DEBUG";
         default:                     return "?";
     }
 }

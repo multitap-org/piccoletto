@@ -225,7 +225,7 @@ int main(int argc, char** argv)
     std::vector<Named> screens_in_page;
     read_named(&screen_block, '=', &screens_in_program);
     read_named(&page_screen_block, ':', &screens_in_page);
-    check(screens_in_program.size() == 5 && same_named(&screens_in_program, &screens_in_page), "screens: the page's table is Screen");
+    check(screens_in_program.size() == 6 && same_named(&screens_in_program, &screens_in_page), "screens: the page's table is Screen");
 
     std::printf("%s\n", g_failures == 0 ? "web_shell: all passed" : "web_shell: FAILED");
     return g_failures == 0 ? 0 : 1;

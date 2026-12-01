@@ -265,7 +265,8 @@ NavRequest pair_tap(App* app, PairScreenPress tap, int32_t found_count)
 
 // --- Drawing ----------------------------------------------------------------
 
-// For testing without devices (--screen pair-typing, pair-code, pair-paired):
+// For testing without devices (DEBUG, and --screen pair-typing, pair-code,
+// pair-paired, pair-timed-out, pair-too-many, pair-not-known):
 // an example of that step over what pair_view found.
 void pair_example(App* app, PairScreenState* view)
 {
@@ -294,6 +295,23 @@ void pair_example(App* app, PairScreenState* view)
         view->done_name = "KITCHEN PC";
         view->done_kind = "PICCOLO";
         view->done_granted = "GAMEPAD, REMOTE PLAY, SETTINGS";
+        break;
+    case 4:
+        app->pair.screen.mode = PairMode::device;
+        view->step = PairDevicePhase::list;
+        view->error = "PAIRING TIMED OUT";
+        break;
+    case 5:
+        app->pair.screen.mode = PairMode::code;
+        view->code_step = PairCodeStep::starting;
+        view->error = "TOO MANY WRONG PAIRING ATTEMPTS";
+        break;
+    case 6:
+        app->pair.screen.mode = PairMode::code;
+        view->code_step = PairCodeStep::done;
+        view->done_name = "KITCHEN PC";
+        view->done_kind = "PICCOLO";
+        view->done_granted = "NOT KNOWN YET";
         break;
     default:
         break;

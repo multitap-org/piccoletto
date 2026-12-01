@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "debug_screen.h"
 #include "home_screen.h"
 #include "net_settings.h"
 #include "ports_widget.h"
@@ -20,6 +21,7 @@ struct AppScreens
 {
     HomeScreen     home       = {};
     SettingsScreen settings = {};
+    DebugScreen    debug      = {};
     PortsWidget   ports      = {};   // the ports' tabs over the pads, and DEVICES
     std::vector<NetDevice> example_devices;   // --screen devices without a host
     TouchPad       touch_pad;         // the pad's layouts, EDIT LAYOUT and touch_layouts.cfg (touch_pad.h)

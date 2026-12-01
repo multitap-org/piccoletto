@@ -34,6 +34,7 @@ static const char* screen_name(Screen screen)
         case Screen::gamepad:     return "gamepad";
         case Screen::remote_play: return "remote_play";
         case Screen::settings:    return "settings";
+        case Screen::debug:       return "debug";
     }
     return "home";
 }

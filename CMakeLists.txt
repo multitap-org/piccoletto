@@ -199,11 +199,13 @@ set(PICCOLETTO_SOURCES
     src/app/app_stream.cpp
     src/app/app_ui.cpp
     src/app/app_web.cpp
+    src/app/app_debug.cpp
     src/windows/home_screen.cpp
     src/windows/pair_screen.cpp
     src/windows/settings_screen.cpp
     src/windows/gamepad_screen.cpp
     src/windows/remote_play_screen.cpp
+    src/windows/debug_screen.cpp
     src/widgets/title_bar.cpp
     src/widgets/quick_menu.cpp
     src/widgets/ports_widget.cpp

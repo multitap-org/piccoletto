@@ -5,6 +5,8 @@
 #include "app_ui_modes.h"
 #include "app.h"
 
+#include "app_debug.h"
+
 #include "app_files.h"
 #include "app_hosts.h"
 #include "platform.h"
@@ -118,6 +120,7 @@ void go_to(App* app, Screen screen)
             case Screen::remote_play: leave_remote_play(app); break;
             case Screen::home:
             case Screen::gamepad:
+            case Screen::debug:
                 break;
         }
     }
@@ -149,6 +152,10 @@ void handle_action(App* app, NavRequest action)
             break;
         case NavRequest::home:
             go_to(app, Screen::home);
+            break;
+        case NavRequest::debug:
+            debug_preview_clear(app);   // (a preview's example data goes)
+            go_to(app, app->screen == Screen::debug ? Screen::settings : Screen::debug);
             break;
         case NavRequest::menu:
             if (app->screen == Screen::gamepad || app->screen == Screen::remote_play)
@@ -261,6 +268,10 @@ void go_back(App* app)
     else if (app->screens.touch_pad.editor.active)
     {
         handle_action(app, NavRequest::edit_done);
+    }
+    else if (app->screen == Screen::debug)
+    {
+        go_to(app, Screen::settings);
     }
     else if (app->screen != Screen::home)
     {
