@@ -429,6 +429,7 @@ void draw_screen(App* app)
                 rows[i].name = shown[i].name;
                 rows[i].kind = net_app_kind_label(host->kind);
                 rows[i].granted = granted[i];
+                rows[i].beacon = host->beacon.c_str();
             }
             action = settings_screen_draw(&app->screens.settings, &app->ui, &app->strings, &app->settings, &taps.settings,
                                           PICCOLETTO_VERSION, rows, shown_count, &taps.forget);

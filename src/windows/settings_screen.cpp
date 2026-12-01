@@ -72,8 +72,34 @@ static bool theme_field(const TouchUi* ui, const char* value, float x, float y, 
 // is granted here, always nothing on a phone, nor CONNECT: that is HOME):
 // its name and kind, FORGET at the right, then PERMISSIONS GRANTED ON <NAME>
 // and what it lets this phone use. As tall as its text. Returns the y under it.
-static float draw_paired_row(const TouchUi* ui, const Localization* strings, const SettingsPairedRow* row, int32_t index, float x,
-                             float y, float width, int32_t* forget)
+// A link glyph (two linked rings) in a `size` square: the pixel font has none.
+static void draw_link_glyph(const TouchUi* ui, float x, float y, float size, uint32_t color)
+{
+    float ring = std::floor(size * 0.45f);
+    float line = 2.0f;
+    float left_x = x + 1.0f;
+    float left_y = y + size - ring - 1.0f;
+    float right_x = x + size - ring - 1.0f;
+    float right_y = y + 1.0f;
+    float rings[2][2] = {{left_x, left_y}, {right_x, right_y}};
+    for (int32_t i = 0; i < 2; i++)
+    {
+        float rx = rings[i][0];
+        float ry = rings[i][1];
+        touch_ui_rect(ui, rx, ry, ring, line, color);
+        touch_ui_rect(ui, rx, ry + ring - line, ring, line, color);
+        touch_ui_rect(ui, rx, ry, line, ring, color);
+        touch_ui_rect(ui, rx + ring - line, ry, line, ring, color);
+    }
+    // The bar that links them, corner to corner.
+    for (float step = 0.0f; step < size - 2.0f * ring + ring; step += 1.0f)
+    {
+        touch_ui_rect(ui, left_x + ring * 0.5f + step * 0.5f, left_y + ring * 0.5f - step * 0.5f, line, line, color);
+    }
+}
+
+static float draw_paired_row(SettingsScreen* screen, const TouchUi* ui, const Localization* strings, const SettingsPairedRow* row,
+                             int32_t index, float x, float y, float width, int32_t* forget)
 {
     const RetroUiPalette* palette = &ui->palette;
     constexpr float TOP = CONTROL + 4.0f;   // the name's band, FORGET in it
@@ -82,13 +108,35 @@ static float draw_paired_row(const TouchUi* ui, const Localization* strings, con
     float text_width = width - 2.0f * PADDING;
     char granted_on[160];
     std::snprintf(granted_on, sizeof(granted_on), piccoletto_text(strings, Str::pair_granted_on), row->name);
+    // A device paired through its own beacon: a link by its name; a tap shows
+    // the URL under the row (a phone has no hover for a tooltip).
+    bool has_beacon = row->beacon[0] != '\0';
+    bool beacon_open = has_beacon && screen->beacon_shown == index;
     float height = TOP + touch_ui_text_wrapped_height(ui, text_width, granted_on, TouchText::normal) + 2.0f +
                    touch_ui_text_wrapped_height(ui, text_width, row->granted, TouchText::normal) + 6.0f;
+    if (beacon_open)
+    {
+        height += touch_ui_text_wrapped_height(ui, text_width, row->beacon, TouchText::normal) + 4.0f;
+    }
     touch_ui_rect(ui, x, y, width, height, palette->panel_face);
 
     float text_y = touch_ui_centered_text_y(ui, y, TOP, TouchText::normal);
     float name_width = touch_ui_text(ui, x + PADDING, text_y, row->name, palette->text_highlight, TouchText::normal);
-    touch_ui_text(ui, x + PADDING + name_width + 8.0f, text_y, row->kind, palette->text_disabled, TouchText::normal);
+    float kind_width = touch_ui_text(ui, x + PADDING + name_width + 8.0f, text_y, row->kind, palette->text_disabled, TouchText::normal);
+    if (has_beacon)
+    {
+        constexpr float LINK = 16.0f;
+        float link_x = x + PADDING + name_width + 8.0f + kind_width + 8.0f;
+        float link_y = y + (TOP - LINK) * 0.5f;
+        char link_id[32];
+        std::snprintf(link_id, sizeof(link_id), "##beacon%d", static_cast<int>(index));
+        bool held = false;
+        if (touch_ui_area(ui, link_id, link_x - 4.0f, y, LINK + 8.0f, TOP, &held, TouchNav::reachable))
+        {
+            screen->beacon_shown = beacon_open ? -1 : index;
+        }
+        draw_link_glyph(ui, link_x, link_y, LINK, beacon_open || held ? palette->text_highlight : palette->text);
+    }
     char forget_id[32];
     std::snprintf(forget_id, sizeof(forget_id), "##forget%d", static_cast<int>(index));
     if (touch_ui_button(ui, forget_id, x + width - forget_width - 2.0f, y + 2.0f, forget_width, CONTROL,
@@ -99,7 +147,11 @@ static float draw_paired_row(const TouchUi* ui, const Localization* strings, con
 
     float line = y + TOP;
     line += touch_ui_text_wrapped(ui, x + PADDING, line, text_width, granted_on, palette->text_disabled, TouchText::normal) + 2.0f;
-    touch_ui_text_wrapped(ui, x + PADDING, line, text_width, row->granted, palette->text, TouchText::normal);
+    line += touch_ui_text_wrapped(ui, x + PADDING, line, text_width, row->granted, palette->text, TouchText::normal);
+    if (beacon_open)
+    {
+        touch_ui_text_wrapped(ui, x + PADDING, line + 4.0f, text_width, row->beacon, palette->text_highlight, TouchText::normal);
+    }
     return y + height + GAP;
 }
 
@@ -251,7 +303,7 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
     }
     for (int32_t i = 0; i < paired_count; i++)
     {
-        y = draw_paired_row(ui, strings, &paired[i], i, x, y, column, forget);
+        y = draw_paired_row(screen, ui, strings, &paired[i], i, x, y, column, forget);
     }
     y += ROW_GAP - GAP;
 

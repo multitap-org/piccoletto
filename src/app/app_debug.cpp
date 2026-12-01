@@ -56,6 +56,7 @@ void debug_preview_clear(App* app)
     app->testing_watch = false;
     app->pair.example = 0;
     app->screens.settings.theme_list_open = false;
+    app->screens.settings.beacon_shown = -1;
 }
 
 // Sets `app` up for the preview `name` (--screen's names) and says which

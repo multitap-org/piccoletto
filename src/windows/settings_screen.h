@@ -16,6 +16,7 @@ struct SettingsScreen
 {
     float scroll = 0.0f;              // retro pixels
     bool  theme_list_open = false;    // THEME's list, over the screen
+    int32_t beacon_shown = -1;        // PAIRED DEVICES: the row whose beacon URL is shown (its link tapped)
 };
 
 // A paired host's row in PAIRED DEVICES.
@@ -24,6 +25,7 @@ struct SettingsPairedRow
     const char* name    = "";
     const char* kind    = "";   // PICCOLO, PICCOLINO...
     const char* granted = "";   // what it lets this phone use, translated ("-" for nothing)
+    const char* beacon  = "";   // its own beacon server's URL ("" = the default one: no link)
 };
 
 // `paired`: the paired hosts. *forget is set to the index of the one
