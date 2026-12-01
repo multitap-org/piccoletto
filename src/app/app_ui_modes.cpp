@@ -138,6 +138,10 @@ void go_to(App* app, Screen screen)
     {
         app->overlays.devices_open = false;   // (between GAMEPAD and REMOTE PLAY it stays open)
     }
+    if (app->screen == Screen::home && screen != Screen::home)
+    {
+        app->screens.home.menu_open = false;   // leaving HOME closes its MENU
+    }
     app->screen = screen;
     close_menu(app);
 }
@@ -156,7 +160,15 @@ void handle_action(App* app, NavRequest action)
             break;
         case NavRequest::debug:
             debug_preview_clear(app);   // (a preview's example data goes)
-            go_to(app, app->screen == Screen::debug ? Screen::settings : Screen::debug);
+            if (app->screen == Screen::debug)
+            {
+                go_to(app, app->screens.debug_back);
+            }
+            else
+            {
+                app->screens.debug_back = app->screen == Screen::home ? Screen::home : Screen::settings;
+                go_to(app, Screen::debug);
+            }
             break;
         case NavRequest::menu:
             if (app->screen == Screen::gamepad || app->screen == Screen::remote_play)
@@ -172,8 +184,12 @@ void handle_action(App* app, NavRequest action)
             }
             else if (app->screen == Screen::home)
             {
-                go_to(app, Screen::settings);
+                app->screens.home.sidebar_open = false;
+                app->screens.home.menu_open = true;   // ☰'s MENU (as piccolo's phone HOME)
             }
+            break;
+        case NavRequest::settings:
+            go_to(app, Screen::settings);
             break;
         case NavRequest::rotate:
             close_menu(app);
@@ -267,6 +283,10 @@ void go_back(App* app)
     {
         app->overlays.devices_open = false;
     }
+    else if (app->screen == Screen::home && app->screens.home.menu_open)
+    {
+        app->screens.home.menu_open = false;
+    }
     else if (app->screen == Screen::home && app->screens.home.sidebar_open)
     {
         app->screens.home.sidebar_open = false;
@@ -281,7 +301,7 @@ void go_back(App* app)
     }
     else if (app->screen == Screen::debug)
     {
-        go_to(app, Screen::settings);
+        go_to(app, app->screens.debug_back);
     }
     else if (app->screen != Screen::home)
     {

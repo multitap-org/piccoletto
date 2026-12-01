@@ -79,6 +79,10 @@ msgctxt "home_devices"
 msgid "DEVICES"
 msgstr "DISPOSITIVOS"
 
+msgctxt "home_menu"
+msgid "MENU"
+msgstr "MENÚ"
+
 msgctxt "pair_title"
 msgid "PAIR"
 msgstr "VINCULAR"

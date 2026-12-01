@@ -20,6 +20,7 @@ struct DebugPreview
 
 static const DebugPreview PREVIEWS[] = {
     {"home", "HOME"},
+    {"home-menu", "HOME: MENU"},
     {"pair", "PAIR"},
     {"pair-typing", "PAIR: TYPING A CODE"},
     {"pair-timed-out", "PAIR: PAIRING TIMED OUT"},
@@ -100,6 +101,12 @@ bool debug_preview_setup(App* app, const char* name, Screen* screen, bool* open_
         app->testing = true;
         *open_devices = true;
         *screen = Screen::gamepad;
+        return true;
+    }
+    if (std::strcmp(name, "home-menu") == 0)
+    {
+        app->screens.home.menu_open = true;
+        *screen = Screen::home;
         return true;
     }
     if (std::strcmp(name, "settings-themes") == 0)

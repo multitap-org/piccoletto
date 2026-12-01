@@ -36,6 +36,7 @@ home_no_devices = NO DEVICES YET
 home_pair_one = PAIR ONE TO PLAY ON IT
 home_found = %d FOUND ON THIS NETWORK
 home_devices = DEVICES
+home_menu = MENU
 
 # PAIR
 pair_title = PAIR

@@ -11,7 +11,8 @@ enum class NavRequest
 {
     none,
     home,          // back to HOME
-    menu,          // the ☰: SETTINGS on HOME, the quick menu open / closed on the pads
+    menu,          // the ☰: HOME's MENU sidebar, the quick menu open / closed on the pads
+    settings,      // HOME's MENU: SETTINGS
     rotate,        // turn the screen (portrait <-> landscape)
     pair,
     gamepad,

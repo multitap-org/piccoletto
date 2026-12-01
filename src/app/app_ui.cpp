@@ -323,7 +323,8 @@ void draw_screen(App* app)
     taps.settings.next = app->settings;
     NavRequest action = NavRequest::none;
     // The pads take fingers only while nothing covers them.
-    bool covered = app->overlays.menu_open || app->overlays.devices_open || (app->screen == Screen::home && app->screens.home.sidebar_open);
+    bool covered = app->overlays.menu_open || app->overlays.devices_open ||
+                   (app->screen == Screen::home && (app->screens.home.sidebar_open || app->screens.home.menu_open));
     app->ui.fingers = covered ? nullptr : &app->input.fingers;
     // A real gamepad lights the pads' parts too (retroui's touch pad takes it as a RetroPad).
     real_gamepad_retropad(&app->input.gamepad, &app->input.gamepad_pad);
@@ -439,6 +440,14 @@ void draw_screen(App* app)
         touch_ui_begin_overlay(&app->ui, "##sidebar_window");
         home_sidebar_draw(&app->screens.home, &app->ui, &app->strings, shown, shown_count);
         touch_ui_end_screen();
+    }
+    // ☰'s MENU above HOME (and above the hosts' sidebar).
+    if (app->screen == Screen::home && app->screens.home.menu_open)
+    {
+        touch_ui_begin_overlay(&app->ui, "##home_menu_window");
+        NavRequest picked = home_menu_draw(&app->screens.home, &app->ui, &app->strings);
+        touch_ui_end_screen();
+        action = picked != NavRequest::none ? picked : action;
     }
     // DEVICES over the pads (the game shows through, dimmed). A window under
     // it takes the taps away from the screen; the board reads them itself.

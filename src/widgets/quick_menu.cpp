@@ -37,6 +37,7 @@ const char* nav_request_name(NavRequest action)
         case NavRequest::none:        return "NONE";
         case NavRequest::home:        return "HOME";
         case NavRequest::menu:        return "MENU";
+        case NavRequest::settings:    return "SETTINGS";
         case NavRequest::rotate:      return "ROTATE";
         case NavRequest::pair:        return "PAIR A DEVICE";
         case NavRequest::gamepad:     return "GAMEPAD";

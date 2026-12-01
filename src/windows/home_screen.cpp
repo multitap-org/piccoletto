@@ -9,6 +9,7 @@
 #include "piccoletto_text.h"
 #include "pixel_font_imgui.h"   // PIXEL_FONT_UTF8_ARROW_*
 #include "title_bar.h"
+#include "touch_header.h"
 
 // Layout, in retro pixels (half the mockups' dp).
 constexpr float MARGIN        = 8.0f;
@@ -22,6 +23,11 @@ constexpr float BAR_HEIGHT    = 28.0f;   // portrait: the hosts bar at the botto
 constexpr float SIDEBAR_MAX   = 0.8f;    // of the screen's width (landscape) or height (portrait)
 constexpr float SIDEBAR_CARD  = 64.0f;   // a host's column card
 constexpr float REFRESH_SIZE  = 24.0f;   // the bandwidth's refresh by the host's name
+constexpr float MENU_ROW      = 24.0f;   // an item in ☰'s MENU (piccolo's phone HOME)
+constexpr float MENU_GAP      = 8.0f;    // above the items
+// ☰'s MENU's share of the screen's width (piccolo's: 78% upright, 62% sideways).
+constexpr float MENU_WIDTH_PORTRAIT  = 0.78f;
+constexpr float MENU_WIDTH_LANDSCAPE = 0.62f;
 
 // The word under a host's lamp: on the LAN now, across the internet (its
 // beacon: whether it's there shows when connecting), or neither.
@@ -443,4 +449,54 @@ void home_sidebar_draw(HomeScreen* home, const TouchUi* ui, const Localization* 
         }
     }
     touch_ui_pop_clip();
+}
+
+// ☰'s MENU, as piccolo's phone HOME draws its sidebar (one level here: the
+// items straight under MENU).
+NavRequest home_menu_draw(HomeScreen* home, const TouchUi* ui, const Localization* strings)
+{
+    const RetroUiPalette* palette = &ui->palette;
+    float width = touch_ui_width(ui);
+    float height = touch_ui_height(ui);
+    bool landscape = width > height;
+    float side_width = std::floor(width * (landscape ? MENU_WIDTH_LANDSCAPE : MENU_WIDTH_PORTRAIT));
+    float side_x = width - side_width;
+    NavRequest action = NavRequest::none;
+
+    // The rest of the screen dimmed: a tap there closes it.
+    bool held = false;
+    if (touch_ui_area(ui, "##menu_outside", 0.0f, 0.0f, side_x, height, &held, TouchNav::taps_only))
+    {
+        home->menu_open = false;
+    }
+    touch_ui_rect(ui, 0.0f, 0.0f, side_x, height, 0x99000000u);
+    touch_ui_rect(ui, side_x, 0.0f, side_width, height, palette->background);
+
+    // Its header where the screen's is: MENU; › at the right closes it.
+    float header_y = touch_header_y(ui);
+    touch_ui_text(ui, side_x + MARGIN + 4.0f, touch_ui_centered_text_y(ui, header_y, TOUCH_HEADER_ICON, TouchText::big),
+                  piccoletto_text(strings, Str::home_menu), palette->text_highlight, TouchText::big);
+    if (touch_header_icon(ui, "##menu_close", 0, 1, PIXEL_FONT_UTF8_ARROW_RIGHT))
+    {
+        home->menu_open = false;
+    }
+
+    static const Str LABELS[3] = {Str::settings_title, Str::pair_mode_device, Str::debug_title};
+    static const NavRequest PICKS[3] = {NavRequest::settings, NavRequest::pair, NavRequest::debug};
+    float x = side_x + MARGIN;
+    float row_width = side_width - 2.0f * MARGIN;
+    float y = touch_header_bottom(ui) + 4.0f + MENU_GAP;
+    for (int32_t i = 0; i < 3; i++)
+    {
+        char id[24];
+        std::snprintf(id, sizeof(id), "##menu_item%d", static_cast<int>(i));
+        if (touch_ui_button(ui, id, x, y, row_width, MENU_ROW, piccoletto_text(strings, LABELS[i]), TouchButton::card,
+                            TouchText::normal))
+        {
+            action = PICKS[i];
+            home->menu_open = false;
+        }
+        y += MENU_ROW + BUTTON_GAP;
+    }
+    return action;
 }
