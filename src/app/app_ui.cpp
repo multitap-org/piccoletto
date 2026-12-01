@@ -78,17 +78,25 @@ static void draw_pause_banner(App* app)
 // do (for a few seconds); a failure stays until OK (back to HOME). A paired
 // host that gave no GAMEPAD: WATCHING and why, for a few seconds once
 // connected.
-static void draw_watch_card(App* app)
+struct WatchCard
 {
-    const char* title = nullptr;
-    const char* line = nullptr;
-    bool failed = guest_mode(app) && app->hosts.link.status == LinkStatus::failed;
+    bool        shown = false;
+    const char* title = "";
+    const char* line = "";
+    bool        failed = false;   // with an OK button
+};
+
+// What the card says this frame (and the clock of its few seconds).
+static WatchCard watch_card_state(App* app)
+{
+    WatchCard card;
+    card.failed = guest_mode(app) && app->hosts.link.status == LinkStatus::failed;
     if (!guest_mode(app))
     {
         if (!watch_only(app) || (app->hosts.link.status != LinkStatus::ready && !app->testing))
         {
             app->screens.guest_ready_at = 0;
-            return;
+            return card;
         }
         if (app->screens.guest_ready_at == 0)
         {
@@ -96,21 +104,21 @@ static void draw_watch_card(App* app)
         }
         if (SDL_GetTicks() - app->screens.guest_ready_at > 4000)
         {
-            return;
+            return card;
         }
-        title = "WATCHING";
-        line = "THIS HOST GAVE REMOTE PLAY WITHOUT GAMEPAD";
+        card.title = "WATCHING";
+        card.line = "THIS HOST GAVE REMOTE PLAY WITHOUT GAMEPAD";
     }
-    else if (failed)
+    else if (card.failed)
     {
-        title = app->hosts.guest.ended ? "STREAM ENDED"
+        card.title = app->hosts.guest.ended ? "STREAM ENDED"
                 : app->hosts.link.refusal == NetClientRefusal::guest_full ? "SESSION FULL" : "COULDN'T JOIN";
-        line = hosts_failure_text(&app->hosts);
+        card.line = hosts_failure_text(&app->hosts);
     }
     else if (app->hosts.link.status != LinkStatus::ready)
     {
-        title = "JOINING";
-        line = "CONNECTING TO THE HOST...";
+        card.title = "JOINING";
+        card.line = "CONNECTING TO THE HOST...";
         app->screens.guest_ready_at = 0;
     }
     else
@@ -130,11 +138,21 @@ static void draw_watch_card(App* app)
         }
         if (SDL_GetTicks() - app->screens.guest_ready_at > 4000)
         {
-            return;
+            return card;
         }
-        title = !play ? "WATCHING" : (port ? "PLAYING" : "WATCHING");
-        line = !play ? "THE HOST GAVE THIS LINK WATCH ONLY" : (port ? "YOUR PAD PLAYS. ENJOY!" : "NO FREE PORT: PRESS START WHEN ONE FREES UP");
+        card.title = !play ? "WATCHING" : (port ? "PLAYING" : "WATCHING");
+        card.line = !play ? "THE HOST GAVE THIS LINK WATCH ONLY" : (port ? "YOUR PAD PLAYS. ENJOY!" : "NO FREE PORT: PRESS START WHEN ONE FREES UP");
     }
+    card.shown = true;
+    return card;
+}
+
+// Draws it; true when OK was tapped.
+static bool draw_watch_card(App* app, const WatchCard* card)
+{
+    const char* title = card->title;
+    const char* line = card->line;
+    bool failed = card->failed;
     // The card is as wide as its text, up to the screen; a line too long for
     // that is broken in two at a space.
     float width = touch_ui_width(&app->ui);
@@ -185,11 +203,8 @@ static void draw_watch_card(App* app)
     {
         touch_ui_text(&app->ui, x + 8.0f, y + 28.0f + line_height, second, dim, TouchText::normal);
     }
-    if (failed && touch_ui_button(&app->ui, "##guest_ok", x + card_width - 68.0f, y + card_height - 26.0f, 60.0f, 20.0f,
-                                  "OK", TouchButton::primary, TouchText::normal))
-    {
-        go_to(app, Screen::home);
-    }
+    return failed && touch_ui_button(&app->ui, "##guest_ok", x + card_width - 68.0f, y + card_height - 26.0f, 60.0f, 20.0f,
+                                     "OK", TouchButton::primary, TouchText::normal);
 }
 
 // --- DEVICES ----------------------------------------------------------------
@@ -246,6 +261,7 @@ struct ScreenTaps
     PortsWidgetMove  move;                              // DEVICES: put a device on a port
     bool              move_example = false;              // ... in the example list (--screen devices)
     ShaderCheckChoice answer = ShaderCheckChoice::none;  // KEEP / REVERT
+    bool              card_ok = false;                   // REMOTE PLAY's card: OK (a guest that couldn't join)
 };
 
 static void apply_taps(App* app, const ScreenTaps* taps)
@@ -267,6 +283,10 @@ static void apply_taps(App* app, const ScreenTaps* taps)
     if (taps->answer != ShaderCheckChoice::none)
     {
         shader_check_answer(app, taps->answer);
+    }
+    if (taps->card_ok)
+    {
+        go_to(app, Screen::home);
     }
     if (taps->action != NavAction::none)
     {
@@ -346,7 +366,8 @@ void draw_screen(App* app)
     }
     if (app->screen == Screen::remote_play)
     {
-        draw_watch_card(app);
+        WatchCard card = watch_card_state(app);
+        taps.card_ok = card.shown && draw_watch_card(app, &card);
     }
     touch_ui_end_screen();
     // The ports' tabs over the pads (whatever it grants: read only), down
