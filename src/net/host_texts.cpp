@@ -45,12 +45,3 @@ Str hosts_failure_text(const Hosts* hosts)
     }
     return hosts_refusal_text(hosts->link.refusal);
 }
-
-const char* hosts_text_english(Str text)
-{
-    if (text == HOSTS_NO_TEXT)
-    {
-        return "";
-    }
-    return piccoletto_strings_table()[static_cast<uint32_t>(text)].english;
-}

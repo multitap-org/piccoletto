@@ -412,7 +412,7 @@ void host_link_refused(Hosts* hosts, const NetClientEvent* event)
         SDL_Log("Network: the connection left before it was up has closed");
         return;
     }
-    SDL_Log("Network: refused (%s)", hosts_text_english(hosts_refusal_text(event->refusal)));
+    SDL_Log("Network: refused (%s)", net_client_refusal_english(event->refusal));
     if (hosts->link.pending_unpair >= 0)
     {
         // FORGET couldn't tell the host: forget it here anyway.

@@ -469,5 +469,3 @@ Str hosts_failure_text(const Hosts* hosts);
 // still lists this phone and has to remove it first).
 Str hosts_pair_failure_text(const Hosts* hosts);
 
-// A Str in English, for the log ("" for HOSTS_NO_TEXT).
-const char* hosts_text_english(Str text);
