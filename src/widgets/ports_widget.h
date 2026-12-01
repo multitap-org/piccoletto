@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "net_settings.h"
+#include "pad_link.h"
 #include "ports_view.h"
 #include "screens.h"
 #include "touch_ui.h"

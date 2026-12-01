@@ -83,7 +83,7 @@
 #include "net_service.h"
 #include "net_settings.h"   // NetDevice
 #include "net_speed.h"
-#include "screens.h"   // LinkShown
+#include "pad_link.h"
 #include "settings_file.h"
 
 constexpr int32_t HOSTS_MAX_FOUND = 16;
