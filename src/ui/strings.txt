@@ -39,7 +39,7 @@ home_devices = DEVICES
 
 # PAIR
 pair_title = PAIR
-pair_title_paired = PAIRED
+pair_done = PAIRED WITH %s
 pair_mode_device = PAIR A DEVICE
 pair_mode_code = GENERATE PAIRING CODE
 pair_discover = DISCOVER DEVICES

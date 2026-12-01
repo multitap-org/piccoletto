@@ -83,9 +83,9 @@ msgctxt "pair_title"
 msgid "PAIR"
 msgstr "VINCULAR"
 
-msgctxt "pair_title_paired"
-msgid "PAIRED"
-msgstr "VINCULADO"
+msgctxt "pair_done"
+msgid "PAIRED WITH %s"
+msgstr "VINCULADO CON %s"
 
 msgctxt "pair_mode_device"
 msgid "PAIR A DEVICE"

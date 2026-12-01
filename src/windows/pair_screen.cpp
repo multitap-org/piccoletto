@@ -332,9 +332,14 @@ static float draw_device_card(const TouchUi* ui, const char* name, const char* k
     return y + card_height;
 }
 
-// The device and what it lets this phone use (done, both modes).
+// PAIRED WITH <NAME> (piccolo's line), the device and what it lets this
+// phone use (done, both modes).
 static float draw_done(const TouchUi* ui, const PairScreenState* view, float x, float y, float width)
 {
+    char paired[160];
+    std::snprintf(paired, sizeof(paired), piccoletto_text(view->strings, Str::pair_done),
+                  view->done_name[0] != '\0' ? view->done_name : piccoletto_text(view->strings, Str::pair_other_device));
+    y = text_wrapped(ui, x + 4.0f, y, width - 4.0f, paired, ui->palette.text) + 6.0f;
     y = draw_device_card(ui, view->done_name, view->done_kind, true, x, y, width) + 12.0f;
     y = label_named(ui, view->strings, x, y, Str::pair_granted_on, view->done_name, width);
     return text_wrapped(ui, x + 4.0f, y, width - 4.0f, view->done_granted, ui->palette.text_highlight);
@@ -550,7 +555,7 @@ NavRequest pair_screen_draw(PairScreen* pair, const TouchUi* ui, const PairScree
     }
     touch_ui_text(ui, TOUCH_HEADER_MARGIN + TOUCH_HEADER_ICON + 4.0f,
                   touch_ui_centered_text_y(ui, header_y, TOUCH_HEADER_ICON, TouchText::big),
-                  piccoletto_text(view->strings, done ? Str::pair_title_paired : Str::pair_title), ui->palette.text_highlight, TouchText::big);
+                  piccoletto_text(view->strings, Str::pair_title), ui->palette.text_highlight, TouchText::big);
     if (touch_header_icon(ui, "##rotate", 0, 1, PIXEL_FONT_UTF8_ROTATE))
     {
         action = NavRequest::rotate;
