@@ -38,15 +38,15 @@ int main()
 
     char name[PHONE_NAME_SIZE];
     piccoletto_default_name("kitchen", name, sizeof(name));
-    check(std::strcmp(name, "KITCHEN (PICCOLETTO)") == 0, "default: host name, capitals, suffix");
+    check(std::strcmp(name, "KITCHEN (piccoletto)") == 0, "default: host name, capitals, suffix");
     piccoletto_default_name("desktop.local", name, sizeof(name));
-    check(std::strcmp(name, "DESKTOP (PICCOLETTO)") == 0, "default: only the first label");
+    check(std::strcmp(name, "DESKTOP (piccoletto)") == 0, "default: only the first label");
     piccoletto_default_name("a-very-long-machine-name-indeed", name, sizeof(name));
-    check(std::strlen(name) <= 31 && std::strcmp(name + std::strlen(name) - 13, " (PICCOLETTO)") == 0 &&
+    check(std::strlen(name) <= 31 && std::strcmp(name + std::strlen(name) - 13, " (piccoletto)") == 0 &&
               std::strncmp(name, "A-VERY-LONG-MACHINE", 18) == 0,
           "default: a long host name is cut, the suffix stays");
     piccoletto_default_name("01234567890123456\xC3\xB1x", name, sizeof(name));   // 17 + 2-byte char ends at 19 > 18
-    check(std::strcmp(name, "01234567890123456 (PICCOLETTO)") == 0, "default: cut between characters too");
+    check(std::strcmp(name, "01234567890123456 (piccoletto)") == 0, "default: cut between characters too");
     piccoletto_default_name("", name, sizeof(name));
     check(name[0] == '\0', "default: no host name, no name");
     piccoletto_default_name(".local", name, sizeof(name));
