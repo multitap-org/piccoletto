@@ -4,6 +4,8 @@
 
 #include "platform.h"
 
+#include "clipboard.h"
+
 #include <cstdio>
 #include <cstring>
 
@@ -67,7 +69,9 @@ void platform_share_text(const char* text)
         env->DeleteLocalRef(activity);
     }
 #else
-    SDL_SetClipboardText(text);
+    // The clipboard as piccolo's (frontends-common: SDL's, the browser's own
+    // in a page).
+    clipboard_set_text(text);
 #endif
 }
 
