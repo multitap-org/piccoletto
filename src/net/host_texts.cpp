@@ -1,42 +1,6 @@
-// Words: an address typed, why a connection or a pairing failed.
+// Words: why a connection or a pairing failed.
 
 #include "host_texts.h"
-
-bool hosts_parse_address(const char* text, NetAddress* address)
-{
-    char host[PAIR_HOST_TEXT];
-    std::snprintf(host, sizeof(host), "%s", text);
-    uint16_t port = NET_DEFAULT_PORT;
-    // The port's ':' is the one after "[ipv6]", or the only one ("a.b.c.d:port");
-    // an IPv6 address without brackets has several and no port.
-    char* colon = nullptr;
-    if (host[0] == '[')
-    {
-        char* close = std::strchr(host, ']');
-        if (close == nullptr || (close[1] != '\0' && close[1] != ':'))
-        {
-            return false;
-        }
-        colon = close[1] == ':' ? close + 1 : nullptr;
-    }
-    else
-    {
-        char* first = std::strchr(host, ':');
-        colon = first != nullptr && std::strchr(first + 1, ':') == nullptr ? first : nullptr;
-    }
-    if (colon != nullptr)
-    {
-        *colon = '\0';
-        char* end = nullptr;
-        long number = std::strtol(colon + 1, &end, 10);
-        if (colon[1] == '\0' || *end != '\0' || number <= 0 || number > 65535)
-        {
-            return false;
-        }
-        port = static_cast<uint16_t>(number);
-    }
-    return host[0] != '\0' && net_address_from_text(host, port, address);
-}
 
 const char* hosts_refusal_text(NetClientRefusal refusal)
 {

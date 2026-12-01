@@ -169,9 +169,6 @@ void handle_action(App* app, NavAction action)
             app->screens.editor.active = false;
             save_layouts(app);
             break;
-        case NavAction::settings:
-            go_to(app, Screen::settings);
-            break;
         case NavAction::measure:
             hosts_measure(&app->hosts, app->screens.home.selected);
             break;

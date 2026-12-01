@@ -24,7 +24,6 @@
 // is gone after a few missed rounds.
 constexpr double DISCOVERY_SECONDS = 2.0;
 constexpr double FOUND_SECONDS     = 7.0;
-constexpr size_t PAIR_HOST_TEXT    = 64;    // a typed address
 
 // Speed test (net_probe --speedtest's steps): one second per rate, rising
 // until the loss passes 2%, down then up. A report that doesn't come within

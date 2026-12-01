@@ -848,11 +848,11 @@ int main(int argc, char** argv)
 
         // PAIR's selection is held by what it is: the list moving under it
         // neither changes the device picked nor turns ENTER A CODE into one.
-        const char* const addresses[3] = {"10.0.0.1:1001", "10.0.0.2:1002", "10.0.0.3:1003"};
+        const char* const addresses[3] = {"10.0.0.1", "10.0.0.2", "10.0.0.3"};
         for (int32_t i = 0; i < 3; i++)
         {
             hosts->found[i] = FoundHost{};
-            check(hosts_parse_address(addresses[i], &hosts->found[i].address), "pick: an address");
+            check(net_address_from_text(addresses[i], static_cast<uint16_t>(1001 + i), &hosts->found[i].address), "pick: an address");
         }
         hosts->found_count = 3;
         PairPick second = pairing_pick_at(hosts, 1);
@@ -913,24 +913,7 @@ int main(int argc, char** argv)
     pump.access = access;
 
     NetAddress address;
-    char typed[32];
-    std::snprintf(typed, sizeof(typed), "127.0.0.1:%u", static_cast<unsigned>(test_port));
-    check(hosts_parse_address(typed, &address) && address.port == test_port, "typed address with a port");
-    check(!hosts_parse_address("127.0.0.1:99999", &address), "a port out of range");
-    check(!hosts_parse_address("127.0.0.1:", &address), "a ':' with no port");
-    // IPv6: in brackets with a port, or without (the default port).
-    {
-        NetAddress v6;
-        NetAddress expected;
-        check(net_address_from_text("2001:db8::5", 1234, &expected) && hosts_parse_address("[2001:db8::5]:1234", &v6) &&
-                  net_address_equal(v6, expected),
-              "IPv6 in brackets with a port");
-        check(hosts_parse_address("2001:db8::5", &v6) && v6.port == NET_DEFAULT_PORT &&
-                  std::memcmp(v6.ip, expected.ip, sizeof(v6.ip)) == 0,
-              "IPv6 without brackets: all address, the default port");
-        check(hosts_parse_address("[::1]", &v6) && v6.port == NET_DEFAULT_PORT, "IPv6 in brackets, no port");
-        check(!hosts_parse_address("[::1]x", &address), "something after the brackets that isn't a port");
-    }
+    check(net_address_from_text("127.0.0.1", test_port, &address), "the test host's address");
 
     // The host pops its code up; the phone's user types it (pair_lan).
     char code[NET_PAIR_CODE_DIGITS + 1];

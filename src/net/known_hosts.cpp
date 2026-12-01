@@ -113,7 +113,6 @@ void rebuild_known(Hosts* hosts)
         host.name = device->name;
         host.kind = device->kind;
         host.granted = device->granted;
-        host.signed_build = device->signed_build;
         read_info(hosts, &host);
         // Before 2026-11-25 hosts.cfg kept the host's access level: what it
         // covered, until the host's next welcome says.
@@ -156,7 +155,6 @@ void refresh_known(Hosts* hosts, bool may_rebuild)
         KnownHost* host = &hosts->known[i];
         host->name = device->name;
         host->kind = device->kind;
-        host->signed_build = device->signed_build;
         // (Nothing in the record yet, and an old hosts.cfg level: that stands in.)
         bool old_level = settings_file_get(&hosts->info, key_section(device->key).c_str(), "access") != nullptr;
         if (device->granted != 0 || !old_level)

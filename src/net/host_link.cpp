@@ -178,7 +178,6 @@ void on_ready(Hosts* hosts, const NetClientEvent* event, NetAddress address)
     }
     host->granted = event->caps;
     host->kind = event->host.kind;
-    host->signed_build = event->host_signed;
     write_info(hosts, host);
     found_match_known(hosts);   // (a host just paired on the LAN: answering at the address learnt now)
     // Pairing with a host that already knows us (and we it): it welcomes us

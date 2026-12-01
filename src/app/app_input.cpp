@@ -135,8 +135,8 @@ void send_pad(App* app)
         }
     }
     // The page pad's quick menu button: opens the menu on the press.
-    uint32_t quick = app->web.pad_bits & (WEB_PAD_QUICK_BIT | WEB_PAD_MENU_BIT);
-    if (app->web.active && quick != 0 && (app->input.web_pad_last & (WEB_PAD_QUICK_BIT | WEB_PAD_MENU_BIT)) == 0 &&
+    uint32_t quick = app->web.pad_bits & WEB_PAD_QUICK_BIT;
+    if (app->web.active && quick != 0 && (app->input.web_pad_last & WEB_PAD_QUICK_BIT) == 0 &&
         (app->screen == Screen::gamepad || app->screen == Screen::remote_play))
     {
         open_menu(app);

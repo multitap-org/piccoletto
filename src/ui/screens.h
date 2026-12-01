@@ -20,7 +20,6 @@ enum class NavAction
     devices,       // open / close DEVICES over GAMEPAD or REMOTE PLAY
     edit_layout,   // EDIT LAYOUT on the current pad
     edit_done,     // EDIT LAYOUT's DONE: save the layouts
-    settings,
     touch_controls,   // REMOTE PLAY with a real gamepad: show / hide the touch controls
     measure,          // HOME: speed-test the selected host now
     go_headless,      // REMOTE PLAY: take the game (the host's window hides)

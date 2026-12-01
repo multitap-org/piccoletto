@@ -47,10 +47,9 @@ enum class WebCommand : int32_t
     pair_mode = 19,       // a: 0 PAIR A DEVICE, 1 GENERATE PAIRING CODE (shows a code)
 };
 
-// The page pad's own buttons past the RetroPad's 16 (frontends-common's web/multitap-pad.js: QUICK, MENU):
-// both open the quick menu here.
+// The page pad's own button past the RetroPad's 16 (frontends-common's web/multitap-pad.js: QUICK;
+// its MENU, bit 17, is piccolo's and the page never asks for it): the quick menu.
 constexpr uint32_t WEB_PAD_QUICK_BIT = 1u << 16;
-constexpr uint32_t WEB_PAD_MENU_BIT  = 1u << 17;
 
 constexpr size_t  WEB_SHELL_TEXT       = 512;
 constexpr int32_t WEB_SHELL_QUEUE      = 32;
