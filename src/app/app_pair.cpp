@@ -83,7 +83,7 @@ void pair_update(App* app)
         pair_screen_reset(&app->pair.screen);
         // The card says it for a moment (the list is back under it).
         app->pair.notice_ms = SDL_GetTicks() > 0 ? SDL_GetTicks() : 1;
-        app->pair.notice_title = app->pair.pairing.timed_out ? Str::pair_timed_out : Str::pair_failed;
+        app->pair.notice_title = app->pair.pairing.timed_out ? Str::net_pair_timed_out : Str::net_pair_failed;
         app->pair.notice_reason = app->pair.pairing.timed_out ? HOSTS_NO_TEXT : hosts_pair_failure_text(&app->hosts);
     }
     if (followed == PairingFollowed::code_wrong)
@@ -321,12 +321,12 @@ void pair_example(App* app, PairScreenState* view)
     case 4:
         app->pair.screen.mode = PairMode::device;
         view->step = PairDevicePhase::list;
-        view->notice_title = piccoletto_text(strings, Str::pair_timed_out);
+        view->notice_title = piccoletto_text(strings, Str::net_pair_timed_out);
         break;
     case 5:
         app->pair.screen.mode = PairMode::code;
         view->code_step = PairCodeStep::starting;
-        view->error = piccoletto_text(strings, Str::pair_too_many);
+        view->error = piccoletto_text(strings, Str::net_refused_wrong_code);
         break;
     case 6:
         app->pair.screen.mode = PairMode::code;

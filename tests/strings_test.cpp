@@ -2,7 +2,9 @@
 // tools/strings_check.cpp). Catches drift: a key added to strings.txt but not
 // translated, a translation for a key that no longer exists or whose English
 // changed since (its msgid), a translation whose printf conversions differ
-// from English's, or a character the pixel font can't draw (a box).
+// from English's, or a character the pixel font can't draw (a box). And
+// every key multitap-net gives for words (a refusal, a pairing notice, the
+// wrong code's line) has its entry: piccoletto finds them by key.
 //
 //   piccoletto_strings_test <lang directory> <code>...
 
@@ -12,10 +14,45 @@
 
 #include "host_fs.h"
 #include "localization.h"
+#include "net_client.h"
+#include "net_pair_flow.h"
 #include "piccoletto_strings.h"
 #include "pixel_font.h"
 
 static int g_failures = 0;
+
+static void check_key(const Localization* strings, const char* key, const char* what)
+{
+    if (key[0] == '\0' || localization_find(strings, key) == UINT32_MAX)
+    {
+        std::printf("FAIL: %s: strings.txt has no \"%s\"\n", what, key);
+        g_failures++;
+    }
+}
+
+// The library's keys: every refusal (but none), every notice of both pairing
+// sides (refused with and without unknown_host), the wrong code's line.
+static void check_library_keys(const Localization* strings)
+{
+    static const NetClientRefusal REFUSALS[] = {
+        NetClientRefusal::not_paired,     NetClientRefusal::pairing_closed,     NetClientRefusal::wrong_code,
+        NetClientRefusal::refused,        NetClientRefusal::unknown_host,       NetClientRefusal::connection,
+        NetClientRefusal::beacon_unreachable, NetClientRefusal::host_offline,   NetClientRefusal::no_route,
+        NetClientRefusal::guest_full,     NetClientRefusal::guest_link,         NetClientRefusal::guest_kicked,
+    };
+    for (size_t i = 0; i < sizeof(REFUSALS) / sizeof(REFUSALS[0]); i++)
+    {
+        check_key(strings, net_client_refusal_key(REFUSALS[i]), "a refusal");
+        check_key(strings, net_pair_notice_key(NetPairNotice::refused, REFUSALS[i]), "a pairing refused");
+    }
+    static const NetPairNotice NOTICES[] = {NetPairNotice::timed_out, NetPairNotice::failed, NetPairNotice::refused,
+                                            NetPairNotice::too_many_wrong};
+    for (size_t i = 0; i < sizeof(NOTICES) / sizeof(NOTICES[0]); i++)
+    {
+        check_key(strings, net_pair_notice_key(NOTICES[i], NetClientRefusal::none), "a pairing notice");
+    }
+    check_key(strings, net_pair_wrong_code_key(), "the wrong code's line");
+}
 
 // Every character of `text` has a glyph (line breaks aside).
 static void check_glyphs(const char* text, const char* key, const char* language)
@@ -121,6 +158,7 @@ int main(int argc, char** argv)
     {
         check_glyphs(table[i].english, table[i].key, "en");
     }
+    check_library_keys(&strings);
 
     for (int i = 2; i < argc; i++)
     {

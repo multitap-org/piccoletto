@@ -127,10 +127,6 @@ msgctxt "pair_type_shown_on"
 msgid "TYPE THE CODE SHOWN ON %s"
 msgstr "ESCRIBE EL CÓDIGO QUE MUESTRA %s"
 
-msgctxt "pair_wrong_code"
-msgid "INCORRECT CODE, TYPE THE NEW ONE"
-msgstr "CÓDIGO INCORRECTO, ESCRIBE EL NUEVO"
-
 msgctxt "pair_waiting_for"
 msgid "WAITING FOR %s"
 msgstr "ESPERANDO A %s"
@@ -175,69 +171,73 @@ msgctxt "pair_network_error"
 msgid "NETWORK ERROR"
 msgstr "ERROR DE RED"
 
-msgctxt "pair_timed_out"
-msgid "PAIRING TIMED OUT"
-msgstr "SE AGOTÓ EL TIEMPO PARA VINCULAR"
-
-msgctxt "pair_failed"
-msgid "PAIRING FAILED"
-msgstr "NO SE PUDO VINCULAR"
-
-msgctxt "pair_too_many"
-msgid "TOO MANY WRONG PAIRING ATTEMPTS"
-msgstr "DEMASIADOS INTENTOS FALLIDOS DE VINCULAR"
-
-msgctxt "pair_remove_first"
-msgid "REMOVE THIS PHONE ON IT FIRST"
-msgstr "QUITA ESTE TELÉFONO EN ÉL PRIMERO"
-
 msgctxt "trust_unreadable"
 msgid "PAIRED LIST UNREADABLE: PAIRINGS AREN'T SAVED"
 msgstr "NO SE PUDO LEER LA LISTA DE VINCULADOS: LOS VÍNCULOS NO SE GUARDAN"
 
-msgctxt "refusal_not_paired"
+msgctxt "net_pair_wrong_code"
+msgid "INCORRECT CODE, TYPE THE NEW ONE"
+msgstr "CÓDIGO INCORRECTO, ESCRIBE EL NUEVO"
+
+msgctxt "net_pair_timed_out"
+msgid "PAIRING TIMED OUT"
+msgstr "SE AGOTÓ EL TIEMPO PARA VINCULAR"
+
+msgctxt "net_pair_failed"
+msgid "PAIRING FAILED"
+msgstr "NO SE PUDO VINCULAR"
+
+msgctxt "net_pair_remove_first"
+msgid "REMOVE THIS PHONE ON IT FIRST"
+msgstr "QUITA ESTE TELÉFONO EN ÉL PRIMERO"
+
+msgctxt "net_refused_not_paired"
 msgid "DEVICE UNPAIRED, PAIR AGAIN"
 msgstr "DISPOSITIVO DESVINCULADO, VINCULA DE NUEVO"
 
-msgctxt "refusal_pairing_closed"
+msgctxt "net_refused_pairing_closed"
 msgid "IT ISN'T PAIRING NOW: OPEN PAIRING ON IT FIRST."
-msgstr "NO ESTÁ EMPAREJANDO: ABRE EL EMPAREJAMIENTO EN ÉL PRIMERO."
+msgstr "NO ESTÁ VINCULANDO: ABRE LA VINCULACIÓN EN ÉL PRIMERO."
 
-msgctxt "refusal_refused"
+msgctxt "net_refused_wrong_code"
+msgid "TOO MANY WRONG PAIRING ATTEMPTS"
+msgstr "DEMASIADOS INTENTOS FALLIDOS DE VINCULACIÓN"
+
+msgctxt "net_refused_refused"
 msgid "HOST REFUSED PAIRING REQUEST"
-msgstr "EL ANFITRIÓN RECHAZÓ LA SOLICITUD DE VINCULAR"
+msgstr "EL ANFITRIÓN RECHAZÓ LA SOLICITUD DE VINCULACIÓN"
 
-msgctxt "refusal_unknown_host"
+msgctxt "net_refused_unknown_host"
 msgid "IT ISN'T THE PICCOLO WE PAIRED WITH."
-msgstr "NO ES EL PICCOLO CON EL QUE NOS EMPAREJAMOS."
+msgstr "NO ES EL PICCOLO CON EL QUE NOS VINCULAMOS."
 
-msgctxt "refusal_connection"
+msgctxt "net_refused_connection"
 msgid "COULDN'T CONNECT."
 msgstr "NO SE PUDO CONECTAR."
 
-msgctxt "refusal_beacon_unreachable"
+msgctxt "net_refused_beacon_unreachable"
 msgid "NO ANSWER FROM THE BEACON SERVER."
 msgstr "EL SERVIDOR BEACON NO RESPONDE."
 
-msgctxt "refusal_host_offline"
+msgctxt "net_refused_host_offline"
 msgid "IT ISN'T ONLINE (INTERNET ON THERE?)."
 msgstr "NO ESTÁ EN LÍNEA (¿TIENE INTERNET ACTIVADO?)."
 
-msgctxt "refusal_no_route"
+msgctxt "net_refused_no_route"
 msgid "THE NETWORKS DIDN'T LET US THROUGH."
 msgstr "LAS REDES NO NOS DEJARON PASAR."
 
-msgctxt "refusal_guest_full"
+msgctxt "net_refused_guest_full"
 msgid "SESSION FULL: ALL SEATS ARE TAKEN"
-msgstr "SESIÓN LLENA: TODOS LOS LUGARES ESTÁN OCUPADOS"
+msgstr "SESIÓN LLENA: TODOS LOS PUESTOS ESTÁN OCUPADOS"
 
-msgctxt "refusal_guest_link"
+msgctxt "net_refused_guest_link"
 msgid "THIS SESSION ENDED, OR THE HOST MADE A NEW LINK"
-msgstr "ESTA SESIÓN TERMINÓ, O EL ANFITRIÓN CREÓ UN ENLACE NUEVO"
+msgstr "ESTA SESIÓN TERMINÓ, O EL ANFITRIÓN HIZO UN ENLACE NUEVO"
 
-msgctxt "refusal_guest_kicked"
+msgctxt "net_refused_guest_kicked"
 msgid "THE HOST REMOVED YOU FROM THIS SESSION"
-msgstr "EL ANFITRIÓN TE QUITÓ DE ESTA SESIÓN"
+msgstr "EL ANFITRIÓN TE SACÓ DE ESTA SESIÓN"
 
 msgctxt "guest_host_ended"
 msgid "THE HOST ENDED THE STREAM"

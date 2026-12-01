@@ -50,7 +50,6 @@ pair_paired = PAIRED
 pair_other_device = THE OTHER DEVICE
 pair_granted_on = PERMISSIONS GRANTED ON %s
 pair_type_shown_on = TYPE THE CODE SHOWN ON %s
-pair_wrong_code = INCORRECT CODE, TYPE THE NEW ONE
 pair_waiting_for = WAITING FOR %s
 pair_waiting_minutes = WAITING FOR THE OTHER DEVICE · 5 MIN
 pair_button = PAIR
@@ -62,24 +61,28 @@ pair_send_code = SEND CODE
 pair_close = CLOSE
 pair_share_text = PICCOLETTO PAIRING CODE: %.3s %.3s %.3s. TYPE IT ON THE PICCOLO IN PAIR... > PAIR A DEVICE > ENTER A CODE.
 pair_network_error = NETWORK ERROR
-pair_timed_out = PAIRING TIMED OUT
-pair_failed = PAIRING FAILED
-pair_too_many = TOO MANY WRONG PAIRING ATTEMPTS
-pair_remove_first = REMOVE THIS PHONE ON IT FIRST
 trust_unreadable = PAIRED LIST UNREADABLE: PAIRINGS AREN'T SAVED
 
-# Why a connection or a pairing failed (src/net/host_texts.cpp)
-refusal_not_paired = DEVICE UNPAIRED, PAIR AGAIN
-refusal_pairing_closed = IT ISN'T PAIRING NOW: OPEN PAIRING ON IT FIRST.
-refusal_refused = HOST REFUSED PAIRING REQUEST
-refusal_unknown_host = IT ISN'T THE PICCOLO WE PAIRED WITH.
-refusal_connection = COULDN'T CONNECT.
-refusal_beacon_unreachable = NO ANSWER FROM THE BEACON SERVER.
-refusal_host_offline = IT ISN'T ONLINE (INTERNET ON THERE?).
-refusal_no_route = THE NETWORKS DIDN'T LET US THROUGH.
-refusal_guest_full = SESSION FULL: ALL SEATS ARE TAKEN
-refusal_guest_link = THIS SESSION ENDED, OR THE HOST MADE A NEW LINK
-refusal_guest_kicked = THE HOST REMOVED YOU FROM THIS SESSION
+# Pairing's notices and why a connection or a pairing failed: multitap-net's
+# keys (net_pair_flow.h, net_client_refusal_key), the same as piccolo's, so
+# both apps' words can't drift; piccoletto says PHONE where piccolo says
+# DEVICE (src/net/host_texts.cpp finds them by key).
+net_pair_wrong_code = INCORRECT CODE, TYPE THE NEW ONE
+net_pair_timed_out = PAIRING TIMED OUT
+net_pair_failed = PAIRING FAILED
+net_pair_remove_first = REMOVE THIS PHONE ON IT FIRST
+net_refused_not_paired = DEVICE UNPAIRED, PAIR AGAIN
+net_refused_pairing_closed = IT ISN'T PAIRING NOW: OPEN PAIRING ON IT FIRST.
+net_refused_wrong_code = TOO MANY WRONG PAIRING ATTEMPTS
+net_refused_refused = HOST REFUSED PAIRING REQUEST
+net_refused_unknown_host = IT ISN'T THE PICCOLO WE PAIRED WITH.
+net_refused_connection = COULDN'T CONNECT.
+net_refused_beacon_unreachable = NO ANSWER FROM THE BEACON SERVER.
+net_refused_host_offline = IT ISN'T ONLINE (INTERNET ON THERE?).
+net_refused_no_route = THE NETWORKS DIDN'T LET US THROUGH.
+net_refused_guest_full = SESSION FULL: ALL SEATS ARE TAKEN
+net_refused_guest_link = THIS SESSION ENDED, OR THE HOST MADE A NEW LINK
+net_refused_guest_kicked = THE HOST REMOVED YOU FROM THIS SESSION
 guest_host_ended = THE HOST ENDED THE STREAM
 
 # SETTINGS

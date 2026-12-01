@@ -427,6 +427,10 @@ bool hosts_streaming(const Hosts* hosts);
 // The pads' status: offline, connecting, or ready with the last ping and loss.
 PadLink hosts_pad_link(const Hosts* hosts);
 
+// The words strings.txt has for a key multitap-net gives (net_client_refusal_key,
+// net_pair_try_notice_key...), HOSTS_NO_TEXT for "" or a key it lacks
+// (strings_test checks every one the library gives is there).
+Str hosts_key_text(const char* key);
 // Why a connection or a pairing was refused, for the screens to translate
 // (HOSTS_NO_TEXT for none).
 Str hosts_refusal_text(NetClientRefusal refusal);

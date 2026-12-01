@@ -36,7 +36,7 @@ struct AppPair
     // A failed try's card (PAIRING FAILED / PAIRING TIMED OUT, and why), as
     // piccolo's: shown PAIR_NOTICE_MS from notice_ms while PAIR is back on its list.
     uint64_t    notice_ms = 0;  // 0 = none
-    Str         notice_title = Str::pair_failed;
+    Str         notice_title = Str::net_pair_failed;
     Str         notice_reason = HOSTS_NO_TEXT;
 };
 

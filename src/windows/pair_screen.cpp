@@ -453,7 +453,7 @@ static void draw_device(PairScreen* pair, const TouchUi* ui, const PairScreenSta
     end = draw_code(ui, pair->typed, active, at->left_x, end, column) + 8.0f;
     if (view->wrong)
     {
-        end = text_wrapped(ui, at->left_x + 4.0f, end, column - 4.0f, piccoletto_text(view->strings, Str::pair_wrong_code),
+        end = text_wrapped(ui, at->left_x + 4.0f, end, column - 4.0f, piccoletto_text(view->strings, Str::net_pair_wrong_code),
                            ui->palette.highlight) + 2.0f;
     }
     end = draw_error(ui, view, at->left_x, end, column);

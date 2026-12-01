@@ -168,7 +168,7 @@ void pairing_code_update(Hosts* hosts, double now)
             break;
         case NetAccessEventType::code_expired:
             hosts->code.status = CodeStatus::failed;
-            hosts->code.error = Str::pair_timed_out;
+            hosts->code.error = Str::net_pair_timed_out;
             done = true;
             break;
         case NetAccessEventType::code_ended:
@@ -177,14 +177,14 @@ void pairing_code_update(Hosts* hosts, double now)
             // tries run out after 5, pairing_failed below): it's gone; RETRY
             // shows a new one.
             hosts->code.status = CodeStatus::failed;
-            hosts->code.error = Str::pair_too_many;
+            hosts->code.error = Str::net_refused_wrong_code;
             done = true;
             SDL_Log("Network: our code was ended after too many wrong guesses");
             break;
         case NetAccessEventType::pairing_failed:
             // A device ran out of tries at our code: it is closed, the code
             // stays up for another (piccolo shows its PAIRING FAILED card).
-            hosts->code.notice = Str::pair_too_many;
+            hosts->code.notice = Str::net_refused_wrong_code;
             SDL_Log("Network: a device ran out of tries at our code");
             break;
         case NetAccessEventType::pairing_requested:
