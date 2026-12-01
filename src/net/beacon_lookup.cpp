@@ -51,6 +51,19 @@ void resolve_done(Hosts* hosts)
     resolve->thread = nullptr;
     if (resolve->cancelled)
     {
+        // Nobody wanted it. ENTER A CODE waiting for it: its own lookup now.
+        if (resolve->queued)
+        {
+            resolve->queued = false;
+            if (!resolve_start(hosts, resolve->queued_beacon))
+            {
+                hosts->refusal = NetClientRefusal::beacon_unreachable;
+                if (hosts->pair == PairStatus::busy)
+                {
+                    hosts->pair = PairStatus::failed;
+                }
+            }
+        }
         return;
     }
     NetClient* client = &hosts->net.client;

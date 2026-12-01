@@ -19,6 +19,7 @@ void hosts_disconnect(Hosts* hosts)
         net_client_service_set_stream(&hosts->net, 0);   // stream_stop first; the picture and audio go
         net_client_close(&hosts->net.client);
         hosts->resolve.cancelled = true;   // a lookup still running is dropped when it ends
+        hosts->resolve.queued = false;     // ... and an ENTER A CODE waiting for it with it
         net_client_service_unlock(&hosts->net);
     }
     speed_stop(hosts);

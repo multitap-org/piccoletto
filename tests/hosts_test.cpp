@@ -453,6 +453,25 @@ static NetDeviceInfo device_info(const char* name, NetAppKind kind, NetCaps offe
     return info;
 }
 
+// A beacon lookup that takes as long as the test wants (a DNS lookup can't be
+// interrupted): it ends once `release` is set.
+struct StuckLookup
+{
+    HostsResolve* resolve = nullptr;
+    SDL_AtomicInt release = {};
+};
+
+static int SDLCALL stuck_lookup(void* data)
+{
+    StuckLookup* stuck = static_cast<StuckLookup*>(data);
+    while (SDL_GetAtomicInt(&stuck->release) == 0)
+    {
+        SDL_Delay(1);
+    }
+    SDL_SetAtomicInt(&stuck->resolve->done, 1);
+    return 0;
+}
+
 // The client's state, read under the service's lock.
 static NetClientState client_state(Hosts* hosts)
 {
@@ -1200,7 +1219,27 @@ int main(int argc, char** argv)
     }
     check(!hosts_pair_internet(hosts, "123", beacon_name), "a code that isn't 9 digits doesn't start");
     check(net_access_show_code(access, NET_CAP_GAMEPAD | NET_CAP_STREAM, code), "the host shows a code");
-    check(hosts_pair_internet(hosts, code, beacon_name), "the phone's user types it");
+    // A lookup of the beacon that CANCEL left is still running (DNS can't
+    // be stopped; here a thread that ends when told): ENTER A CODE isn't
+    // refused, it waits for that one and then pairs.
+    StuckLookup stuck;
+    stuck.resolve = &hosts->resolve;
+    SDL_SetAtomicInt(&hosts->resolve.done, 0);
+    hosts->resolve.cancelled = true;
+    hosts->resolve.thread = SDL_CreateThread(stuck_lookup, "stuck lookup", &stuck);
+    Pairing typing;
+    typing.beacon = beacon_name;
+    pairing_reset(&typing);
+    pairing_start_with_code(&typing);
+    pairing_submit_code(&typing, hosts, code);
+    check(typing.entered && hosts->pair == PairStatus::busy && hosts->resolve.queued,
+          "the phone's user types it while a left lookup still runs: it waits, it isn't refused");
+    for (int32_t i = 0; i < 20; i++)
+    {
+        pump_once(&pump);
+    }
+    check(hosts->pair == PairStatus::busy && hosts->resolve.queued, "... until that lookup ends");
+    SDL_SetAtomicInt(&stuck.release, 1);
     end = now_seconds() + 10.0;
     while (now_seconds() < end && hosts->pair == PairStatus::busy)
     {

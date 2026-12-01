@@ -140,6 +140,10 @@ struct HostsResolve
     NetAddress    servers[NET_BEACON_MAX_SERVERS];
     uint32_t      count = 0;
     bool          cancelled = false;        // nobody wants it any more: dropped when it ends
+    // ENTER A CODE while a cancelled lookup still runs (DNS can't be
+    // interrupted): its lookup starts when that one ends (pairing, code set).
+    bool          queued = false;
+    std::string   queued_beacon;
     bool          pairing = false;          // else connecting to `index`
     char          code[NET_PAIR_CODE_DIGITS + 1] = {};   // pairing: ours
     int32_t       index = -1;               // connecting: the known host (HOSTS_GUEST: the guest link)
@@ -311,7 +315,8 @@ bool hosts_pair(Hosts* hosts, NetAddress address);
 bool hosts_pair_enter(Hosts* hosts, const char* code);
 // ENTER A CODE: the code a device elsewhere shows (GENERATE PAIRING CODE
 // there), met in its pairing room on `beacon` ("" = the default). A wrong code
-// sets pair_code_needed with pair_retry (type it again).
+// sets pair_code_needed with pair_retry (type it again). A beacon lookup
+// left by CANCEL that hasn't ended yet doesn't refuse it: this one waits for it.
 bool hosts_pair_internet(Hosts* hosts, const char* code, const char* beacon);
 // GENERATE PAIRING CODE: shows a new code on `beacon` ("" = the default) for
 // 5 minutes (hosts->code, hosts->code_digits). False if it can't (networking

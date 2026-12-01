@@ -50,9 +50,19 @@ static bool pair_enter_locked(Hosts* hosts, const char* code)
     return true;
 }
 
+// ENTER A CODE can't start now: the connection is still in use (closing),
+// or a lookup someone still wants is running. A lookup that was left
+// (CANCEL) doesn't count: it can't be stopped (DNS), so the new one waits
+// for it (pair_internet_locked queues it).
+static bool code_pairing_blocked(const Hosts* hosts)
+{
+    return hosts->net.client.state != NetClientState::idle ||
+           (hosts->resolve.thread != nullptr && !hosts->resolve.cancelled);
+}
+
 static bool pair_internet_locked(Hosts* hosts, const char* code, const char* beacon)
 {
-    if (!hosts->ok || client_busy(hosts) || code == nullptr || !net_pair_code_valid(code))
+    if (!hosts->ok || code_pairing_blocked(hosts) || code == nullptr || !net_pair_code_valid(code))
     {
         return false;
     }
@@ -60,8 +70,14 @@ static bool pair_internet_locked(Hosts* hosts, const char* code, const char* bea
     use_beacon(hosts, name);
     if (hosts->lan)
     {
-        // Its addresses first (hosts_update pairs once they're found).
-        if (!resolve_start(hosts, name))
+        // Its addresses first (hosts_update pairs once they're found);
+        // after the left lookup ends, when one still runs.
+        if (hosts->resolve.thread != nullptr)
+        {
+            hosts->resolve.queued = true;
+            hosts->resolve.queued_beacon = name;
+        }
+        else if (!resolve_start(hosts, name))
         {
             return false;
         }
@@ -428,8 +444,12 @@ void pairing_submit_code(Pairing* pairing, Hosts* hosts, const char* typed)
     {
         // The last connection is still closing (CANCEL, then ENTER A CODE at
         // once): not a failure of the beacon, so nothing is blamed on it. The
-        // code stays typed and the next tap goes through.
-        if (client_busy(hosts))
+        // code stays typed and the next tap goes through. (A lookup CANCEL
+        // left isn't that: the pairing waits for it.)
+        net_client_service_lock(&hosts->net);
+        bool blocked = code_pairing_blocked(hosts);
+        net_client_service_unlock(&hosts->net);
+        if (blocked)
         {
             SDL_Log("Pairing: the last connection is still closing, try again");
             return;
