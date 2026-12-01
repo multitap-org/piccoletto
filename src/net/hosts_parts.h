@@ -28,7 +28,7 @@ constexpr size_t PAIR_HOST_TEXT    = 64;    // a typed address
 
 // Speed test (net_probe --speedtest's steps): one second per rate, rising
 // until the loss passes 2%, down then up. A report that doesn't come within
-// a few seconds ends the test (the host may be busy with another).
+// a few seconds ends that direction as a rate too high (see speed_update).
 static const uint32_t SPEED_RATES_KBPS[] = {5000, 10000, 20000, 50000, 100000, 200000};
 constexpr uint32_t SPEED_RATE_COUNT = sizeof(SPEED_RATES_KBPS) / sizeof(SPEED_RATES_KBPS[0]);
 constexpr uint32_t SPEED_TEST_MS    = 1000;

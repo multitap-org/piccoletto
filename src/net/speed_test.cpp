@@ -201,10 +201,22 @@ void speed_update(Hosts* hosts)
             net_speed_sender_sent(&speed->sender, size);
         }
     }
+    // A report that never comes: that rate didn't get through. At a high
+    // rate the flood fills the connection's event queue between two frames
+    // (net_client_service: NET_CLIENT_SERVICE_QUEUE), which drops the report
+    // with the data; or the host is busy with another test and doesn't
+    // answer. Either way that direction ends there, as at a loss over 2%,
+    // and the test goes on: the rates that did get through are data. (A host
+    // that answers nothing ends with nothing measured: no data, not saved.)
     if (speed->waiting && net_seconds() - speed->asked_at > SPEED_REPORT_WAIT_SECONDS)
     {
-        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Network: no speed report from the host; test stopped");
-        speed_finish(hosts, false);
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Network: no speed report from the host at %.0f Mbit/s %s; that direction ends",
+                    SPEED_RATES_KBPS[speed->step] / 1000.0, speed->direction == NetSpeedDirection::down ? "down" : "up");
+        speed->waiting = false;
+        speed->receiver.active = false;
+        speed->sender.active = false;
+        speed->step = SPEED_RATE_COUNT;
+        speed_next(hosts);
     }
 }
 
