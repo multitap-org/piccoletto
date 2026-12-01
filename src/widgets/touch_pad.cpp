@@ -26,7 +26,7 @@ void touch_pad_load(TouchPad* pad, const char* settings_folder)
     std::string folder = settings_folder;
     pad->path = folder + "/touch_layouts.cfg";
     std::string old_path = folder + "/layouts.cfg";
-    if (!host_fs_exists(pad->path.c_str()) && host_fs_exists(old_path.c_str()))
+    if (host_fs_access(pad->path.c_str()) == HostFsAccess::missing && host_fs_exists(old_path.c_str()))
     {
         if (host_fs_rename(old_path.c_str(), pad->path.c_str()))
         {
@@ -37,7 +37,10 @@ void touch_pad_load(TouchPad* pad, const char* settings_folder)
             pad->path = old_path;
         }
     }
-    pad->unreadable = !settings_file_load(&pad->file, pad->path.c_str());
+    // There but unreadable (host_fs_access: also a folder that can't be
+    // entered) must never look new and be saved over.
+    pad->unreadable = host_fs_access(pad->path.c_str()) == HostFsAccess::unreadable ||
+                      !settings_file_load(&pad->file, pad->path.c_str());
     pad_layouts_load_file(&pad->layouts, &pad->file);
 }
 

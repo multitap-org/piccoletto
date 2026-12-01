@@ -14,13 +14,19 @@
 #include "remote_stream.h"
 #include "speed_test.h"
 
+#include "host_fs.h"
+
 // --- Start and end ----------------------------------------------------------
 
 bool hosts_create(Hosts* hosts, const char* settings_folder, const NetDeviceInfo* info)
 {
     std::string dir = settings_folder;
     hosts->known.info_path = dir + "/hosts.cfg";
-    hosts->known.info_unreadable = !settings_file_load(&hosts->known.info, hosts->known.info_path.c_str());
+    // There but unreadable (hosts-common's host_fs_access: also a folder that
+    // can't be entered, which settings_file_load would take for "no file")
+    // must never look new and be saved over.
+    hosts->known.info_unreadable = host_fs_access(hosts->known.info_path.c_str()) == HostFsAccess::unreadable ||
+                                   !settings_file_load(&hosts->known.info, hosts->known.info_path.c_str());
     if (!net_init())
     {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Network: can't start; pairing and playing are off");

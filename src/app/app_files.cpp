@@ -61,9 +61,9 @@ static void move_old_settings(const std::string& root, std::string* used_root)
 {
     *used_root = root;
     std::string settings = root + "/settings";
-    if (host_fs_exists(settings.c_str()))
+    if (host_fs_access(settings.c_str()) != HostFsAccess::missing)
     {
-        return;
+        return;   // there (even unreadable: never copied over)
     }
     std::string old;
     if (!old_root(&old) || old == root)
@@ -143,7 +143,12 @@ void load_files(App* app)
 {
     if (!app->files.settings_path.empty())
     {
-        app->files.settings_unreadable = !settings_file_load(&app->files.settings_file, app->files.settings_path.c_str());
+        // There but unreadable (host_fs_access: also a folder that can't be
+        // entered, which settings_file_load would take for "no file") must
+        // never look new and be saved over.
+        const char* path = app->files.settings_path.c_str();
+        app->files.settings_unreadable = host_fs_access(path) == HostFsAccess::unreadable ||
+                                         !settings_file_load(&app->files.settings_file, path);
     }
     piccoletto_settings_load(&app->settings, &app->files.settings_file);
     touch_pad_load(&app->screens.touch_pad, app->files.settings_folder.c_str());
