@@ -57,10 +57,10 @@ void beacon_lookup_done(Hosts* hosts)
             resolve->queued = false;
             if (!beacon_lookup_start(hosts, resolve->queued_beacon))
             {
-                hosts->refusal = NetClientRefusal::beacon_unreachable;
-                if (hosts->pair == PairStatus::busy)
+                hosts->link.refusal = NetClientRefusal::beacon_unreachable;
+                if (hosts->pair.status == PairStatus::busy)
                 {
-                    hosts->pair = PairStatus::failed;
+                    hosts->pair.status = PairStatus::failed;
                 }
             }
         }
@@ -74,8 +74,8 @@ void beacon_lookup_done(Hosts* hosts)
     }
     else if (resolve->index == HOSTS_GUEST)
     {
-        started = hosts->has_guest &&
-                  net_client_join_guest(client, &hosts->guest_link, resolve->servers, resolve->count);
+        started = hosts->guest.set &&
+                  net_client_join_guest(client, &hosts->guest.link, resolve->servers, resolve->count);
     }
     else
     {
@@ -88,14 +88,14 @@ void beacon_lookup_done(Hosts* hosts)
     {
         return;
     }
-    hosts->refusal = NetClientRefusal::beacon_unreachable;
-    if (resolve->pairing && hosts->pair == PairStatus::busy)
+    hosts->link.refusal = NetClientRefusal::beacon_unreachable;
+    if (resolve->pairing && hosts->pair.status == PairStatus::busy)
     {
-        hosts->pair = PairStatus::failed;
+        hosts->pair.status = PairStatus::failed;
     }
-    if (!resolve->pairing && hosts->link == LinkStatus::connecting)
+    if (!resolve->pairing && hosts->link.status == LinkStatus::connecting)
     {
-        hosts->link = LinkStatus::failed;
+        hosts->link.status = LinkStatus::failed;
         hosts->measure_wanted = false;
         hosts->measure_only = false;
     }

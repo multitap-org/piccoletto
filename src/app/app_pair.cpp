@@ -1,4 +1,4 @@
-// PAIR's glue: what its screen shows (from hosts.pair and hosts.code), what
+// PAIR's glue: what its screen shows (from hosts.pair.status and hosts.code.status), what
 // its taps do, the example steps for testing, SEND CODE.
 
 #include "app_pair.h"
@@ -95,54 +95,54 @@ void pair_view(App* app, PairView* view, PairLists* lists)
     view->found_kinds = lists->kinds;
     view->found_count = lists->count;
     view->busy_device = app->pair.pairing.step == PairStep::typing;
-    view->busy_code = hosts->code == CodeStatus::showing || hosts->code == CodeStatus::chosen;
+    view->busy_code = hosts->code.status == CodeStatus::showing || hosts->code.status == CodeStatus::chosen;
     if (!hosts->ok)
     {
         view->error = "NO NETWORK";
     }
-    else if (hosts->pair == PairStatus::failed)
+    else if (hosts->pair.status == PairStatus::failed)
     {
         view->error = hosts_pair_failure_text(hosts);
     }
     view->host_name = app->pair.pairing.name.c_str();
     // On this network the device pops its code up first; ENTER A CODE types
     // first (and again after a wrong one).
-    view->code_ready = hosts->pair_code_needed || (app->pair.pairing.internet && hosts->pair != PairStatus::busy);
-    view->checking = app->pair.pairing.entered && hosts->pair == PairStatus::busy && !hosts->pair_code_needed;
-    view->wrong = hosts->pair_code_needed && hosts->pair_retry;
+    view->code_ready = hosts->pair.code_needed || (app->pair.pairing.internet && hosts->pair.status != PairStatus::busy);
+    view->checking = app->pair.pairing.entered && hosts->pair.status == PairStatus::busy && !hosts->pair.code_needed;
+    view->wrong = hosts->pair.code_needed && hosts->pair.retry;
     int32_t paired = pairing_host_index(&app->pair.pairing, hosts);
     if (app->pair.pairing.step == PairStep::done && paired >= 0)
     {
-        const KnownHost* host = &hosts->known[static_cast<size_t>(paired)];
+        const KnownHost* host = &hosts->known.list[static_cast<size_t>(paired)];
         caps_label(host->granted, &app->pair.granted);
         view->done_name = host->name.c_str();
         view->done_kind = kind_label(host->kind);
         view->done_granted = app->pair.granted.c_str();
     }
     // GENERATE PAIRING CODE.
-    switch (hosts->code)
+    switch (hosts->code.status)
     {
     case CodeStatus::idle:
         view->code_step = PairCodeStep::starting;
         break;
     case CodeStatus::failed:
         view->code_step = PairCodeStep::starting;
-        view->error = hosts->code_error;
+        view->error = hosts->code.error;
         break;
     case CodeStatus::showing:
         view->code_step = PairCodeStep::showing;
-        view->shown_code = hosts->code_digits;
+        view->shown_code = hosts->code.digits;
         break;
     case CodeStatus::chosen:
     case CodeStatus::paired:
-        view->code_step = hosts->code == CodeStatus::chosen ? PairCodeStep::chosen : PairCodeStep::done;
-        caps_label(hosts->code_granted, &app->pair.granted);
-        view->done_name = hosts->code_host.c_str();
-        view->done_kind = kind_label(hosts->code_kind);
+        view->code_step = hosts->code.status == CodeStatus::chosen ? PairCodeStep::chosen : PairCodeStep::done;
+        caps_label(hosts->code.granted, &app->pair.granted);
+        view->done_name = hosts->code.host.c_str();
+        view->done_kind = kind_label(hosts->code.kind);
         view->done_granted = app->pair.granted.c_str();
         break;
     }
-    if (app->pair.screen.mode == PairMode::code && hosts->code != CodeStatus::failed && hosts->ok)
+    if (app->pair.screen.mode == PairMode::code && hosts->code.status != CodeStatus::failed && hosts->ok)
     {
         view->error = "";
     }
@@ -204,7 +204,7 @@ NavAction pair_tap(App* app, PairTap tap, int32_t found_count)
         pair_device_reset(app);
         break;
     case PairTap::send_code:
-        send_code(hosts->code_digits);
+        send_code(hosts->code.digits);
         break;
     case PairTap::retry:
         hosts_show_code(hosts, app->pair.pairing.beacon.c_str());
@@ -215,9 +215,9 @@ NavAction pair_tap(App* app, PairTap tap, int32_t found_count)
         if (app->pair.screen.mode == PairMode::code)
         {
             // The device that typed our code, by its key (the list may have moved).
-            for (size_t i = 0; i < hosts->known.size(); i++)
+            for (size_t i = 0; i < hosts->known.list.size(); i++)
             {
-                if (std::memcmp(hosts->known[i].key, hosts->code_key, NET_KEY_SIZE) == 0)
+                if (std::memcmp(hosts->known.list[i].key, hosts->code.key, NET_KEY_SIZE) == 0)
                 {
                     index = static_cast<int32_t>(i);
                 }

@@ -90,7 +90,7 @@ void update_stream(App* app)
         double seconds = app->stream.sampled > 0.0 ? now - app->stream.sampled : 1.0;
         bool continued = stats.frames >= app->stream.last.frames;   // not restarted since
         PadLink* rates = &app->stream.rates;
-        rates->streaming = app->hosts.link == LinkStatus::ready && continued;
+        rates->streaming = app->hosts.link.status == LinkStatus::ready && continued;
         rates->fps = continued ? static_cast<uint32_t>((stats.frames - app->stream.last.frames) / seconds + 0.5) : 0;
         rates->kbps = continued ? static_cast<uint32_t>(static_cast<double>(stats.bytes - app->stream.last.bytes) * 8.0 /
                                                         seconds / 1000.0)
@@ -114,11 +114,11 @@ void update_stream(App* app)
         stream->status = nullptr;
         return;
     }
-    if (app->testing && app->hosts.link != LinkStatus::ready)
+    if (app->testing && app->hosts.link.status != LinkStatus::ready)
     {
         stream->status = nullptr;   // --screen without a host: the placeholder
     }
-    else if (app->hosts.link != LinkStatus::ready)
+    else if (app->hosts.link.status != LinkStatus::ready)
     {
         stream->status = "CONNECTING…";
     }
@@ -146,7 +146,7 @@ PadLink current_link(App* app)
         link.kbps = app->stream.rates.kbps;
         link.lost = app->stream.rates.lost;
         link.audio_gaps = app->stream.rates.audio_gaps;
-        link.headless = app->hosts.headless_on && app->hosts.headless_yours;
+        link.headless = app->hosts.stream.headless_on && app->hosts.stream.headless_yours;
         NetStreamTuning tuning;
         if (hosts_stream_tuning_result(&app->hosts, &tuning))
         {

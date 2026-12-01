@@ -1,6 +1,6 @@
 #pragma once
 
-// PAIR's glue: what its screen shows (from hosts.pair and hosts.code), what
+// PAIR's glue: what its screen shows (from hosts.pair.status and hosts.code.status), what
 // its taps do, the example steps for testing, SEND CODE.
 // (app_pair.cpp; each function's comment is at its definition.)
 
@@ -8,9 +8,9 @@
 
 struct App;
 
-// PAIR (Andrés, 2026-11-25; pair_screen.h): PAIR A DEVICE follows hosts.pair
+// PAIR (Andrés, 2026-11-25; pair_screen.h): PAIR A DEVICE follows hosts.pair.status
 // through its Pairing (pair_update, once a frame while PAIR is open),
-// GENERATE PAIRING CODE hosts.code. pair_view is what is shown (drawn here,
+// GENERATE PAIRING CODE hosts.code.status. pair_view is what is shown (drawn here,
 // or by the page in the browser: web_shell.h); pair_tap does what a tap (or
 // the page) asked.
 struct PairLists

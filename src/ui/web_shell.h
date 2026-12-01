@@ -26,7 +26,7 @@ enum class WebCommand : int32_t
     // select, forget, measure and move_device act on an index into a list the
     // page read from its last poll, which may have changed: their `text` is the
     // name the page saw at that index and the app refuses when it differs.
-    select = 1,           // a: HOME's selected host (index in hosts.known), text: its name
+    select = 1,           // a: HOME's selected host (index in hosts.known.list), text: its name
     menu = 2,             // a: 1 opens the quick menu, 0 closes it
     pair_enter = 3,       // text: the code typed (PAIR A DEVICE; in a browser ENTER A CODE at once)
     pair_cancel = 4,      // PAIR's CANCEL

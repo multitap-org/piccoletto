@@ -146,12 +146,12 @@ void send_pad(App* app)
     // START is tapped for it (START joins on piccolo). Once per connection;
     // leaving (HOME) closes it and the host unplugs the pad.
     const Hosts* hosts = &app->hosts;
-    if (hosts->link != LinkStatus::ready)
+    if (hosts->link.status != LinkStatus::ready)
     {
         app->input.join_sent = false;
         app->input.start_frames = 0;
     }
-    else if (playing && hosts->controllers_known && hosts->pad_port < 0 && !app->input.join_sent)
+    else if (playing && hosts->ports.controllers_known && hosts->ports.pad_port < 0 && !app->input.join_sent)
     {
         app->input.join_sent = true;
         app->input.start_frames = JOIN_START_FRAMES;

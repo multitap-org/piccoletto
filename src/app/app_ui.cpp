@@ -82,10 +82,10 @@ static void draw_watch_card(App* app)
 {
     const char* title = nullptr;
     const char* line = nullptr;
-    bool failed = guest_mode(app) && app->hosts.link == LinkStatus::failed;
+    bool failed = guest_mode(app) && app->hosts.link.status == LinkStatus::failed;
     if (!guest_mode(app))
     {
-        if (!watch_only(app) || (app->hosts.link != LinkStatus::ready && !app->testing))
+        if (!watch_only(app) || (app->hosts.link.status != LinkStatus::ready && !app->testing))
         {
             app->screens.guest_ready_at = 0;
             return;
@@ -103,11 +103,11 @@ static void draw_watch_card(App* app)
     }
     else if (failed)
     {
-        title = app->hosts.guest_ended ? "STREAM ENDED"
-                : app->hosts.refusal == NetClientRefusal::guest_full ? "SESSION FULL" : "COULDN'T JOIN";
+        title = app->hosts.guest.ended ? "STREAM ENDED"
+                : app->hosts.link.refusal == NetClientRefusal::guest_full ? "SESSION FULL" : "COULDN'T JOIN";
         line = hosts_failure_text(&app->hosts);
     }
-    else if (app->hosts.link != LinkStatus::ready)
+    else if (app->hosts.link.status != LinkStatus::ready)
     {
         title = "JOINING";
         line = "CONNECTING TO THE HOST...";
@@ -119,8 +119,8 @@ static void draw_watch_card(App* app)
         {
             app->screens.guest_ready_at = SDL_GetTicks();
         }
-        bool play = app->hosts.guest_level == NetGuestLevel::play;
-        bool port = app->hosts.guest_port != NET_GUEST_NO_PORT;
+        bool play = app->hosts.guest.level == NetGuestLevel::play;
+        bool port = app->hosts.guest.port != NET_GUEST_NO_PORT;
         // Shown 4 s after joining, and again whenever it changes.
         uint32_t what = play ? (port ? 2u : 1u) : 0u;
         if (what != app->screens.guest_shown_what)
@@ -199,10 +199,10 @@ static void draw_watch_card(App* app)
 static std::vector<NetDevice>* ports_list(App* app, bool* known)
 {
     std::vector<NetDevice>* example = &app->screens.example_devices;
-    if (!(app->testing && app->hosts.link != LinkStatus::ready))
+    if (!(app->testing && app->hosts.link.status != LinkStatus::ready))
     {
-        *known = app->hosts.devices_known;
-        return &app->hosts.devices;
+        *known = app->hosts.ports.devices_known;
+        return &app->hosts.ports.devices;
     }
     if (example->empty())
     {
@@ -260,9 +260,9 @@ static void apply_taps(App* app, const ScreenTaps* taps)
         app->screens.example_devices[static_cast<size_t>(taps->move.index)].ports =
             static_cast<uint8_t>(taps->move.port < 0 ? 0u : 1u << taps->move.port);
     }
-    else if (taps->move.move && taps->move.index >= 0 && taps->move.index < static_cast<int32_t>(app->hosts.devices.size()))
+    else if (taps->move.move && taps->move.index >= 0 && taps->move.index < static_cast<int32_t>(app->hosts.ports.devices.size()))
     {
-        hosts_move_device(&app->hosts, &app->hosts.devices[static_cast<size_t>(taps->move.index)], taps->move.port);
+        hosts_move_device(&app->hosts, &app->hosts.ports.devices[static_cast<size_t>(taps->move.index)], taps->move.port);
     }
     if (taps->answer != ShaderCheckChoice::none)
     {
@@ -396,18 +396,18 @@ void draw_screen(App* app)
         QuickMenuInput input;
         input.current = app->screen;
         input.host = selected_host(app);
-        input.online = app->hosts.link == LinkStatus::ready;
+        input.online = app->hosts.link.status == LinkStatus::ready;
         input.other_mode = mode_offered(app, app->screen == Screen::remote_play ? Screen::gamepad : Screen::remote_play);
         input.devices = selected_full_access(app);
         input.touch_toggle = app->screen == Screen::remote_play && gamepad_connected && !watch_only(app);
         input.touch_shown = show_touch;
         if (app->screen == Screen::remote_play && hosts_streaming(&app->hosts))
         {
-            if (!app->hosts.headless_on)
+            if (!app->hosts.stream.headless_on)
             {
                 input.headless = HeadlessItem::go;
             }
-            else if (app->hosts.headless_yours)
+            else if (app->hosts.stream.headless_yours)
             {
                 input.headless = HeadlessItem::give_back;
             }

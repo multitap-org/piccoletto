@@ -11,11 +11,11 @@
 // The host being measured, found by its key; nullptr once it left the list.
 static KnownHost* speed_host(Hosts* hosts)
 {
-    for (size_t i = 0; i < hosts->known.size(); i++)
+    for (size_t i = 0; i < hosts->known.list.size(); i++)
     {
-        if (std::memcmp(hosts->known[i].key, hosts->speed.key, NET_KEY_SIZE) == 0)
+        if (std::memcmp(hosts->known.list[i].key, hosts->speed.key, NET_KEY_SIZE) == 0)
         {
-            return &hosts->known[i];
+            return &hosts->known.list[i];
         }
     }
     return nullptr;
@@ -110,12 +110,12 @@ static void speed_next(Hosts* hosts)
 void speed_test_start(Hosts* hosts)
 {
     hosts->speed = HostsSpeedTest{};
-    if (hosts->linked < 0 || hosts->linked >= static_cast<int32_t>(hosts->known.size()))
+    if (hosts->link.linked < 0 || hosts->link.linked >= static_cast<int32_t>(hosts->known.list.size()))
     {
         return;
     }
     hosts->speed.running = true;
-    std::memcpy(hosts->speed.key, hosts->known[static_cast<size_t>(hosts->linked)].key, NET_KEY_SIZE);
+    std::memcpy(hosts->speed.key, hosts->known.list[static_cast<size_t>(hosts->link.linked)].key, NET_KEY_SIZE);
     speed_next(hosts);
 }
 
@@ -224,11 +224,11 @@ void speed_test_update(Hosts* hosts)
 
 static bool measure_locked(Hosts* hosts, int32_t index)
 {
-    if (!hosts->ok || index < 0 || index >= static_cast<int32_t>(hosts->known.size()))
+    if (!hosts->ok || index < 0 || index >= static_cast<int32_t>(hosts->known.list.size()))
     {
         return false;
     }
-    if (hosts->link == LinkStatus::ready && hosts->linked == index)
+    if (hosts->link.status == LinkStatus::ready && hosts->link.linked == index)
     {
         if (!hosts->speed.running)
         {
@@ -236,8 +236,8 @@ static bool measure_locked(Hosts* hosts, int32_t index)
         }
         return true;
     }
-    if (hosts->link == LinkStatus::connecting || hosts->link == LinkStatus::ready ||
-        hosts->pending_unpair >= 0)
+    if (hosts->link.status == LinkStatus::connecting || hosts->link.status == LinkStatus::ready ||
+        hosts->link.pending_unpair >= 0)
     {
         return false;
     }
@@ -260,9 +260,9 @@ bool hosts_measure(Hosts* hosts, int32_t index)
 
 bool hosts_measuring(const Hosts* hosts, int32_t index)
 {
-    if (hosts->linked != index)
+    if (hosts->link.linked != index)
     {
         return false;
     }
-    return hosts->speed.running || (hosts->link == LinkStatus::connecting && hosts->measure_wanted);
+    return hosts->speed.running || (hosts->link.status == LinkStatus::connecting && hosts->measure_wanted);
 }

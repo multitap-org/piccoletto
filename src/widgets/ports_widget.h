@@ -10,7 +10,7 @@
 //   BOARD  DEVICES (SETTINGS granted, from the quick menu): tap a device to pick it,
 //          tap another port to move it there (device_port), DONE closes.
 //
-// The list is the host's (hosts->devices): only controllers that joined a
+// The list is the host's (hosts->ports.devices): only controllers that joined a
 // port. This phone's pads are marked, with this link's ping.
 
 #include <cstdint>

@@ -92,7 +92,7 @@ void go_to(App* app, Screen screen)
         pair_screen_reset(&app->pair.screen);
         app->pair.screen.mode = PairMode::device;
         pairing_reset(&app->pair.pairing);
-        app->hosts.pair = PairStatus::idle;   // an old failure isn't this visit's
+        app->hosts.pair.status = PairStatus::idle;   // an old failure isn't this visit's
     }
     if (!mode)
     {

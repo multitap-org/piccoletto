@@ -7,8 +7,8 @@
 
 static void send_pad_locked(Hosts* hosts, const RetroPad* pad)
 {
-    if (!hosts->ok || hosts->link != LinkStatus::ready ||
-        (hosts->linked == HOSTS_GUEST && hosts->guest_level != NetGuestLevel::play))
+    if (!hosts->ok || hosts->link.status != LinkStatus::ready ||
+        (hosts->link.linked == HOSTS_GUEST && hosts->guest.level != NetGuestLevel::play))
     {
         return;   // a guest that only watches has no pad there
     }
@@ -20,7 +20,7 @@ static void send_pad_locked(Hosts* hosts, const RetroPad* pad)
         state.analog[stick][1] = pad->analog[stick][1];
     }
     uint8_t packet[NET_INPUT_MAX_PACKET];
-    size_t size = net_input_push_retropad(&hosts->pad_sender, 0, &state, packet, sizeof(packet));
+    size_t size = net_input_push_retropad(&hosts->ports.pad_sender, 0, &state, packet, sizeof(packet));
     if (size > 0)
     {
         net_client_send(&hosts->net.client, NetChannel::input, packet, size);
@@ -36,7 +36,7 @@ void hosts_send_pad(Hosts* hosts, const RetroPad* pad)
 
 int32_t hosts_pad_port(const Hosts* hosts)
 {
-    return hosts->link == LinkStatus::ready && hosts->pad_port >= 0 ? hosts->pad_port + 1 : 0;
+    return hosts->link.status == LinkStatus::ready && hosts->ports.pad_port >= 0 ? hosts->ports.pad_port + 1 : 0;
 }
 
 // --- DEVICES ----------------------------------------------------------------
@@ -45,12 +45,12 @@ int32_t hosts_pad_port(const Hosts* hosts)
 // granted (DEVICES moves them), devices_watch without (the ports' tabs, read only).
 void host_ports_request(Hosts* hosts)
 {
-    if (!hosts->devices_wanted || hosts->link != LinkStatus::ready || hosts->linked < 0 ||
-        hosts->linked >= static_cast<int32_t>(hosts->known.size()))
+    if (!hosts->ports.devices_wanted || hosts->link.status != LinkStatus::ready || hosts->link.linked < 0 ||
+        hosts->link.linked >= static_cast<int32_t>(hosts->known.list.size()))
     {
         return;   // a guest has no DEVICES
     }
-    bool full = (hosts->known[static_cast<size_t>(hosts->linked)].granted & NET_CAP_SETTINGS) != 0;
+    bool full = (hosts->known.list[static_cast<size_t>(hosts->link.linked)].granted & NET_CAP_SETTINGS) != 0;
     uint8_t message[16];
     size_t size = full ? net_settings_write_devices_request(message, sizeof(message), hosts->next_request++)
                        : net_settings_write_devices_watch(message, sizeof(message), hosts->next_request++);
@@ -62,7 +62,7 @@ void host_ports_request(Hosts* hosts)
 
 void hosts_request_devices(Hosts* hosts)
 {
-    hosts->devices_wanted = true;
+    hosts->ports.devices_wanted = true;
     if (hosts->ok)
     {
         net_client_service_lock(&hosts->net);
@@ -73,7 +73,7 @@ void hosts_request_devices(Hosts* hosts)
 
 void hosts_move_device(Hosts* hosts, const NetDevice* device, int8_t port)
 {
-    if (!hosts->ok || hosts->link != LinkStatus::ready)
+    if (!hosts->ok || hosts->link.status != LinkStatus::ready)
     {
         return;
     }

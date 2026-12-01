@@ -44,13 +44,13 @@ struct PairPick
 struct Pairing
 {
     PairPick    pick;                          // the list's selection, by what it is (pairing_pick_at)
-    PairStatus  last     = PairStatus::idle;   // hosts.pair at the last follow (a failure goes back to the list)
+    PairStatus  last     = PairStatus::idle;   // hosts.pair.status at the last follow (a failure goes back to the list)
     PairStep    step     = PairStep::list;
     bool        internet = false;              // typing: ENTER A CODE (else a device on this network)
     bool        entered  = false;              // typing: the code went out (checking it)
     std::string name;                          // typing: the device picked ("" = THE OTHER DEVICE)
     bool        has_host = false;              // done: the new host is known (host_key)
-    uint8_t     host_key[NET_KEY_SIZE] = {};   // done: the new host, by its key (a place in hosts.known
+    uint8_t     host_key[NET_KEY_SIZE] = {};   // done: the new host, by its key (a place in hosts.known.list
                                                // moves when the list does: pairing_host_index)
     std::string beacon;                        // ENTER A CODE and GENERATE PAIRING CODE go through it
                                                // ("" = the default; a link's)

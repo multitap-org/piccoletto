@@ -85,9 +85,9 @@ static bool app_frame(void* data)
     // The modes need the host (Andrés): when the connection drops, or
     // can't be made, back to HOME.
     bool in_mode = app->screen == Screen::gamepad || app->screen == Screen::remote_play;
-    if (in_mode && app->hosts.link == LinkStatus::failed && !app->testing && !guest_mode(app))
+    if (in_mode && app->hosts.link.status == LinkStatus::failed && !app->testing && !guest_mode(app))
     {
-        SDL_Log("Network: lost %s (%s): HOME", selected_host(app), hosts_refusal_text(app->hosts.refusal));
+        SDL_Log("Network: lost %s (%s): HOME", selected_host(app), hosts_refusal_text(app->hosts.link.refusal));
         go_to(app, Screen::home);
     }
     // The host took REMOTE PLAY away while it plays (the caps event; the

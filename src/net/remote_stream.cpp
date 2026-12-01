@@ -8,12 +8,12 @@
 // stream_tuning to the host, while streaming (under the lock).
 void remote_stream_send_tuning(Hosts* hosts)
 {
-    if (!hosts->tuning_wanted || hosts->stream_flags == 0 || hosts->link != LinkStatus::ready)
+    if (!hosts->stream.tuning_wanted || hosts->stream.flags == 0 || hosts->link.status != LinkStatus::ready)
     {
         return;
     }
     uint8_t message[8];
-    size_t size = net_stream_write_tuning(message, sizeof(message), NET_STREAM_TUNING, &hosts->tuning);
+    size_t size = net_stream_write_tuning(message, sizeof(message), NET_STREAM_TUNING, &hosts->stream.tuning);
     if (size > 0)
     {
         net_client_send(&hosts->net.client, NetChannel::control, message, size);
@@ -22,14 +22,14 @@ void remote_stream_send_tuning(Hosts* hosts)
 
 void hosts_set_stream_tuning(Hosts* hosts, const NetStreamTuning* tuning)
 {
-    bool same = hosts->tuning_wanted && hosts->tuning.delay == tuning->delay &&
-                hosts->tuning.delay_ms == tuning->delay_ms && hosts->tuning.run_ahead == tuning->run_ahead;
+    bool same = hosts->stream.tuning_wanted && hosts->stream.tuning.delay == tuning->delay &&
+                hosts->stream.tuning.delay_ms == tuning->delay_ms && hosts->stream.tuning.run_ahead == tuning->run_ahead;
     if (same || !hosts->ok)
     {
         return;
     }
-    hosts->tuning = *tuning;
-    hosts->tuning_wanted = true;
+    hosts->stream.tuning = *tuning;
+    hosts->stream.tuning_wanted = true;
     net_client_service_lock(&hosts->net);
     remote_stream_send_tuning(hosts);
     net_client_service_unlock(&hosts->net);
@@ -37,11 +37,11 @@ void hosts_set_stream_tuning(Hosts* hosts, const NetStreamTuning* tuning)
 
 bool hosts_stream_tuning_result(const Hosts* hosts, NetStreamTuning* tuning)
 {
-    if (!hosts->has_tuning_result || hosts->stream_flags == 0 || hosts->link != LinkStatus::ready)
+    if (!hosts->stream.has_tuning_result || hosts->stream.flags == 0 || hosts->link.status != LinkStatus::ready)
     {
         return false;
     }
-    *tuning = hosts->tuning_result;
+    *tuning = hosts->stream.tuning_result;
     return true;
 }
 
@@ -49,12 +49,12 @@ bool hosts_stream_tuning_result(const Hosts* hosts, NetStreamTuning* tuning)
 
 void hosts_stream_start(Hosts* hosts)
 {
-    hosts->stream_flags = NET_STREAM_WANT_VIDEO | NET_STREAM_WANT_AUDIO;
-    if (hosts->ok && hosts->link == LinkStatus::ready)
+    hosts->stream.flags = NET_STREAM_WANT_VIDEO | NET_STREAM_WANT_AUDIO;
+    if (hosts->ok && hosts->link.status == LinkStatus::ready)
     {
         net_client_service_lock(&hosts->net);
-        bool asked = net_client_service_set_stream(&hosts->net, hosts->stream_flags);
-        hosts->has_tuning_result = false;
+        bool asked = net_client_service_set_stream(&hosts->net, hosts->stream.flags);
+        hosts->stream.has_tuning_result = false;
         remote_stream_send_tuning(hosts);
         net_client_service_unlock(&hosts->net);
         SDL_Log("Network: remote play %s", asked ? "asked for" : "NOT asked for (not ready)");
@@ -63,14 +63,14 @@ void hosts_stream_start(Hosts* hosts)
 
 void hosts_stream_stop(Hosts* hosts)
 {
-    if (hosts->stream_flags == 0)
+    if (hosts->stream.flags == 0)
     {
         return;
     }
-    hosts->stream_flags = 0;
-    hosts->has_tuning_result = false;
-    hosts->headless_yours = false;   // (the host comes back by itself when the stream stops)
-    hosts->headless_on = false;
+    hosts->stream.flags = 0;
+    hosts->stream.has_tuning_result = false;
+    hosts->stream.headless_yours = false;   // (the host comes back by itself when the stream stops)
+    hosts->stream.headless_on = false;
     if (hosts->ok)
     {
         net_client_service_lock(&hosts->net);
@@ -87,7 +87,7 @@ bool hosts_take_frame(Hosts* hosts, std::vector<uint8_t>* pixels, uint32_t* widt
 
 bool hosts_streaming(const Hosts* hosts)
 {
-    return hosts->ok && hosts->link == LinkStatus::ready && hosts->stream_flags != 0;
+    return hosts->ok && hosts->link.status == LinkStatus::ready && hosts->stream.flags != 0;
 }
 
 void hosts_set_frame_queue(Hosts* hosts, uint32_t depth)
@@ -130,27 +130,27 @@ void hosts_go_headless(Hosts* hosts, bool on)
 
 int32_t hosts_game_running(const Hosts* hosts)
 {
-    if (hosts->link != LinkStatus::ready || !hosts->game_known)
+    if (hosts->link.status != LinkStatus::ready || !hosts->stream.game_known)
     {
         return -1;
     }
-    return hosts->game.running ? 1 : 0;
+    return hosts->stream.game.running ? 1 : 0;
 }
 
 bool hosts_pause(const Hosts* hosts, uint32_t* causes)
 {
-    if (hosts->link != LinkStatus::ready || !hosts->pause_offered)
+    if (hosts->link.status != LinkStatus::ready || !hosts->stream.pause_offered)
     {
         *causes = 0;
         return false;
     }
-    *causes = hosts->pause_causes;
+    *causes = hosts->stream.pause_causes;
     return true;
 }
 
 void hosts_toggle_pause(Hosts* hosts)
 {
-    if (!hosts->ok || hosts->link != LinkStatus::ready || !hosts->pause_offered)
+    if (!hosts->ok || hosts->link.status != LinkStatus::ready || !hosts->stream.pause_offered)
     {
         return;
     }
@@ -168,5 +168,5 @@ void hosts_toggle_pause(Hosts* hosts)
     net_client_send(&hosts->net.client, NetChannel::control, press, press_size);
     net_client_send(&hosts->net.client, NetChannel::control, release, release_size);
     net_client_service_unlock(&hosts->net);
-    SDL_Log("Network: PAUSE sent (%s)", (hosts->pause_causes & NET_PAUSE_USER) != 0 ? "resume" : "pause");
+    SDL_Log("Network: PAUSE sent (%s)", (hosts->stream.pause_causes & NET_PAUSE_USER) != 0 ? "resume" : "pause");
 }

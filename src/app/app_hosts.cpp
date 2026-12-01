@@ -16,7 +16,7 @@ static const KnownHost* selected_known(const App* app)
 
 bool guest_mode(const App* app)
 {
-    return app->screens.home.selected == HOSTS_GUEST && app->hosts.has_guest;
+    return app->screens.home.selected == HOSTS_GUEST && app->hosts.guest.set;
 }
 
 const char* selected_host(const App* app)
@@ -49,7 +49,7 @@ bool watch_only(const App* app)
     }
     if (guest_mode(app))
     {
-        return app->hosts.guest_level != NetGuestLevel::play;
+        return app->hosts.guest.level != NetGuestLevel::play;
     }
     if (app->testing)
     {
@@ -84,9 +84,9 @@ bool mode_offered(const App* app, Screen mode)
 int32_t home_hosts(const App* app, HomeHost* out)
 {
     int32_t count = 0;
-    for (size_t i = 0; i < app->hosts.known.size() && count < MAX_SHOWN_HOSTS; i++)
+    for (size_t i = 0; i < app->hosts.known.list.size() && count < MAX_SHOWN_HOSTS; i++)
     {
-        const KnownHost* host = &app->hosts.known[i];
+        const KnownHost* host = &app->hosts.known.list[i];
         HomeHost* shown = &out[count];
         *shown = HomeHost{};
         shown->name = host->name.c_str();
@@ -108,11 +108,11 @@ int32_t home_hosts(const App* app, HomeHost* out)
 
 // --- FORGET -----------------------------------------------------------------
 
-// FORGET (SETTINGS, or the page): the host at `index` of hosts.known is
+// FORGET (SETTINGS, or the page): the host at `index` of hosts.known.list is
 // unpaired on both sides when it can be told; HOME goes back to the first.
 void forget_host(App* app, int32_t index)
 {
-    SDL_Log("FORGET: %s", app->hosts.known[static_cast<size_t>(index)].name.c_str());
+    SDL_Log("FORGET: %s", app->hosts.known.list[static_cast<size_t>(index)].name.c_str());
     hosts_forget(&app->hosts, index);
     app->screens.home.selected = 0;
 }

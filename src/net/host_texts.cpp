@@ -27,18 +27,18 @@ const char* hosts_refusal_text(NetClientRefusal refusal)
 
 const char* hosts_pair_failure_text(const Hosts* hosts)
 {
-    if (hosts->refusal_still_known)
+    if (hosts->pair.still_known)
     {
         return "REMOVE THIS PHONE ON IT FIRST";
     }
-    return hosts_refusal_text(hosts->refusal);
+    return hosts_refusal_text(hosts->link.refusal);
 }
 
 const char* hosts_failure_text(const Hosts* hosts)
 {
-    if (hosts->guest_ended)
+    if (hosts->guest.ended)
     {
         return "THE HOST ENDED THE STREAM";
     }
-    return hosts_refusal_text(hosts->refusal);
+    return hosts_refusal_text(hosts->link.refusal);
 }
