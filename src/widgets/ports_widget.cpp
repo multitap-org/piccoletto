@@ -15,14 +15,14 @@ static bool on_port(const NetDevice* device, uint32_t port)
 
 static uint32_t first_port(const NetDevice* device)
 {
-    for (uint32_t p = 0; p < PORTS_OVERLAY_PORTS; p++)
+    for (uint32_t p = 0; p < PORTS_WIDGET_PORTS; p++)
     {
         if (on_port(device, p))
         {
             return p;
         }
     }
-    return PORTS_OVERLAY_PORTS;
+    return PORTS_WIDGET_PORTS;
 }
 
 static uint64_t port_summary(const std::vector<NetDevice>* devices, uint32_t port)
@@ -64,11 +64,11 @@ static PortsViewChip chip_for(const NetDevice* device)
 
 // Every port's chips from the list (only when it changed). Greyed chips of
 // devices that left stay until the tabs go down.
-static void rebuild(PortsWidget* overlay, const std::vector<NetDevice>* devices)
+static void rebuild(PortsWidget* widget, const std::vector<NetDevice>* devices)
 {
-    for (uint32_t p = 0; p < PORTS_OVERLAY_PORTS; p++)
+    for (uint32_t p = 0; p < PORTS_WIDGET_PORTS; p++)
     {
-        PortsViewColumn* column = &overlay->view.ports[p];
+        PortsViewColumn* column = &widget->view.ports[p];
         std::vector<PortsViewChip> gone;
         for (size_t i = 0; i < column->chips.size(); i++)
         {
@@ -100,48 +100,48 @@ static void rebuild(PortsWidget* overlay, const std::vector<NetDevice>* devices)
     }
 }
 
-void ports_widget_reset(PortsWidget* overlay)
+void ports_widget_reset(PortsWidget* widget)
 {
-    ports_view_reset(&overlay->view);
-    overlay->known = false;
-    overlay->last.clear();
+    ports_view_reset(&widget->view);
+    widget->known = false;
+    widget->last.clear();
 }
 
-void ports_widget_update(PortsWidget* overlay, const std::vector<NetDevice>* devices, bool known, const PadLink* link,
+void ports_widget_update(PortsWidget* widget, const std::vector<NetDevice>* devices, bool known, const PadLink* link,
                           uint64_t now_ms)
 {
-    PortsView* view = &overlay->view;
+    PortsView* view = &widget->view;
     view->show_out = false;   // the host lists only controllers on a port
     view->chip_height = CHIP_HEIGHT;
-    view->port_count = PORTS_OVERLAY_PORTS;
+    view->port_count = PORTS_WIDGET_PORTS;
     if (!known)
     {
-        if (overlay->known)
+        if (widget->known)
         {
-            ports_widget_reset(overlay);
-            view->port_count = PORTS_OVERLAY_PORTS;
+            ports_widget_reset(widget);
+            view->port_count = PORTS_WIDGET_PORTS;
         }
         return;
     }
     bool changed[PORTS_VIEW_MAX_PORTS] = {};
     bool any = false;
-    for (uint32_t p = 0; p < PORTS_OVERLAY_PORTS; p++)
+    for (uint32_t p = 0; p < PORTS_WIDGET_PORTS; p++)
     {
         uint64_t summary = port_summary(devices, p);
-        changed[p] = overlay->known && summary != overlay->summary[p];
+        changed[p] = widget->known && summary != widget->summary[p];
         any = any || changed[p];
-        overlay->summary[p] = summary;
+        widget->summary[p] = summary;
     }
-    if (!overlay->known || any)
+    if (!widget->known || any)
     {
-        if (overlay->known)
+        if (widget->known)
         {
             // Who left: greyed on the port they were on.
-            for (size_t i = 0; i < overlay->last.size(); i++)
+            for (size_t i = 0; i < widget->last.size(); i++)
             {
-                const NetDevice* device = &overlay->last[i];
+                const NetDevice* device = &widget->last[i];
                 uint32_t port = first_port(device);
-                if (port < PORTS_OVERLAY_PORTS && !listed(devices, device))
+                if (port < PORTS_WIDGET_PORTS && !listed(devices, device))
                 {
                     PortsViewChip chip = chip_for(device);
                     chip.gone = true;
@@ -149,16 +149,16 @@ void ports_widget_update(PortsWidget* overlay, const std::vector<NetDevice>* dev
                 }
             }
         }
-        rebuild(overlay, devices);
-        overlay->last = *devices;   // (only on a change)
-        if (overlay->known)
+        rebuild(widget, devices);
+        widget->last = *devices;   // (only on a change)
+        if (widget->known)
         {
             ports_view_pop(view, changed, now_ms);
         }
-        overlay->known = true;
+        widget->known = true;
     }
     // This phone's pads: this link's ping.
-    for (uint32_t p = 0; p < PORTS_OVERLAY_PORTS; p++)
+    for (uint32_t p = 0; p < PORTS_WIDGET_PORTS; p++)
     {
         std::vector<PortsViewChip>* chips = &view->ports[p].chips;
         for (size_t i = 0; i < chips->size(); i++)
@@ -172,23 +172,22 @@ void ports_widget_update(PortsWidget* overlay, const std::vector<NetDevice>* dev
     }
 }
 
-void ports_widget_draw_tabs(PortsWidget* overlay, const TouchUi* ui, bool hidden, uint64_t now_ms)
+void ports_widget_draw_tabs(PortsWidget* widget, const TouchUi* ui, bool hidden, uint64_t now_ms)
 {
-    if (!overlay->known)
+    if (!widget->known)
     {
         return;
     }
-    retro_ui_set_palette(&ui->palette);   // (ports_view draws with retroui's palette)
     PortsViewText text;
-    ports_view_draw_tabs(&overlay->view, ui->font, ui->scale, &text, false, hidden, true, now_ms);
+    ports_view_draw_tabs(&widget->view, ui->font, ui->scale, &text, false, hidden, true, now_ms);
 }
 
-NavAction ports_widget_draw_board(PortsWidget* overlay, const TouchUi* ui, uint64_t now_ms, const std::vector<NetDevice>* devices,
-                                   bool known, PortsWidgetMove* move)
+NavRequest ports_widget_draw_board(PortsWidget* widget, const TouchUi* ui, uint64_t now_ms, const std::vector<NetDevice>* devices,
+                                   bool known, PortsWidgetAction* move)
 {
-    *move = PortsWidgetMove{};
-    retro_ui_set_palette(&ui->palette);
-    PortsView* view = &overlay->view;
+    *move = PortsWidgetAction{};
+    PortsView* view = &widget->view;
+    view->rows = touch_ui_height(ui) > touch_ui_width(ui);   // held upright: a row per port, as piccolo (2026-11-26)
     int32_t column = 0;
     if (view->has_pick && !ports_view_find(view, view->picked, &column))
     {
@@ -211,5 +210,5 @@ NavAction ports_widget_draw_board(PortsWidget* overlay, const TouchUi* ui, uint6
         }
         view->has_pick = false;
     }
-    return input.done ? NavAction::devices : NavAction::none;
+    return input.done ? NavRequest::devices : NavRequest::none;
 }

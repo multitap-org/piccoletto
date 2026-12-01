@@ -17,6 +17,9 @@ struct AppStream
     PadLink        rates = {};        // the last second's fps, rate, losses
 };
 
+// The display
+double display_hz(App* app);
+
 // The stream each frame
 void update_stream(App* app);
 

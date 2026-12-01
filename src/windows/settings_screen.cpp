@@ -67,7 +67,7 @@ static bool theme_field(const TouchUi* ui, const char* value, float x, float y, 
     return tapped;
 }
 
-NavAction settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const PiccolettoSettings* settings,
+NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const PiccolettoSettings* settings,
                                SettingsChange* change, const char* version, const char* const* paired, int32_t paired_count,
                                int32_t* forget)
 {
@@ -75,7 +75,7 @@ NavAction settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const 
     float width = touch_ui_width(ui);
     float height = touch_ui_height(ui);
     bool landscape = width > height;
-    NavAction action = NavAction::none;
+    NavRequest action = NavRequest::none;
     *forget = -1;
 
     // The fixed header.
@@ -83,14 +83,14 @@ NavAction settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const 
     if (touch_ui_button(ui, "##back", MARGIN - 2.0f, header_y, HEADER_HEIGHT, HEADER_HEIGHT, PIXEL_FONT_UTF8_ARROW_LEFT,
                         TouchButton::plain, TouchText::big))
     {
-        action = NavAction::home;
+        action = NavRequest::home;
     }
     touch_ui_text(ui, MARGIN + HEADER_HEIGHT + 4.0f, touch_ui_centered_text_y(ui, header_y, HEADER_HEIGHT, TouchText::big),
                   "SETTINGS", palette->text_highlight, TouchText::big);
     if (touch_ui_button(ui, "##rotate", width - MARGIN - HEADER_HEIGHT, header_y, HEADER_HEIGHT, HEADER_HEIGHT,
                         PIXEL_FONT_UTF8_ROTATE, TouchButton::plain, TouchText::big))
     {
-        action = NavAction::rotate;
+        action = NavRequest::rotate;
     }
 
     // The list, scrolled, clipped under the header.

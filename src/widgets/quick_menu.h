@@ -34,7 +34,7 @@ enum class HeadlessItem
     give_back,   // PLAY ON <host>
 };
 
-struct QuickMenuInput
+struct QuickMenuState
 {
     Screen      current = Screen::gamepad;   // the screen it's over (it offers the other one)
     const char* host = "";
@@ -52,8 +52,8 @@ struct QuickMenuInput
 void quick_menu_open(QuickMenu* menu);
 
 // Draws it (in its own overlay window). SHADER and PACING go in *change
-// (the app sets them after the frame). Returns what was picked; NavAction::menu = close it.
-NavAction quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const QuickMenuInput* input, const PiccolettoSettings* settings,
+// (the app sets them after the frame). Returns what was picked; NavRequest::menu = close it.
+NavRequest quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const QuickMenuState* input, const PiccolettoSettings* settings,
                           SettingsChange* change);
 
 // The pads' see-through arrow at the top right: true when tapped.

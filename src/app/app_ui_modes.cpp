@@ -1,5 +1,5 @@
 // Which screen is up: going to one (and what leaving and entering each does:
-// saving, connecting, the stream), what a tap asked for (NavAction), back,
+// saving, connecting, the stream), what a tap asked for (NavRequest), back,
 // the quick menu open and closed, links, turning the screen.
 
 #include "app_ui_modes.h"
@@ -13,18 +13,18 @@
 
 void close_menu(App* app)
 {
-    if (app->modes.menu_open && app->modes.quick_menu.settings_changed)
+    if (app->overlays.menu_open && app->overlays.quick_menu.settings_changed)
     {
         save_settings(app);
-        app->modes.quick_menu.settings_changed = false;
+        app->overlays.quick_menu.settings_changed = false;
     }
-    app->modes.menu_open = false;
+    app->overlays.menu_open = false;
 }
 
 void open_menu(App* app)
 {
-    app->modes.menu_open = true;
-    quick_menu_open(&app->modes.quick_menu);
+    app->overlays.menu_open = true;
+    quick_menu_open(&app->overlays.quick_menu);
 }
 
 // --- Turning the screen -----------------------------------------------------
@@ -122,7 +122,7 @@ void go_to(App* app, Screen screen)
     }
     if (screen != Screen::gamepad && screen != Screen::remote_play)
     {
-        app->modes.devices_open = false;   // (between GAMEPAD and REMOTE PLAY it stays open)
+        app->overlays.devices_open = false;   // (between GAMEPAD and REMOTE PLAY it stays open)
     }
     app->screen = screen;
     close_menu(app);
@@ -131,19 +131,19 @@ void go_to(App* app, Screen screen)
 // --- What a tap asked for ---------------------------------------------------
 
 // What a tap on a screen (or the quick menu) asked for.
-void handle_action(App* app, NavAction action)
+void handle_action(App* app, NavRequest action)
 {
     switch (action)
     {
-        case NavAction::none:
+        case NavRequest::none:
             break;
-        case NavAction::home:
+        case NavRequest::home:
             go_to(app, Screen::home);
             break;
-        case NavAction::menu:
+        case NavRequest::menu:
             if (app->screen == Screen::gamepad || app->screen == Screen::remote_play)
             {
-                if (app->modes.menu_open)
+                if (app->overlays.menu_open)
                 {
                     close_menu(app);
                 }
@@ -157,60 +157,60 @@ void handle_action(App* app, NavAction action)
                 go_to(app, Screen::settings);
             }
             break;
-        case NavAction::rotate:
+        case NavRequest::rotate:
             close_menu(app);
             rotate(app);
             break;
-        case NavAction::pair:
+        case NavRequest::pair:
             go_to(app, Screen::pair);
             break;
-        case NavAction::gamepad:
-            if (mode_offered(app, Screen::gamepad))
+        case NavRequest::gamepad:
+            if (screen_offered(app, Screen::gamepad))
             {
                 go_to(app, Screen::gamepad);
             }
             break;
-        case NavAction::remote_play:
-            if (mode_offered(app, Screen::remote_play))
+        case NavRequest::remote_play:
+            if (screen_offered(app, Screen::remote_play))
             {
                 go_to(app, Screen::remote_play);
             }
             break;
-        case NavAction::devices:
+        case NavRequest::devices:
             // From the sheet: open it (SETTINGS granted only); from DEVICES: close it.
             close_menu(app);
-            app->modes.devices_open = !app->modes.devices_open && selected_full_access(app);
+            app->overlays.devices_open = !app->overlays.devices_open && selected_full_access(app);
             app->screens.ports.view.has_pick = false;   // DEVICES opens with nothing picked
             ports_view_open_board(&app->screens.ports.view);   // (slides up from the bottom)
-            if (app->modes.devices_open)
+            if (app->overlays.devices_open)
             {
                 hosts_request_devices(&app->hosts);
             }
             break;
-        case NavAction::edit_layout:
+        case NavRequest::edit_layout:
             close_menu(app);
             app->screens.editor.active = true;
             break;
-        case NavAction::edit_done:
+        case NavRequest::edit_done:
             app->screens.editor.active = false;
             save_layouts(app);
             break;
-        case NavAction::measure:
+        case NavRequest::measure:
             hosts_measure(&app->hosts, app->screens.home.selected);
             break;
-        case NavAction::go_headless:
+        case NavRequest::go_headless:
             close_menu(app);
             hosts_go_headless(&app->hosts, true);
             break;
-        case NavAction::play_on_host:
+        case NavRequest::play_on_host:
             close_menu(app);
             hosts_go_headless(&app->hosts, false);
             break;
-        case NavAction::touch_controls:
+        case NavRequest::touch_controls:
             app->input.touch_with_gamepad = !app->input.touch_with_gamepad;
             close_menu(app);
             break;
-        case NavAction::pause:
+        case NavRequest::pause:
             close_menu(app);
             hosts_toggle_pause(&app->hosts);
             break;
@@ -224,7 +224,7 @@ void handle_action(App* app, NavAction action)
 void go_back(App* app)
 {
     bool on_pads = app->screen == Screen::gamepad || app->screen == Screen::remote_play;
-    if (app->web.active && on_pads && !app->modes.menu_open && !app->modes.devices_open)
+    if (app->web.active && on_pads && !app->overlays.menu_open && !app->overlays.devices_open)
     {
         open_menu(app);   // the browser: Esc opens the page's quick menu (leaving is in it)
         return;
@@ -233,13 +233,13 @@ void go_back(App* app)
     {
         return;   // the page stays; nothing to leave to
     }
-    if (app->modes.menu_open)
+    if (app->overlays.menu_open)
     {
         close_menu(app);
     }
-    else if (app->modes.devices_open)
+    else if (app->overlays.devices_open)
     {
-        app->modes.devices_open = false;
+        app->overlays.devices_open = false;
     }
     else if (app->screen == Screen::home && app->screens.home.sidebar_open)
     {
@@ -251,7 +251,7 @@ void go_back(App* app)
     }
     else if (app->screens.editor.active)
     {
-        handle_action(app, NavAction::edit_done);
+        handle_action(app, NavRequest::edit_done);
     }
     else if (app->screen != Screen::home)
     {

@@ -29,25 +29,25 @@ constexpr float    ARROW_MARGIN = 4.0f;
 constexpr uint32_t ARROW_FACE   = 0x73101828u;   // see-through over the game
 constexpr uint32_t DIM          = 0x59000000u;   // over the screen behind (35%)
 
-const char* nav_action_name(NavAction action)
+const char* nav_request_name(NavRequest action)
 {
     switch (action)
     {
-        case NavAction::none:        return "NONE";
-        case NavAction::home:        return "HOME";
-        case NavAction::menu:        return "MENU";
-        case NavAction::rotate:      return "ROTATE";
-        case NavAction::pair:        return "PAIR A DEVICE";
-        case NavAction::gamepad:     return "GAMEPAD";
-        case NavAction::remote_play: return "REMOTE PLAY";
-        case NavAction::devices:     return "DEVICES";
-        case NavAction::edit_layout: return "EDIT LAYOUT";
-        case NavAction::edit_done:   return "EDIT LAYOUT DONE";
-        case NavAction::touch_controls: return "TOUCH CONTROLS";
-        case NavAction::measure:     return "MEASURE";
-        case NavAction::go_headless: return "GO HEADLESS";
-        case NavAction::play_on_host: return "PLAY ON THE HOST";
-        case NavAction::pause:       return "PAUSE";
+        case NavRequest::none:        return "NONE";
+        case NavRequest::home:        return "HOME";
+        case NavRequest::menu:        return "MENU";
+        case NavRequest::rotate:      return "ROTATE";
+        case NavRequest::pair:        return "PAIR A DEVICE";
+        case NavRequest::gamepad:     return "GAMEPAD";
+        case NavRequest::remote_play: return "REMOTE PLAY";
+        case NavRequest::devices:     return "DEVICES";
+        case NavRequest::edit_layout: return "EDIT LAYOUT";
+        case NavRequest::edit_done:   return "EDIT LAYOUT DONE";
+        case NavRequest::touch_controls: return "TOUCH CONTROLS";
+        case NavRequest::measure:     return "MEASURE";
+        case NavRequest::go_headless: return "GO HEADLESS";
+        case NavRequest::play_on_host: return "PLAY ON THE HOST";
+        case NavRequest::pause:       return "PAUSE";
         default:                     return "?";
     }
 }
@@ -72,7 +72,7 @@ static float label(const TouchUi* ui, float x, float y, const char* text)
     return y + LABEL_HEIGHT;
 }
 
-NavAction quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const QuickMenuInput* input, const PiccolettoSettings* settings,
+NavRequest quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const QuickMenuState* input, const PiccolettoSettings* settings,
                           SettingsChange* change)
 {
     const RetroUiPalette* palette = &ui->palette;
@@ -80,7 +80,7 @@ NavAction quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const QuickMenuInp
     float height = touch_ui_height(ui);
     bool landscape = width > height;
     float row = landscape ? ROW_LANDSCAPE : ROW_PORTRAIT;
-    NavAction picked = NavAction::none;
+    NavRequest picked = NavRequest::none;
 
     // It slides in (eased out); the screen behind darkens as it comes.
     float eased = retro_ui_ease_out(SDL_GetTicks(), menu->opened_ms, SLIDE_MS);
@@ -103,7 +103,7 @@ NavAction quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const QuickMenuInp
     if (touch_ui_button(ui, "##quick_close", x + inner - row, y, row, row, PIXEL_FONT_UTF8_ARROW_RIGHT, TouchButton::plain,
                         TouchText::normal))
     {
-        picked = NavAction::menu;
+        picked = NavRequest::menu;
     }
     y += row + MENU_GAP;
 
@@ -114,7 +114,7 @@ NavAction quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const QuickMenuInp
         if (touch_ui_button(ui, "##quick_switch", x, y, inner, row, in_remote_play ? "GAMEPAD" : "REMOTE PLAY",
                             TouchButton::primary, TouchText::normal))
         {
-            picked = in_remote_play ? NavAction::gamepad : NavAction::remote_play;
+            picked = in_remote_play ? NavRequest::gamepad : NavRequest::remote_play;
         }
         y += row + MENU_GAP;
     }
@@ -149,40 +149,40 @@ NavAction quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const QuickMenuInp
 
     // The rest: two columns in landscape (it has to fit 195 retro pixels), one in portrait.
     const char* labels[6] = {};
-    NavAction actions[6] = {};
+    NavRequest actions[6] = {};
     int32_t count = 0;
     if (input->pause)
     {
         labels[count] = input->paused ? "RESUME" : "PAUSE";
-        actions[count++] = NavAction::pause;
+        actions[count++] = NavRequest::pause;
     }
     labels[count] = "EDIT LAYOUT";
-    actions[count++] = NavAction::edit_layout;
+    actions[count++] = NavRequest::edit_layout;
     char play_on[48];
     if (input->headless == HeadlessItem::go)
     {
         labels[count] = "GO HEADLESS";
-        actions[count++] = NavAction::go_headless;
+        actions[count++] = NavRequest::go_headless;
     }
     else if (input->headless == HeadlessItem::give_back)
     {
         std::snprintf(play_on, sizeof(play_on), "PLAY ON %s", input->host);
         labels[count] = play_on;
-        actions[count++] = NavAction::play_on_host;
+        actions[count++] = NavRequest::play_on_host;
     }
     if (input->devices)
     {
         labels[count] = "DEVICES";
-        actions[count++] = NavAction::devices;
+        actions[count++] = NavRequest::devices;
     }
     if (input->touch_toggle)
     {
         labels[count] = landscape ? (input->touch_shown ? "HIDE TOUCH" : "SHOW TOUCH")
                                   : (input->touch_shown ? "HIDE TOUCH CONTROLS" : "SHOW TOUCH CONTROLS");
-        actions[count++] = NavAction::touch_controls;
+        actions[count++] = NavRequest::touch_controls;
     }
     labels[count] = "ROTATE";
-    actions[count++] = NavAction::rotate;
+    actions[count++] = NavRequest::rotate;
     int32_t columns = landscape ? 2 : 1;
     float column_width = (inner - static_cast<float>(columns - 1) * MENU_GAP) / static_cast<float>(columns);
     for (int32_t i = 0; i < count; i++)
@@ -199,7 +199,7 @@ NavAction quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const QuickMenuInp
     y += static_cast<float>((count + columns - 1) / columns) * (row + MENU_GAP);
     if (touch_ui_button(ui, "##quick_leave", x, y, inner, row, "LEAVE", TouchButton::ghost, TouchText::normal))
     {
-        picked = NavAction::home;
+        picked = NavRequest::home;
     }
     y += row + MENU_GAP;
 
@@ -215,7 +215,7 @@ NavAction quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const QuickMenuInp
     touch_ui_area(ui, "##quick_menu", left, 0.0f, menu_width, height, &held, TouchNav::taps_only);
     if (touch_ui_area(ui, "##quick_outside", 0.0f, 0.0f, width, height, &held, TouchNav::taps_only))
     {
-        picked = NavAction::menu;
+        picked = NavRequest::menu;
     }
     return picked;
 }

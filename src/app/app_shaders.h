@@ -11,7 +11,7 @@ struct App;
 struct AppShaders
 {
     ShaderLibrary  library = {};   // librashader, when it's there (REMOTE PLAY SHADER)
-    std::string    presets_dir;           // the GPU path's presets: shaders/presets (Vulkan) or shaders/gl
+    std::string    presets_folder;           // the GPU path's presets: shaders/presets (Vulkan) or shaders/gl
     int32_t        applied = -1;   // the preset index stream_view has (-1 = none asked yet)
     // A preset just applied that's too slow for this phone asks KEEP / REVERT
     // (frontends-common's shader_check, retroui's sheet). REVERT goes back to
@@ -24,7 +24,6 @@ struct AppShaders
     std::string    path;           // its file
 };
 
-double display_hz(App* app);
 void measure_shader_check(App* app, bool drawing);
 void shader_check_answer(App* app, ShaderCheckChoice choice);
 void shader_check_end(App* app);

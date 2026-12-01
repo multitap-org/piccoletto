@@ -22,18 +22,18 @@
 #include "screens.h"
 #include "touch_ui.h"
 
-constexpr uint32_t PORTS_OVERLAY_PORTS = 4;   // the host's ports (the list doesn't say how many)
+constexpr uint32_t PORTS_WIDGET_PORTS = 4;   // the host's ports (the list doesn't say how many)
 
 struct PortsWidget
 {
     PortsView              view;
     bool                   known = false;   // a list arrived (the summaries are taken)
-    uint64_t               summary[PORTS_OVERLAY_PORTS] = {};
+    uint64_t               summary[PORTS_WIDGET_PORTS] = {};
     std::vector<NetDevice> last;            // the list last seen (to grey who left)
 };
 
 // What a tap on the board asked for.
-struct PortsWidgetMove
+struct PortsWidgetAction
 {
     bool    move = false;   // put devices[index] on `port`
     int32_t index = -1;
@@ -42,15 +42,15 @@ struct PortsWidgetMove
 
 // Every frame in GAMEPAD / REMOTE PLAY: the host's list (`known`: it came),
 // this link (its ping on this phone's pads).
-void ports_widget_update(PortsWidget* overlay, const std::vector<NetDevice>* devices, bool known, const PadLink* link,
+void ports_widget_update(PortsWidget* widget, const std::vector<NetDevice>* devices, bool known, const PadLink* link,
                           uint64_t now_ms);
 
 // Nothing shown, nothing remembered (out of the modes, or offline).
-void ports_widget_reset(PortsWidget* overlay);
+void ports_widget_reset(PortsWidget* widget);
 
 // The tabs, in front of the screen; `hidden` while something covers it.
-void ports_widget_draw_tabs(PortsWidget* overlay, const TouchUi* ui, bool hidden, uint64_t now_ms);
+void ports_widget_draw_tabs(PortsWidget* widget, const TouchUi* ui, bool hidden, uint64_t now_ms);
 
-// DEVICES. Returns NavAction::devices when DONE closes it.
-NavAction ports_widget_draw_board(PortsWidget* overlay, const TouchUi* ui, uint64_t now_ms, const std::vector<NetDevice>* devices,
-                                   bool known, PortsWidgetMove* move);
+// DEVICES. Returns NavRequest::devices when DONE closes it.
+NavRequest ports_widget_draw_board(PortsWidget* widget, const TouchUi* ui, uint64_t now_ms, const std::vector<NetDevice>* devices,
+                                   bool known, PortsWidgetAction* move);

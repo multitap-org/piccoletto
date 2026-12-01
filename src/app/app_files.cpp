@@ -37,7 +37,7 @@ void find_files(App* app)
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Can't create %s: nothing will be saved", settings.c_str());
         return;
     }
-    app->files.settings_dir = settings;
+    app->files.settings_folder = settings;
     app->files.settings_path = settings + "/piccoletto.cfg";
     app->files.layouts_path = settings + "/layouts.cfg";
 }
@@ -116,6 +116,7 @@ void find_unreadable_files(App* app)
 void apply_settings(App* app)
 {
     app->ui.palette = *retro_ui_theme_palette(app->settings.theme);
+    retro_ui_set_palette(&app->ui.palette);   // once a frame: retroui's own drawing (DEVICES' ports view) uses it
     // The gamepad's focus (ImGui draws it around the button) in the theme's highlight.
     uint32_t focus = app->ui.palette.highlight;
     ImGui::GetStyle().Colors[ImGuiCol_NavCursor] = retro_ui_color_vec4(focus | 0xFF000000u);

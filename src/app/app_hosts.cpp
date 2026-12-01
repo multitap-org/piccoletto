@@ -1,9 +1,11 @@
 // The host the modes talk to (HOME's selection, or a guest link's) and what
 // it lets this phone use; HOME's list of the paired hosts; this phone as it
-// introduces itself.
+// introduces itself; what the app does when the connection changes (hosts_follow).
 
 #include "app_hosts.h"
 #include "app.h"
+
+#include "app_ui_modes.h"
 
 // --- The selected host ------------------------------------------------------
 
@@ -61,7 +63,7 @@ bool watch_only(const App* app)
 // GAMEPAD or REMOTE PLAY may be opened on the selected host: it grants that
 // one. A guest link is for REMOTE PLAY alone: GAMEPAD from it would leave the
 // link and connect to a paired host instead. (Testing with --screen: both.)
-bool mode_offered(const App* app, Screen mode)
+bool screen_offered(const App* app, Screen mode)
 {
     if (app->testing)
     {
@@ -141,9 +143,35 @@ void device_info(const App* app, NetDeviceInfo* info)
         SDL_Log("Network: this build is unsigned");
         return;
     }
-    if (!net_build_proof_load(&build, app->files.settings_dir.c_str(), false, info))
+    if (!net_build_proof_load(&build, app->files.settings_folder.c_str(), false, info))
     {
-        net_build_proof_fetch_later(&build, app->files.settings_dir.c_str());
+        net_build_proof_fetch_later(&build, app->files.settings_folder.c_str());
     }
     SDL_Log("Network: this build is %s", info->record_size > 0 ? "signed" : "unsigned");
+}
+
+// --- Following the connection -----------------------------------------------
+
+// Every frame after hosts_update: what the app does about the connection (the
+// twin of piccolo's net_update). The modes need the host (Andrés): when the
+// connection drops, or can't be made, back to HOME; the host took REMOTE PLAY
+// away while it plays (the caps event; the host already stopped what it no
+// longer allows): GAMEPAD; SETTINGS taken away: DEVICES closes.
+void hosts_follow(App* app)
+{
+    bool on_pad_screen = app->screen == Screen::gamepad || app->screen == Screen::remote_play;
+    if (on_pad_screen && app->hosts.link.status == LinkStatus::failed && !app->testing && !guest_mode(app))
+    {
+        SDL_Log("Network: lost %s (%s): HOME", selected_host(app), hosts_refusal_text(app->hosts.link.refusal));
+        go_to(app, Screen::home);
+    }
+    if (app->screen == Screen::remote_play && !selected_allows(app, NET_CAP_STREAM) && !app->testing)
+    {
+        SDL_Log("Network: %s took REMOTE PLAY away: GAMEPAD", selected_host(app));
+        go_to(app, Screen::gamepad);
+    }
+    if (app->overlays.devices_open && !selected_full_access(app) && !app->testing)
+    {
+        app->overlays.devices_open = false;
+    }
 }

@@ -1,5 +1,5 @@
 // HOME's screen: the selected host's card and the other hosts' sidebar
-// (home_screen.h). Drawing only: a tap comes back as a NavAction.
+// (home_screen.h). Drawing only: a tap comes back as a NavRequest.
 
 #include "home_screen.h"
 
@@ -91,7 +91,7 @@ static float card_buttons_height(const HostAccess* access)
 }
 
 // The selected host: status, name, game, and its modes at the bottom.
-static NavAction draw_card(const TouchUi* ui, const HomeHost* host, float x, float y, float width, float height)
+static NavRequest draw_card(const TouchUi* ui, const HomeHost* host, float x, float y, float width, float height)
 {
     const RetroUiPalette* palette = &ui->palette;
     touch_ui_rect(ui, x, y, width, height, palette->panel_face);
@@ -102,7 +102,7 @@ static NavAction draw_card(const TouchUi* ui, const HomeHost* host, float x, flo
     draw_status(ui, inner_x, line, host->online, status_word(host));
     line += touch_ui_text_height(ui, TouchText::normal) + 10.0f;
     float name_width = touch_ui_text(ui, inner_x, line, host->name, palette->text_highlight, TouchText::big);
-    NavAction action = NavAction::none;
+    NavRequest action = NavRequest::none;
     if (host->can_measure)
     {
         // A small refresh by the name: measure the bandwidth now.
@@ -116,7 +116,7 @@ static NavAction draw_card(const TouchUi* ui, const HomeHost* host, float x, flo
         else if (touch_ui_button(ui, "##measure", inner_x + name_width, button_y, size, size, PIXEL_FONT_UTF8_ROTATE,
                                  TouchButton::plain, TouchText::normal))
         {
-            action = NavAction::measure;
+            action = NavRequest::measure;
         }
     }
     line += touch_ui_text_height(ui, TouchText::big) + 6.0f;
@@ -145,7 +145,7 @@ static NavAction draw_card(const TouchUi* ui, const HomeHost* host, float x, flo
         if (touch_ui_button(ui, "##gamepad", inner_x, button_y, inner_width, MAIN_BUTTON, "GAMEPAD",
                             TouchButton::primary, TouchText::big))
         {
-            action = NavAction::gamepad;
+            action = NavRequest::gamepad;
         }
         button_y += MAIN_BUTTON + BUTTON_GAP;
     }
@@ -155,7 +155,7 @@ static NavAction draw_card(const TouchUi* ui, const HomeHost* host, float x, flo
         if (touch_ui_button(ui, "##remote_play", inner_x, button_y, inner_width, SMALL_BUTTON, "REMOTE PLAY",
                             TouchButton::normal, TouchText::normal))
         {
-            action = NavAction::remote_play;
+            action = NavRequest::remote_play;
         }
     }
     return action;
@@ -235,7 +235,7 @@ static void draw_bar(HomeScreen* home, const TouchUi* ui, const HomeHost* hosts,
 }
 
 // No paired host yet: one card that says so, PAIR A DEVICE as its button.
-static NavAction draw_empty(const TouchUi* ui, int32_t found_count, float x, float y, float width, float height)
+static NavRequest draw_empty(const TouchUi* ui, int32_t found_count, float x, float y, float width, float height)
 {
     const RetroUiPalette* palette = &ui->palette;
     touch_ui_rect(ui, x, y, width, height, palette->panel_face);
@@ -255,12 +255,12 @@ static NavAction draw_empty(const TouchUi* ui, int32_t found_count, float x, flo
     if (touch_ui_button(ui, "##empty_pair", inner_x, button_y, width - 2.0f * CARD_PADDING, MAIN_BUTTON, "PAIR A DEVICE",
                         TouchButton::primary, TouchText::big))
     {
-        return NavAction::pair;
+        return NavRequest::pair;
     }
-    return NavAction::none;
+    return NavRequest::none;
 }
 
-NavAction home_screen_draw(HomeScreen* home, const TouchUi* ui, const HomeHost* hosts, int32_t host_count,
+NavRequest home_screen_draw(HomeScreen* home, const TouchUi* ui, const HomeHost* hosts, int32_t host_count,
                             int32_t found_count)
 {
     float width = touch_ui_width(ui);
@@ -275,14 +275,14 @@ NavAction home_screen_draw(HomeScreen* home, const TouchUi* ui, const HomeHost* 
     float header_y = title_bar_y(ui);
     float title_y = touch_ui_centered_text_y(ui, header_y, TITLE_BAR_ICON, TouchText::big);
     touch_ui_text(ui, MARGIN + 4.0f, title_y, "piccoletto", ui->palette.text_highlight, TouchText::big);
-    NavAction action = title_bar_icons(ui, true, found_count);
+    NavRequest action = title_bar_icons(ui, true, found_count);
 
     float content_y = title_bar_bottom(ui) + (landscape ? 6.0f : 12.0f);
     if (host_count == 0)
     {
         float empty_height = landscape ? height - content_y - MARGIN : 120.0f;
-        NavAction empty = draw_empty(ui, found_count, MARGIN, content_y, width - 2.0f * MARGIN, empty_height);
-        return empty != NavAction::none ? empty : action;
+        NavRequest empty = draw_empty(ui, found_count, MARGIN, content_y, width - 2.0f * MARGIN, empty_height);
+        return empty != NavRequest::none ? empty : action;
     }
     int32_t others = other_count(host_count);
     if (landscape)
@@ -296,9 +296,9 @@ NavAction home_screen_draw(HomeScreen* home, const TouchUi* ui, const HomeHost* 
         }
         if (host_count > 0)
         {
-            NavAction card = draw_card(ui, &hosts[home->selected], MARGIN, content_y, card_right - MARGIN,
+            NavRequest card = draw_card(ui, &hosts[home->selected], MARGIN, content_y, card_right - MARGIN,
                                        height - content_y - MARGIN);
-            action = card != NavAction::none ? card : action;
+            action = card != NavRequest::none ? card : action;
         }
         return action;
     }
@@ -307,8 +307,8 @@ NavAction home_screen_draw(HomeScreen* home, const TouchUi* ui, const HomeHost* 
     if (host_count > 0)
     {
         float card = card_height(ui, &hosts[home->selected]);
-        NavAction tapped = draw_card(ui, &hosts[home->selected], MARGIN, content_y, width - 2.0f * MARGIN, card);
-        action = tapped != NavAction::none ? tapped : action;
+        NavRequest tapped = draw_card(ui, &hosts[home->selected], MARGIN, content_y, width - 2.0f * MARGIN, card);
+        action = tapped != NavRequest::none ? tapped : action;
     }
     if (others > 0)
     {

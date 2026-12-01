@@ -91,4 +91,12 @@ DLLs they need. It fetches the submodules not checked out yet, and with
 `--debug`, `--test` and `--no-librashader`; `--help` lists them. It's the same as piccolo's script; piccolo's `docs/compilation.md` has
 the steps one by one.
 
+## Source layout
+
+`src/` has piccolo's folders (`app`, `windows`, `widgets`, `net`, `input`,
+`settings`, `ui`, `platform`) with the same jobs. One difference on purpose:
+piccoletto's unit is a full screen, so the files in `src/windows/` are named
+`*_screen` (`pair_screen`, `settings_screen`) where piccolo's are `*_window`.
+Tests are in `tests/`.
+
 MIT License (see LICENSE).

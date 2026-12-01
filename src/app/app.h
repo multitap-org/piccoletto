@@ -3,6 +3,12 @@
 // piccoletto's state: one App, owned by main and handed to every app_*.cpp.
 // Its members are grouped by the file that works on them: one struct per
 // app_*.cpp, defined in that file's header.
+//
+// The same words as piccolo's App mean other things here, on purpose: `ui` is
+// retroui's TouchUi (piccolo's is its UiState), `input` is AppInput (piccolo's
+// is the library's InputSystem), and the folders are files.settings_folder,
+// not piccolo's AppPaths (piccoletto keeps only settings/: no cores, saves or
+// states). See the coherence notes, l4 and l6.
 
 #include "app_includes.h"
 
@@ -22,19 +28,19 @@ struct App
     PiccolettoSettings    settings   = {};
     Hosts          hosts;             // the paired hosts, discovery, pairing, the connection
     bool           running    = false;
-    bool           shell_started = false;   // app_shell_create was called (app_shutdown destroys the shell)
+    bool           shell_tried = false;   // app_shell_create was called (app_shutdown destroys the shell)
     bool           started    = false;   // app_startup finished (app_shutdown closes the rest)
     bool           testing    = false;   // opened with --screen: the modes stay without a host
     bool           testing_watch = false;   // --screen remote_play-watching: REMOTE PLAY as a host without GAMEPAD gives it
     WebShell       web;               // the browser: the page has the controls (web_shell.h)
 
-    AppFiles   files;   // settings/ and the files in it (app_files.h)
-    AppModes   modes;   // what is open over the pads (app_ui_modes.h)
-    AppInput   input;   // fingers, the real gamepads, the pad sent (app_input.h)
-    AppPair    pair;    // PAIR: its screen, the pairing it shows (app_pair.h)
-    AppShaders shaders; // REMOTE PLAY SHADER: the library, the preset, KEEP / REVERT (app_shaders.h)
-    AppStream  stream;  // REMOTE PLAY's picture and its last second (app_stream.h)
-    AppScreens screens; // the screens' own state (app_ui.h)
+    AppFiles      files;      // settings/ and the files in it (app_files.h)
+    AppOverlays   overlays;   // what is open over the pads: the quick menu, DEVICES (app_ui_modes.h)
+    AppInput      input;      // fingers, the real gamepads, the pad sent (app_input.h)
+    AppPair       pair;       // PAIR: its screen, the pairing it shows (app_pair.h)
+    AppShaders    shaders;    // REMOTE PLAY SHADER: the library, the preset, KEEP / REVERT (app_shaders.h)
+    AppStream     stream;     // REMOTE PLAY's picture and its last second (app_stream.h)
+    AppScreens    screens;    // the screens' own state (app_ui.h)
 };
 
 constexpr int32_t MAX_SHOWN_HOSTS = 32;   // HOME and SETTINGS list at most this many

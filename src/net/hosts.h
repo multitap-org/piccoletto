@@ -323,10 +323,10 @@ struct Hosts
     HostsGuest             guest;               // guest_link.cpp
 };
 
-// `settings_dir`: where the files above go; `info`: this phone (its name,
+// `settings_folder`: where the files above go; `info`: this phone (its name,
 // kind, what it uses, its build proof). False (and networking off, the app
 // runs on) when there's no identity or no socket.
-bool hosts_create(Hosts* hosts, const char* settings_dir, const NetDeviceInfo* info);
+bool hosts_create(Hosts* hosts, const char* settings_folder, const NetDeviceInfo* info);
 void hosts_destroy(Hosts* hosts);
 
 // Once per frame: discovery every few seconds, the client's events.

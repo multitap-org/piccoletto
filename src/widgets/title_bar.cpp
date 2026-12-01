@@ -42,10 +42,10 @@ static void draw_found_badge(const TouchUi* ui, float x, float y, int32_t found_
                   palette->text_highlight, TouchText::normal);
 }
 
-NavAction title_bar_icons(const TouchUi* ui, bool pair_enabled, int32_t found_count)
+NavRequest title_bar_icons(const TouchUi* ui, bool pair_enabled, int32_t found_count)
 {
     const RetroUiPalette* palette = &ui->palette;
-    NavAction action = NavAction::none;
+    NavRequest action = NavRequest::none;
     float x = title_bar_icons_x(ui);
     float y = title_bar_y(ui);
 
@@ -53,7 +53,7 @@ NavAction title_bar_icons(const TouchUi* ui, bool pair_enabled, int32_t found_co
     {
         if (touch_ui_button(ui, "##title_pair", x, y, TITLE_BAR_ICON, TITLE_BAR_ICON, "+", TouchButton::plain, TouchText::big))
         {
-            action = NavAction::pair;
+            action = NavRequest::pair;
         }
         if (found_count > 0)
         {
@@ -71,13 +71,13 @@ NavAction title_bar_icons(const TouchUi* ui, bool pair_enabled, int32_t found_co
     if (touch_ui_button(ui, "##title_rotate", x, y, TITLE_BAR_ICON, TITLE_BAR_ICON, PIXEL_FONT_UTF8_ROTATE, TouchButton::plain,
                         TouchText::big))
     {
-        action = NavAction::rotate;
+        action = NavRequest::rotate;
     }
     x += TITLE_BAR_ICON;
     if (touch_ui_button(ui, "##title_menu", x, y, TITLE_BAR_ICON, TITLE_BAR_ICON, PIXEL_FONT_UTF8_MENU, TouchButton::plain,
                         TouchText::big))
     {
-        action = NavAction::menu;
+        action = NavRequest::menu;
     }
     return action;
 }

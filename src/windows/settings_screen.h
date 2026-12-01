@@ -19,7 +19,7 @@ struct SettingsScreen
 
 // `paired`: the paired hosts' names. *forget is set to the index of the one
 // whose FORGET was tapped (-1 if none). What was changed goes in *change (the app sets it after the frame).
-NavAction settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const PiccolettoSettings* settings,
+NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const PiccolettoSettings* settings,
                                SettingsChange* change, const char* version, const char* const* paired, int32_t paired_count,
                                int32_t* forget);
 

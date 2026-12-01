@@ -41,7 +41,7 @@ struct HomeScreen
 
 // Draws HOME between touch_ui_begin_screen / end. Returns what was tapped
 // (for the selected host, home->selected).
-NavAction home_screen_draw(HomeScreen* home, const TouchUi* ui, const HomeHost* hosts, int32_t host_count,
+NavRequest home_screen_draw(HomeScreen* home, const TouchUi* ui, const HomeHost* hosts, int32_t host_count,
                             int32_t found_count);
 
 // The sidebar, in its own overlay window over HOME (touch_ui_begin_overlay),

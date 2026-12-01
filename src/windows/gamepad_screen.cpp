@@ -10,25 +10,25 @@
 #include "title_bar.h"
 
 // The pad's layout (or its editor, while editing).
-static NavAction draw_pad(const TouchUi* ui, const PadFrame* frame, PadLayout* layout, PadEditor* editor, bool hotkeys)
+static NavRequest draw_pad(const TouchUi* ui, const PadFrame* frame, PadLayout* layout, PadEditor* editor, bool hotkeys)
 {
     layout->action_label = hotkeys ? "HOTKEY" : nullptr;   // (retroui's action button: piccoletto's HOTKEY)
     // retroui's menu button, between SELECT and START: the quick menu (as its arrow and holding START do).
     layout->menu_label = PIXEL_FONT_UTF8_MENU;
     if (editor->active)
     {
-        return pad_editor_draw(editor, ui, frame, layout) ? NavAction::edit_done : NavAction::none;
+        return pad_editor_draw(editor, ui, frame, layout) ? NavRequest::edit_done : NavRequest::none;
     }
     pad_layout_draw(ui, frame, layout);
-    return layout->menu_pressed ? NavAction::menu : NavAction::none;
+    return layout->menu_pressed ? NavRequest::menu : NavRequest::none;
 }
 
-NavAction gamepad_screen_draw(const TouchUi* ui, int32_t port, const PadLink* link,
+NavRequest gamepad_screen_draw(const TouchUi* ui, int32_t port, const PadLink* link,
                               bool hotkeys, PadLayouts* layouts, PadEditor* editor)
 {
     const RetroUiPalette* palette = &ui->palette;
     bool landscape = touch_ui_width(ui) > touch_ui_height(ui);
-    NavAction action = NavAction::none;
+    NavRequest action = NavRequest::none;
 
     if (!landscape)
     {
@@ -41,11 +41,11 @@ NavAction gamepad_screen_draw(const TouchUi* ui, int32_t port, const PadLink* li
             title_bar_pad_status(ui, port, link, palette->text_highlight);
             if (quick_menu_arrow(ui))
             {
-                action = NavAction::menu;
+                action = NavRequest::menu;
             }
         }
-        NavAction pad = draw_pad(ui, &frame, layout, editor, hotkeys);
-        return pad != NavAction::none ? pad : action;
+        NavRequest pad = draw_pad(ui, &frame, layout, editor, hotkeys);
+        return pad != NavRequest::none ? pad : action;
     }
 
     // Landscape: the pad's body is the whole screen, the layout as big as it fits.
@@ -58,9 +58,9 @@ NavAction gamepad_screen_draw(const TouchUi* ui, int32_t port, const PadLink* li
         title_bar_pad_status(ui, port, link, palette->text_highlight);
         if (quick_menu_arrow(ui))
         {
-            action = NavAction::menu;
+            action = NavRequest::menu;
         }
     }
-    NavAction pad = draw_pad(ui, &frame, layout, editor, hotkeys);
-    return pad != NavAction::none ? pad : action;
+    NavRequest pad = draw_pad(ui, &frame, layout, editor, hotkeys);
+    return pad != NavRequest::none ? pad : action;
 }

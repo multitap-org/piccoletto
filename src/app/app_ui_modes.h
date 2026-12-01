@@ -1,7 +1,7 @@
 #pragma once
 
 // Which screen is up: going to one (and what leaving and entering each does:
-// saving, connecting, the stream), what a tap asked for (NavAction), back,
+// saving, connecting, the stream), what a tap asked for (NavRequest), back,
 // the quick menu open and closed, links, turning the screen.
 // (app_ui_modes.cpp; each function's comment is at its definition.)
 
@@ -9,7 +9,7 @@
 
 struct App;
 
-struct AppModes
+struct AppOverlays
 {
     bool           menu_open = false;   // the quick menu over GAMEPAD / REMOTE PLAY
     QuickMenu      quick_menu = {};
@@ -24,7 +24,7 @@ void open_menu(App* app);
 void go_to(App* app, Screen screen);
 
 // What a tap asked for
-void handle_action(App* app, NavAction action);
+void handle_action(App* app, NavRequest action);
 
 // Back
 void go_back(App* app);

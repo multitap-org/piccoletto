@@ -52,7 +52,7 @@ static void fit_picture(float aspect, float room_x, float room_y, float room_wid
 }
 
 // The layout played, or edited.
-static NavAction draw_pad(const TouchUi* ui, const PadFrame* frame, PadLayout* layout, PadEditor* editor, bool hotkeys,
+static NavRequest draw_pad(const TouchUi* ui, const PadFrame* frame, PadLayout* layout, PadEditor* editor, bool hotkeys,
                           bool show_touch)
 {
     layout->action_label = hotkeys ? "HOTKEY" : nullptr;   // (retroui's action button: piccoletto's HOTKEY)
@@ -60,28 +60,28 @@ static NavAction draw_pad(const TouchUi* ui, const PadFrame* frame, PadLayout* l
     layout->menu_label = PIXEL_FONT_UTF8_MENU;
     if (editor->active)
     {
-        return pad_editor_draw(editor, ui, frame, layout) ? NavAction::edit_done : NavAction::none;
+        return pad_editor_draw(editor, ui, frame, layout) ? NavRequest::edit_done : NavRequest::none;
     }
     if (show_touch)
     {
         pad_layout_draw(ui, frame, layout);
         if (layout->menu_pressed)
         {
-            return NavAction::menu;
+            return NavRequest::menu;
         }
     }
-    return NavAction::none;
+    return NavRequest::none;
 }
 
 // Over the picture: no title bar, only the quick menu's see-through arrow
 // at the top right; the port LEDs and the ping in the bottom left corner.
-static NavAction draw_overlay_controls(const TouchUi* ui, int32_t port, const PadLink* link)
+static NavRequest draw_overlay_controls(const TouchUi* ui, int32_t port, const PadLink* link)
 {
     title_bar_pad_status(ui, port, link, ui->palette.text_highlight);
-    return quick_menu_arrow(ui) ? NavAction::menu : NavAction::none;
+    return quick_menu_arrow(ui) ? NavRequest::menu : NavRequest::none;
 }
 
-NavAction remote_play_screen_draw(const TouchUi* ui, const char* host, int32_t port, const PadLink* link,
+NavRequest remote_play_screen_draw(const TouchUi* ui, const char* host, int32_t port, const PadLink* link,
                                   bool hotkeys, bool show_touch, const RemoteStream* stream, PadLayouts* layouts,
                                   PadEditor* editor)
 {
@@ -106,13 +106,13 @@ NavAction remote_play_screen_draw(const TouchUi* ui, const char* host, int32_t p
         // The ping at the right.
         float ping_width = title_bar_ping_width(ui, link);
         title_bar_ping(ui, width - 4.0f - ping_width, status_y, link, palette->text_disabled);
-        NavAction action = NavAction::none;
+        NavRequest action = NavRequest::none;
         if (!editor->active && quick_menu_arrow(ui))
         {
-            action = NavAction::menu;   // (over the picture's top right corner)
+            action = NavRequest::menu;   // (over the picture's top right corner)
         }
-        NavAction pad = draw_pad(ui, &placement.frame, layout, editor, hotkeys, show_touch);
-        return pad != NavAction::none ? pad : action;
+        NavRequest pad = draw_pad(ui, &placement.frame, layout, editor, hotkeys, show_touch);
+        return pad != NavRequest::none ? pad : action;
     }
 
     // The picture as big as it gets, the pad over it.
@@ -122,9 +122,9 @@ NavAction remote_play_screen_draw(const TouchUi* ui, const char* host, int32_t p
     float ph = 0.0f;
     fit_picture(stream->aspect, 0.0f, 0.0f, width, height, &px, &py, &pw, &ph);
     draw_picture(ui, stream, px, py, pw, ph);
-    NavAction icons = editor->active ? NavAction::none : draw_overlay_controls(ui, port, link);
-    NavAction pad = draw_pad(ui, &placement.frame, layout, editor, hotkeys, show_touch);
-    return pad != NavAction::none ? pad : icons;
+    NavRequest icons = editor->active ? NavRequest::none : draw_overlay_controls(ui, port, link);
+    NavRequest pad = draw_pad(ui, &placement.frame, layout, editor, hotkeys, show_touch);
+    return pad != NavRequest::none ? pad : icons;
 }
 
 void remote_play_screen_draw_picture(const TouchUi* ui, const RemoteStream* stream)

@@ -10,7 +10,7 @@ struct App;
 
 struct AppFiles
 {
-    std::string    settings_dir;      // settings/ ("" = nothing is saved)
+    std::string    settings_folder;      // settings/ ("" = nothing is saved)
     std::string    settings_path;     // settings/piccoletto.cfg ("" = nothing is saved)
     std::string    layouts_path;      // settings/layouts.cfg
     SettingsFile   settings_file;

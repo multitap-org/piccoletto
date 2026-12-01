@@ -80,7 +80,7 @@ void pair_update(App* app)
 // --- PAIR's view ------------------------------------------------------------
 
 // What PAIR shows now: nothing here changes the pairing.
-void pair_view(App* app, PairView* view, PairLists* lists)
+void pair_view(App* app, PairScreenState* view, PairLists* lists)
 {
     Hosts* hosts = &app->hosts;
     lists->count = hosts_unpaired_count(hosts);
@@ -90,7 +90,7 @@ void pair_view(App* app, PairView* view, PairLists* lists)
         lists->names[i] = found->name;
         lists->kinds[i] = kind_label(found->kind);
     }
-    *view = PairView{};
+    *view = PairScreenState{};
     view->step = app->pair.pairing.phase;
     view->found = lists->names;
     view->found_kinds = lists->kinds;
@@ -173,14 +173,14 @@ static void pair_device_reset(App* app)
     pair_screen_reset(&app->pair.screen);
 }
 
-NavAction pair_tap(App* app, PairTap tap, int32_t found_count)
+NavRequest pair_tap(App* app, PairScreenPress tap, int32_t found_count)
 {
     Hosts* hosts = &app->hosts;
     switch (tap)
     {
-    case PairTap::none:
+    case PairScreenPress::none:
         break;
-    case PairTap::mode:
+    case PairScreenPress::mode:
         // GENERATE PAIRING CODE shows a code as soon as it's picked.
         if (app->pair.screen.mode == PairMode::code)
         {
@@ -192,7 +192,7 @@ NavAction pair_tap(App* app, PairTap tap, int32_t found_count)
             pairing_end_shown(hosts);
         }
         break;
-    case PairTap::pair:
+    case PairScreenPress::pair:
         pairing_new_try(&app->pair.pairing, hosts);
         std::memset(app->pair.screen.typed, 0, sizeof(app->pair.screen.typed));
         if (app->pair.screen.selected >= 0 && app->pair.screen.selected < found_count)
@@ -204,14 +204,14 @@ NavAction pair_tap(App* app, PairTap tap, int32_t found_count)
             pairing_start_with_code(&app->pair.pairing);
         }
         break;
-    case PairTap::submit:
+    case PairScreenPress::submit:
         if (!net_pair_code_valid(app->pair.screen.typed))
         {
             break;
         }
         pairing_submit_code(&app->pair.pairing, hosts, app->pair.screen.typed);
         break;
-    case PairTap::cancel:
+    case PairScreenPress::cancel:
         if (app->pair.screen.mode == PairMode::code)
         {
             pairing_end_shown(hosts);
@@ -219,13 +219,13 @@ NavAction pair_tap(App* app, PairTap tap, int32_t found_count)
         }
         pair_device_reset(app);
         break;
-    case PairTap::send_code:
+    case PairScreenPress::send_code:
         send_code(hosts->code.digits);
         break;
-    case PairTap::retry:
+    case PairScreenPress::retry:
         hosts_show_code(hosts, app->pair.pairing.beacon.c_str());
         break;
-    case PairTap::done:
+    case PairScreenPress::done:
     {
         int32_t index = pairing_host_index(&app->pair.pairing, hosts);
         if (app->pair.screen.mode == PairMode::code)
@@ -244,19 +244,19 @@ NavAction pair_tap(App* app, PairTap tap, int32_t found_count)
         {
             app->screens.home.selected = index;
         }
-        return NavAction::home;
+        return NavRequest::home;
     }
     }
     // What is picked now, by what it is (the next frame's list may differ).
     app->pair.pairing.pick = pairing_pick_at(hosts, app->pair.screen.selected);
-    return NavAction::none;
+    return NavRequest::none;
 }
 
 // --- Drawing ----------------------------------------------------------------
 
 // For testing without devices (--screen pair-typing, pair-code, pair-paired):
 // an example of that step over what pair_view found.
-void pair_example(App* app, PairView* view)
+void pair_example(App* app, PairScreenState* view)
 {
     switch (app->pair.example)
     {
@@ -291,10 +291,10 @@ void pair_example(App* app, PairView* view)
 
 // Draws PAIR; *tap is what was tapped (pair_tap does it, after the frame)
 // and *found_count the list's length it was tapped in.
-NavAction draw_pair(App* app, PairTap* tap, int32_t* found_count)
+NavRequest draw_pair(App* app, PairScreenPress* tap, int32_t* found_count)
 {
     PairLists lists;
-    PairView view;
+    PairScreenState view;
     pair_view(app, &view, &lists);
     pair_example(app, &view);
     *found_count = lists.count;

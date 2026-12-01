@@ -23,7 +23,7 @@ float title_bar_icons_x(const TouchUi* ui);
 
 // Draws the three icons. `pair_enabled` false: + is drawn off and takes no
 // taps. `found_count` > 0 puts that number by the +.
-NavAction title_bar_icons(const TouchUi* ui, bool pair_enabled, int32_t found_count);
+NavRequest title_bar_icons(const TouchUi* ui, bool pair_enabled, int32_t found_count);
 
 // Four LEDs, the port's one lit (ports 1..4), like a console pad's player
 // lights. (x, y) is the top left; returns their width.

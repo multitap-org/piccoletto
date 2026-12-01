@@ -1,6 +1,6 @@
 // PAIR's screen: PAIR A DEVICE (the list, the number pad, PAIRED) and GENERATE
 // PAIRING CODE (pair_screen.h). Drawing and typing only: the pairing itself is
-// net/pairing.h, and a tap comes back as a PairTap.
+// net/pairing.h, and a tap comes back as a PairScreenPress.
 
 #include "pair_screen.h"
 
@@ -124,8 +124,8 @@ static void tab_lines(const TouchUi* ui, const char* text, float width, char* fi
 
 // The two modes, splitting the width; the current one highlighted, the other
 // dimmed and dead while a step of this one runs. Returns the y under them.
-static float draw_tabs(PairScreen* pair, const TouchUi* ui, const PairView* view, float x, float y, float width,
-                       PairTap* tap)
+static float draw_tabs(PairScreen* pair, const TouchUi* ui, const PairScreenState* view, float x, float y, float width,
+                       PairScreenPress* tap)
 {
     const RetroUiPalette* palette = &ui->palette;
     float tab_width = (width - TOUCH_UI_GAP) * 0.5f;
@@ -152,7 +152,7 @@ static float draw_tabs(PairScreen* pair, const TouchUi* ui, const PairView* view
             !current && !locked)
         {
             pair->mode = mode;
-            *tap = PairTap::mode;
+            *tap = PairScreenPress::mode;
         }
         uint32_t color = locked ? palette->text_disabled : palette->text_highlight;
         float block = second[i][0] != '\0' ? 2.0f * line_height + 3.0f : line_height;
@@ -171,7 +171,7 @@ static float draw_tabs(PairScreen* pair, const TouchUi* ui, const PairView* view
 
 // DISCOVER DEVICES as cards, then ENTER A CODE; the picked one outlined.
 // Returns the y under them.
-static float draw_list(PairScreen* pair, const TouchUi* ui, const PairView* view, float x, float y, float width)
+static float draw_list(PairScreen* pair, const TouchUi* ui, const PairScreenState* view, float x, float y, float width)
 {
     const RetroUiPalette* palette = &ui->palette;
     y = label(ui, x, y, "DISCOVER DEVICES", width);
@@ -328,7 +328,7 @@ static float draw_device_card(const TouchUi* ui, const char* name, const char* k
 }
 
 // The device and what it lets this phone use (done, both modes).
-static float draw_done(const TouchUi* ui, const PairView* view, float x, float y, float width)
+static float draw_done(const TouchUi* ui, const PairScreenState* view, float x, float y, float width)
 {
     y = draw_device_card(ui, view->done_name, view->done_kind, true, x, y, width) + 12.0f;
     y = label_named(ui, x, y, "PERMISSIONS GRANTED ON", view->done_name, width);
@@ -336,7 +336,7 @@ static float draw_done(const TouchUi* ui, const PairView* view, float x, float y
 }
 
 // The red line: why the last try failed. Returns the y under it.
-static float draw_error(const TouchUi* ui, const PairView* view, float x, float y, float width)
+static float draw_error(const TouchUi* ui, const PairScreenState* view, float x, float y, float width)
 {
     if (view->error[0] == '\0')
     {
@@ -400,7 +400,7 @@ struct PairLayout
 };
 
 // PAIR A DEVICE.
-static void draw_device(PairScreen* pair, const TouchUi* ui, const PairView* view, const PairLayout* at, PairTap* tap)
+static void draw_device(PairScreen* pair, const TouchUi* ui, const PairScreenState* view, const PairLayout* at, PairScreenPress* tap)
 {
     float column = at->column;
     if (view->step == PairDevicePhase::done)
@@ -408,7 +408,7 @@ static void draw_device(PairScreen* pair, const TouchUi* ui, const PairView* vie
         draw_done(ui, view, at->left_x, at->y, column);
         if (draw_buttons(ui, "DONE", true, nullptr, at->right_x, at->bottom, column, at->landscape) == 1)
         {
-            *tap = PairTap::done;
+            *tap = PairScreenPress::done;
         }
         return;
     }
@@ -419,7 +419,7 @@ static void draw_device(PairScreen* pair, const TouchUi* ui, const PairView* vie
         bool picked = pair->selected >= 0 && pair->selected <= view->found_count;
         if (draw_buttons(ui, "PAIR", picked, nullptr, at->right_x, at->bottom, column, at->landscape) == 1)
         {
-            *tap = PairTap::pair;
+            *tap = PairScreenPress::pair;
         }
         return;
     }
@@ -453,16 +453,16 @@ static void draw_device(PairScreen* pair, const TouchUi* ui, const PairView* vie
     int32_t tapped = draw_buttons(ui, "PAIR", complete, "CANCEL", at->right_x, at->bottom, column, at->landscape);
     if (tapped == 1)
     {
-        *tap = PairTap::submit;
+        *tap = PairScreenPress::submit;
     }
     else if (tapped == 2)
     {
-        *tap = PairTap::cancel;
+        *tap = PairScreenPress::cancel;
     }
 }
 
 // GENERATE PAIRING CODE.
-static void draw_shown(const TouchUi* ui, const PairView* view, const PairLayout* at, PairTap* tap)
+static void draw_shown(const TouchUi* ui, const PairScreenState* view, const PairLayout* at, PairScreenPress* tap)
 {
     float column = at->column;
     float status_x = at->landscape ? at->right_x : at->left_x;
@@ -471,7 +471,7 @@ static void draw_shown(const TouchUi* ui, const PairView* view, const PairLayout
         draw_done(ui, view, at->left_x, at->y, column);
         if (draw_buttons(ui, "DONE", true, nullptr, at->right_x, at->bottom, column, at->landscape) == 1)
         {
-            *tap = PairTap::done;
+            *tap = PairScreenPress::done;
         }
         return;
     }
@@ -482,7 +482,7 @@ static void draw_shown(const TouchUi* ui, const PairView* view, const PairLayout
         draw_waiting_for(ui, status_x, at->landscape ? at->y : end, view->done_name, "", column);
         if (draw_buttons(ui, nullptr, false, "CANCEL", at->right_x, at->bottom, column, at->landscape) == 2)
         {
-            *tap = PairTap::cancel;
+            *tap = PairScreenPress::cancel;
         }
         return;
     }
@@ -496,7 +496,7 @@ static void draw_shown(const TouchUi* ui, const PairView* view, const PairLayout
         const char* again = view->error[0] != '\0' ? "TRY AGAIN" : nullptr;
         if (draw_buttons(ui, again, true, nullptr, at->right_x, at->bottom, column, at->landscape) == 1)
         {
-            *tap = PairTap::retry;
+            *tap = PairScreenPress::retry;
         }
         return;
     }
@@ -506,21 +506,21 @@ static void draw_shown(const TouchUi* ui, const PairView* view, const PairLayout
     int32_t tapped = draw_buttons(ui, "SEND CODE", true, "CANCEL", at->right_x, at->bottom, column, at->landscape);
     if (tapped == 1)
     {
-        *tap = PairTap::send_code;
+        *tap = PairScreenPress::send_code;
     }
     else if (tapped == 2)
     {
-        *tap = PairTap::cancel;
+        *tap = PairScreenPress::cancel;
     }
 }
 
-NavAction pair_screen_draw(PairScreen* pair, const TouchUi* ui, const PairView* view, PairTap* tap)
+NavRequest pair_screen_draw(PairScreen* pair, const TouchUi* ui, const PairScreenState* view, PairScreenPress* tap)
 {
     float width = touch_ui_width(ui);
     float height = touch_ui_height(ui);
     bool landscape = width > height;
-    NavAction action = NavAction::none;
-    *tap = PairTap::none;
+    NavRequest action = NavRequest::none;
+    *tap = PairScreenPress::none;
     if (pair->selected > view->found_count)
     {
         pair->selected = -1;
@@ -532,14 +532,14 @@ NavAction pair_screen_draw(PairScreen* pair, const TouchUi* ui, const PairView* 
     if (touch_ui_button(ui, "##back", MARGIN - 2.0f, header_y, HEADER_HEIGHT, HEADER_HEIGHT, PIXEL_FONT_UTF8_ARROW_LEFT,
                         TouchButton::plain, TouchText::big))
     {
-        action = NavAction::home;
+        action = NavRequest::home;
     }
     touch_ui_text(ui, MARGIN + HEADER_HEIGHT + 4.0f, touch_ui_centered_text_y(ui, header_y, HEADER_HEIGHT, TouchText::big),
                   done ? "PAIRED" : "PAIR", ui->palette.text_highlight, TouchText::big);
     if (touch_ui_button(ui, "##rotate", width - MARGIN - HEADER_HEIGHT, header_y, HEADER_HEIGHT, HEADER_HEIGHT,
                         PIXEL_FONT_UTF8_ROTATE, TouchButton::plain, TouchText::big))
     {
-        action = NavAction::rotate;
+        action = NavRequest::rotate;
     }
 
     PairLayout at;

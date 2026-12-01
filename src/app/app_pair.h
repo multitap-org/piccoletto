@@ -35,11 +35,11 @@ const char* kind_label(NetAppKind kind);
 void pair_update(App* app);
 
 // PAIR's view
-void pair_view(App* app, PairView* view, PairLists* lists);
+void pair_view(App* app, PairScreenState* view, PairLists* lists);
 
 // PAIR's taps
-NavAction pair_tap(App* app, PairTap tap, int32_t found_count);
+NavRequest pair_tap(App* app, PairScreenPress tap, int32_t found_count);
 
 // Drawing
-void pair_example(App* app, PairView* view);
-NavAction draw_pair(App* app, PairTap* tap, int32_t* found_count);
+void pair_example(App* app, PairScreenState* view);
+NavRequest draw_pair(App* app, PairScreenPress* tap, int32_t* found_count);

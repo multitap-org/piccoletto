@@ -71,7 +71,7 @@ void run_web_commands(App* app)
         {
         case WebCommand::go:
             if (command.a >= 0 && command.a <= static_cast<int32_t>(Screen::settings) &&
-                mode_offered(app, static_cast<Screen>(command.a)))
+                screen_offered(app, static_cast<Screen>(command.a)))
             {
                 go_to(app, static_cast<Screen>(command.a));
             }
@@ -84,7 +84,7 @@ void run_web_commands(App* app)
             }
             break;
         case WebCommand::menu:
-            if (command.a != 0 && on_pads && !app->modes.menu_open)
+            if (command.a != 0 && on_pads && !app->overlays.menu_open)
             {
                 open_menu(app);
             }
@@ -93,7 +93,7 @@ void run_web_commands(App* app)
                 close_menu(app);
                 // The page's DEVICES is a tab of its menu, so it closes with
                 // it: left open it kept the pad from being sent (send_pad).
-                app->modes.devices_open = false;
+                app->overlays.devices_open = false;
             }
             break;
         case WebCommand::pair_lan:
@@ -107,11 +107,11 @@ void run_web_commands(App* app)
                 break;
             }
             int32_t found_count = hosts_unpaired_count(hosts);
-            PairTap tap = PairTap::cancel;
+            PairScreenPress tap = PairScreenPress::cancel;
             if (command.command == WebCommand::pair_lan)
             {
                 app->pair.screen.selected = command.a;   // found_count: ENTER A CODE
-                tap = PairTap::pair;
+                tap = PairScreenPress::pair;
             }
             else if (command.command == WebCommand::pair_enter)
             {
@@ -119,19 +119,19 @@ void run_web_commands(App* app)
                 if (app->pair.pairing.phase == PairDevicePhase::list)
                 {
                     app->pair.screen.selected = found_count;
-                    pair_tap(app, PairTap::pair, found_count);
+                    pair_tap(app, PairScreenPress::pair, found_count);
                 }
                 std::snprintf(app->pair.screen.typed, sizeof(app->pair.screen.typed), "%.9s", command.text);
-                tap = PairTap::submit;
+                tap = PairScreenPress::submit;
             }
             else if (command.command == WebCommand::pair_done)
             {
-                tap = PairTap::done;
+                tap = PairScreenPress::done;
             }
             else if (command.command == WebCommand::pair_mode)
             {
                 app->pair.screen.mode = command.a == 1 ? PairMode::code : PairMode::device;
-                tap = PairTap::mode;
+                tap = PairScreenPress::mode;
             }
             handle_action(app, pair_tap(app, tap, found_count));
             break;
@@ -182,14 +182,14 @@ void run_web_commands(App* app)
             save_settings(app);
             break;
         case WebCommand::headless:
-            handle_action(app, command.a != 0 ? NavAction::go_headless : NavAction::play_on_host);
+            handle_action(app, command.a != 0 ? NavRequest::go_headless : NavRequest::play_on_host);
             break;
         case WebCommand::pause:
-            handle_action(app, NavAction::pause);
+            handle_action(app, NavRequest::pause);
             break;
         case WebCommand::devices:
-            app->modes.devices_open = command.a != 0 && on_pads && selected_full_access(app);
-            if (app->modes.devices_open)
+            app->overlays.devices_open = command.a != 0 && on_pads && selected_full_access(app);
+            if (app->overlays.devices_open)
             {
                 hosts_request_devices(hosts);
             }
@@ -225,8 +225,8 @@ void publish_web_state(App* app)
     web_shell_begin(web);
     web_shell_string(web, "version", PICCOLETTO_VERSION);
     web_shell_string(web, "screen", screen_name(app->screen));
-    web_shell_bool(web, "menu", app->modes.menu_open);
-    web_shell_bool(web, "devices_open", app->modes.devices_open);
+    web_shell_bool(web, "menu", app->overlays.menu_open);
+    web_shell_bool(web, "devices_open", app->overlays.devices_open);
     web_shell_bool(web, "network", hosts->ok);
     web_shell_bool(web, "lan", hosts->lan);
     web_shell_int(web, "selected", guest_mode(app) ? -1 : app->screens.home.selected);
@@ -256,7 +256,7 @@ void publish_web_state(App* app)
     if (app->screen == Screen::pair)
     {
         PairLists lists;
-        PairView view;
+        PairScreenState view;
         pair_view(app, &view, &lists);
         static const char* const STEPS[3] = {"list", "typing", "done"};
         static const char* const CODE_STEPS[4] = {"starting", "showing", "chosen", "done"};

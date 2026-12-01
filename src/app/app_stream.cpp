@@ -6,6 +6,17 @@
 
 #include "app_shaders.h"
 
+// --- The display -----------------------------------------------------------
+
+// The display's refresh: what a frame drawn with a preset must keep up with.
+// The library's (in the browser it measures it: SDL doesn't know there); 60
+// when nobody knows.
+double display_hz(App* app)
+{
+    double hz = app_shell_display_refresh_hz(&app->shell);
+    return hz > 1.0 ? hz : 60.0;
+}
+
 // --- Pacing -----------------------------------------------------------------
 
 // REMOTE PLAY's pacing (SETTINGS), applied only while it's open: the
@@ -76,7 +87,7 @@ void update_stream(App* app)
         app->shaders.reverted = false;
         app->shaders.applied = app->settings.shader;
         const ShaderPreset* preset = shader_preset(app->settings.shader_gl, app->settings.shader);
-        app->shaders.path = preset->key[0] != '\0' ? app->shaders.presets_dir + "/" + preset->key : std::string();
+        app->shaders.path = preset->key[0] != '\0' ? app->shaders.presets_folder + "/" + preset->key : std::string();
         stream_view_set_shader(view, &app->shaders.library, &app->shell, app->shaders.path.c_str());
     }
     stream_view_update(view, &app->hosts, &app->shell);

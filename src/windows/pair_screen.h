@@ -43,7 +43,7 @@ enum class PairCodeStep
     done,
 };
 
-enum class PairTap
+enum class PairScreenPress
 {
     none,
     mode,        // a mode's tab: PairScreen::mode is the new one
@@ -63,7 +63,7 @@ struct PairScreen
 };
 
 // What the app knows, to draw.
-struct PairView
+struct PairScreenState
 {
     PairDevicePhase step = PairDevicePhase::list;   // (checking is drawn as typing, with `checking`)
     PairCodeStep code_step = PairCodeStep::starting;
@@ -89,5 +89,5 @@ struct PairView
 // Back to a mode's start (the typed code forgotten).
 void pair_screen_reset(PairScreen* pair);
 
-// `tap` gets what was tapped this frame (PairTap::none if nothing).
-NavAction pair_screen_draw(PairScreen* pair, const TouchUi* ui, const PairView* view, PairTap* tap);
+// `tap` gets what was tapped this frame (PairScreenPress::none if nothing).
+NavRequest pair_screen_draw(PairScreen* pair, const TouchUi* ui, const PairScreenState* view, PairScreenPress* tap);

@@ -16,9 +16,9 @@
 
 // --- Start and end ----------------------------------------------------------
 
-bool hosts_create(Hosts* hosts, const char* settings_dir, const NetDeviceInfo* info)
+bool hosts_create(Hosts* hosts, const char* settings_folder, const NetDeviceInfo* info)
 {
-    std::string dir = settings_dir;
+    std::string dir = settings_folder;
     hosts->known.info_path = dir + "/hosts.cfg";
     hosts->known.info_unreadable = !settings_file_load(&hosts->known.info, hosts->known.info_path.c_str());
     if (!net_init())

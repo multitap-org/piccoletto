@@ -59,14 +59,18 @@ static bool parse_aspect(const char* text, RemoteStream* stream)
 
 // One frame: called by app_loop_run until it returns false (a plain loop on
 // the desktop and Android, the browser's animation frames in the web build).
-static bool app_frame(void* data)
+static bool app_frame(App* app)
 {
-    App* app = static_cast<App*>(data);
     if (!app->running)
     {
         return false;
     }
     handle_events(app);
+    // The network first, as piccolo (net_update before begin_frame): a frame
+    // skipped (minimized) still reads it.
+    double now = static_cast<double>(SDL_GetTicks()) / 1000.0;
+    hosts_update(&app->hosts, now);
+    hosts_follow(app);
     if (!app_shell_begin_frame(&app->shell))
     {
         return app->running;
@@ -75,31 +79,10 @@ static bool app_frame(void* data)
     app->ui.scale = touch_ui_scale_for(io.DisplaySize.x, io.DisplaySize.y);
     apply_settings(app);
     real_gamepad_update(&app->input.gamepad);
-    double now = static_cast<double>(SDL_GetTicks()) / 1000.0;
     update_gamepad_ui(app, SDL_GetTicks());
-    hosts_update(&app->hosts, now);
     if (app->web.active)
     {
         run_web_commands(app);
-    }
-    // The modes need the host (Andrés): when the connection drops, or
-    // can't be made, back to HOME.
-    bool in_mode = app->screen == Screen::gamepad || app->screen == Screen::remote_play;
-    if (in_mode && app->hosts.link.status == LinkStatus::failed && !app->testing && !guest_mode(app))
-    {
-        SDL_Log("Network: lost %s (%s): HOME", selected_host(app), hosts_refusal_text(app->hosts.link.refusal));
-        go_to(app, Screen::home);
-    }
-    // The host took REMOTE PLAY away while it plays (the caps event; the
-    // host already stopped what it no longer allows).
-    if (app->screen == Screen::remote_play && !selected_allows(app, NET_CAP_STREAM) && !app->testing)
-    {
-        SDL_Log("Network: %s took REMOTE PLAY away: GAMEPAD", selected_host(app));
-        go_to(app, Screen::gamepad);
-    }
-    if (app->modes.devices_open && !selected_full_access(app) && !app->testing)
-    {
-        app->modes.devices_open = false;
     }
     update_stream(app);
     if (app->screen == Screen::pair)
@@ -128,6 +111,11 @@ static bool app_frame(void* data)
         return false;
     }
     return app->running;
+}
+
+static bool app_frame_callback(void* data)
+{
+    return app_frame(static_cast<App*>(data));
 }
 
 // The browser is leaving (app_loop_on_leave): what piccoletto writes when a
@@ -279,7 +267,7 @@ static bool app_startup(App* app, const AppOptions* options)
     {
         return false;
     }
-    app->shell_started = true;
+    app->shell_tried = true;
     if (!app_shell_create(&app->shell, &config))
     {
         return false;
@@ -313,11 +301,11 @@ static bool app_startup(App* app, const AppOptions* options)
     // The shader list follows the GPU path (OpenGL ES: .glpreset).
     app->settings.shader_gl = app->shell.api == GpuApi::gl;
     load_files(app);
-    if (!app->files.settings_dir.empty())
+    if (!app->files.settings_folder.empty())
     {
         NetDeviceInfo info;
         device_info(app, &info);
-        hosts_create(&app->hosts, app->files.settings_dir.c_str(), &info);
+        hosts_create(&app->hosts, app->files.settings_folder.c_str(), &info);
     }
     find_unreadable_files(app);
     haptics_open(&app->input.haptics);
@@ -329,16 +317,16 @@ static bool app_startup(App* app, const AppOptions* options)
         if (base != nullptr)
         {
             folders.push_back(base);
-            app->shaders.presets_dir = std::string(base) + "shaders/" + shader_presets_folder(app->settings.shader_gl);
+            app->shaders.presets_folder = std::string(base) + "shaders/" + shader_presets_folder(app->settings.shader_gl);
         }
         shader_library_load(&app->shaders.library, folders);
         // The presets live in the APK; librashader reads plain files.
-        if (PICCOLETTO_PRESETS_IN_APK && !app->files.settings_dir.empty())
+        if (PICCOLETTO_PRESETS_IN_APK && !app->files.settings_folder.empty())
         {
-            std::string root = app->files.settings_dir + "/../";
+            std::string root = app->files.settings_folder + "/../";
             const char* const asset_folders[1] = {"shaders"};
             app_assets_unpack(asset_folders, 1, root.c_str(), app_assets_apk_stamp());
-            app->shaders.presets_dir = root + "shaders/" + shader_presets_folder(app->settings.shader_gl);
+            app->shaders.presets_folder = root + "shaders/" + shader_presets_folder(app->settings.shader_gl);
         }
     }
 
@@ -366,7 +354,7 @@ static bool app_startup(App* app, const AppOptions* options)
         open_link(app, join_link.c_str());
     }
     app->screens.editor.active = edit && (first == Screen::gamepad || first == Screen::remote_play);
-    app->modes.devices_open = open_devices;
+    app->overlays.devices_open = open_devices;
     app->started = true;
     return true;
 }
@@ -385,7 +373,7 @@ static void app_shutdown(App* app)
         shader_library_unload(&app->shaders.library);
         real_gamepad_close(&app->input.gamepad);
     }
-    if (app->shell_started)
+    if (app->shell_tried)
     {
         app_shell_destroy(&app->shell);
     }
@@ -415,7 +403,7 @@ int main(int argc, char** argv)
     }
     app->running = true;
     app_loop_on_leave(app_save_on_leave, app);
-    app_loop_run(app_frame, app);   // the browser: never returns
+    app_loop_run(app_frame_callback, app);   // the browser: never returns
     app_shutdown(app);
     return 0;
 }

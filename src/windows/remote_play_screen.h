@@ -37,7 +37,7 @@ struct RemoteStream
 // `show_touch` false: the touch controls aren't drawn (a real gamepad is
 // connected); EDIT LAYOUT still shows them.
 // `link`: the connection to the host (ping, loss), for the status line.
-NavAction remote_play_screen_draw(const TouchUi* ui, const char* host, int32_t port, const PadLink* link,
+NavRequest remote_play_screen_draw(const TouchUi* ui, const char* host, int32_t port, const PadLink* link,
                                   bool hotkeys, bool show_touch, const RemoteStream* stream, PadLayouts* layouts,
                                   PadEditor* editor);
 

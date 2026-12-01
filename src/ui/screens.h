@@ -1,13 +1,13 @@
 #pragma once
 
 // What the screens share: which screen is up (Screen) and what a tap asks the
-// app to do (NavAction).
+// app to do (NavRequest).
 
 #include <cstdint>
 
 // What a screen asks the app to do when something on it is tapped.
 
-enum class NavAction
+enum class NavRequest
 {
     none,
     home,          // back to HOME
@@ -36,4 +36,4 @@ enum class Screen
 };
 
 // "GAMEPAD" etc., for logs (English on purpose).
-const char* nav_action_name(NavAction action);
+const char* nav_request_name(NavRequest action);
