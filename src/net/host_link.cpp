@@ -156,10 +156,8 @@ static void on_ready(Hosts* hosts, const NetClientEvent* event, NetAddress addre
     }
     host->internet = internet;
     host->unreachable = false;
-    if (event->newly_paired && internet)
-    {
-        host->beacon = hosts->pair.beacon;
-    }
+    // (Its beacon is in its record: the client wrote the one it came
+    // through; known_hosts_refresh brings it here.)
     host->granted = event->caps;
     host->kind = event->host.kind;
     known_hosts_write_info(hosts, host);

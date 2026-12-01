@@ -44,6 +44,7 @@ bool hosts_create(Hosts* hosts, const char* settings_folder, const NetDeviceInfo
     }
     hosts->identity_path = dir + "/" + NET_IDENTITY_FILE;
     net_discovery_list_set_own_key(&hosts->found.list, identity.public_key);   // (GENERATE PAIRING CODE's listener answers too)
+    known_hosts_move_reach(hosts, hosts->trust_path.c_str());   // hosts.cfg's addresses and beacons, once
     hosts->device_info = *info;
     bool created = net_client_service_start(&hosts->net, &identity, info, hosts->trust_path.c_str());
     net_keypair_wipe(&identity);

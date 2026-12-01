@@ -599,8 +599,8 @@ static void ready_after_leaving(Pump* pump)
 }
 
 // A second paired device ("GHOST", a key nobody has) joins the phone's device
-// file, with a long global IPv6 address in hosts.cfg: the list reads it back
-// whole (hosts.cfg's round trip), and the host already there stays online
+// file with a long global IPv6 address: the list reads it back whole
+// (net_devices.cfg's round trip), and the host already there stays online
 // through the rebuild. Then FORGET of GHOST at an address where the test host
 // answers (an address that changed hands): GHOST is forgotten here only, the
 // test host stays paired on both sides, and the connection made to tell it
@@ -618,7 +618,12 @@ static void ghost_host(Pump* pump, const std::string& phone_dir, const NetAccess
     net_trust_file_lock();
     bool loaded = net_trust_load(&trust, trust_path.c_str());
     net_trust_add(&trust, ghost.key, "GHOST");
-    bool saved = loaded && net_trust_save(&trust, trust_path.c_str());
+    int32_t added = net_trust_find(&trust, ghost.key);
+    if (added >= 0)
+    {
+        trust.devices[static_cast<size_t>(added)].address = ghost.address;   // (where the client keeps it, n17)
+    }
+    bool saved = loaded && added >= 0 && net_trust_save(&trust, trust_path.c_str());
     net_trust_file_unlock();
     check(saved, "ghost: in the phone's device file");
     double end = now_seconds() + 5.0;
@@ -637,7 +642,7 @@ static void ghost_host(Pump* pump, const std::string& phone_dir, const NetAccess
         return;
     }
     check(net_address_equal(hosts->known.list[static_cast<size_t>(index)].address, ghost.address),
-          "ghost: a long IPv6 address survives hosts.cfg");
+          "ghost: a long IPv6 address survives net_devices.cfg");
     const KnownHost* other = &hosts->known.list[index == 0 ? 1u : 0u];
     check(other->name == "TEST HOST" && other->online, "ghost: the host already listed stays online through the rebuild");
     hosts->known.list[static_cast<size_t>(index)].address = host_address;   // (as discovery would find it there)
@@ -1451,7 +1456,8 @@ int main(int argc, char** argv)
     char hex[2 * NET_KEY_SIZE + 1];
     net_bytes_to_hex(host_identity.public_key, NET_KEY_SIZE, hex, sizeof(hex));
     std::string old_hosts = std::string("[device:") + hex + "]\nname = OLD HOST\npaired = 2026-11-20\n";
-    std::string old_info = std::string("[host:") + hex + "]\naccess = stream\ninternet = true\n";
+    std::string old_info = std::string("[host:") + hex +
+                           "]\naccess = stream\ninternet = true\naddress = 192.168.7.20\nport = 55420\nbeacon = old.beacon\n";
     check(host_fs_write_file((old_dir + "/net_hosts.cfg").c_str(), old_hosts.data(), old_hosts.size()) &&
               host_fs_write_file((old_dir + "/hosts.cfg").c_str(), old_info.data(), old_info.size()),
           "the old files");
@@ -1463,6 +1469,30 @@ int main(int argc, char** argv)
           "the old host, with what its level covered");
     check(host_fs_exists((old_dir + "/net_devices.cfg").c_str()) && !host_fs_exists((old_dir + "/net_hosts.cfg").c_str()),
           "net_hosts.cfg merged and set aside");
+    // Before 2026-11-30 hosts.cfg kept the address, port and beacon: moved
+    // once into net_devices.cfg (n17), the rest of hosts.cfg left.
+    {
+        NetAddress old_address;
+        check(net_address_from_text("192.168.7.20", 55420, &old_address), "old address: parsed");
+        check(hosts->known.list.size() == 1 && net_address_equal(hosts->known.list[0].address, old_address) &&
+                  hosts->known.list[0].beacon == "old.beacon" && hosts->known.list[0].internet,
+              "old address and beacon: still the host's");
+        NetTrust moved;
+        net_trust_file_lock();
+        bool read = net_trust_load(&moved, (old_dir + "/net_devices.cfg").c_str());
+        net_trust_file_unlock();
+        check(read && moved.devices.size() == 1 && net_address_equal(moved.devices[0].address, old_address) &&
+                  moved.devices[0].beacon == "old.beacon",
+              "old address and beacon: in net_devices.cfg");
+        SettingsFile old_file;
+        settings_file_load(&old_file, (old_dir + "/hosts.cfg").c_str());
+        std::string section = std::string("host:") + hex;
+        check(settings_file_get(&old_file, section.c_str(), "address") == nullptr &&
+                  settings_file_get(&old_file, section.c_str(), "port") == nullptr &&
+                  settings_file_get(&old_file, section.c_str(), "beacon") == nullptr &&
+                  settings_file_get(&old_file, section.c_str(), "internet") != nullptr,
+              "old address and beacon: out of hosts.cfg, the rest kept");
+    }
     hosts_destroy(hosts);
     delete hosts;
     pump.beacon_server = nullptr;

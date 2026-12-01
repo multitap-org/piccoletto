@@ -1,6 +1,6 @@
 // The paired hosts: the list the screens show (Hosts::known, a mirror of the
-// client's trust list) and what hosts.cfg keeps of each by its key (address,
-// beacon, speeds).
+// client's trust list, which also keeps each one's address and beacon) and
+// what hosts.cfg keeps of each by its key (how it was last reached, speeds).
 
 #include "known_hosts.h"
 
@@ -21,23 +21,14 @@ bool known_hosts_same_address(NetAddress a, NetAddress b)
     return net_address_equal(a, b);   // (IPv4 or IPv6)
 }
 
-// What hosts.cfg says about a host (address, beacon, speed).
-static void read_info(const Hosts* hosts, KnownHost* host)
+// What the paired list (net_devices.cfg: its last LAN address and beacon,
+// which the client fills when a connection is ready) and hosts.cfg (how it
+// was last reached, its speeds) say about a host.
+static void read_info(const Hosts* hosts, const NetTrustedDevice* device, KnownHost* host)
 {
+    host->address = device->address;
+    host->beacon = device->beacon;
     std::string section = key_section(host->key);
-    const char* address = settings_file_get(&hosts->known.info, section.c_str(), "address");
-    const char* port = settings_file_get(&hosts->known.info, section.c_str(), "port");
-    if (address != nullptr && port != nullptr)
-    {
-        long number = std::strtol(port, nullptr, 10);
-        NetAddress parsed;
-        if (number > 0 && number <= 65535 && net_address_from_text(address, static_cast<uint16_t>(number), &parsed))
-        {
-            host->address = parsed;
-        }
-    }
-    const char* beacon = settings_file_get(&hosts->known.info, section.c_str(), "beacon");
-    host->beacon = beacon != nullptr ? beacon : "";
     const char* internet = settings_file_get(&hosts->known.info, section.c_str(), "internet");
     host->internet = internet != nullptr && std::strcmp(internet, "true") == 0;
     const char* down = settings_file_get(&hosts->known.info, section.c_str(), "down_kbps");
@@ -58,27 +49,10 @@ static void save_info(Hosts* hosts)
 
 void known_hosts_write_info(Hosts* hosts, const KnownHost* host)
 {
+    // (The address and the beacon are the paired list's: the client writes
+    // them there, net_devices.cfg.)
     std::string section = key_section(host->key);
-    if (host->address.port != 0)
-    {
-        // net_address_to_text writes "a.b.c.d:port" or "[ipv6%scope]:port"
-        // (its ip part alone takes up to 64): keep the two apart. The last
-        // ':' is the port's in both; "[ipv6]" reads back with
-        // net_address_from_text (read_info).
-        char address[96];
-        net_address_to_text(host->address, address, sizeof(address));
-        char* colon = std::strrchr(address, ':');
-        if (colon != nullptr)
-        {
-            *colon = '\0';
-        }
-        char port[8];
-        std::snprintf(port, sizeof(port), "%u", static_cast<unsigned>(host->address.port));
-        settings_file_set(&hosts->known.info, section.c_str(), "address", address);
-        settings_file_set(&hosts->known.info, section.c_str(), "port", port);
-    }
     settings_file_remove(&hosts->known.info, section.c_str(), "access");   // (before 2026-11-25: in net_devices.cfg now)
-    settings_file_set(&hosts->known.info, section.c_str(), "beacon", host->beacon.c_str());
     settings_file_set(&hosts->known.info, section.c_str(), "internet", host->internet ? "true" : "false");
     if (host->down_kbps > 0 || host->up_kbps > 0)
     {
@@ -89,6 +63,64 @@ void known_hosts_write_info(Hosts* hosts, const KnownHost* host)
         settings_file_set(&hosts->known.info, section.c_str(), "up_kbps", kbps);
     }
     save_info(hosts);
+}
+
+// Once: before 2026-11-30 hosts.cfg kept each host's last address, port and
+// beacon; they are the paired list's now (multitap-net's net_devices.cfg,
+// as piccolo's). Each host's are copied into its record under the file's
+// lock (never over what the record already has: the client's are newer),
+// then taken out of hosts.cfg. A paired list or a hosts.cfg that can't be
+// read waits for a start where both read.
+void known_hosts_move_reach(Hosts* hosts, const char* trust_path)
+{
+    if (hosts->known.info_unreadable)
+    {
+        return;
+    }
+    net_trust_file_lock();
+    NetTrust trust;
+    bool loaded = net_trust_load(&trust, trust_path);
+    std::vector<std::string> moved;
+    for (size_t i = 0; loaded && i < trust.devices.size(); i++)
+    {
+        NetTrustedDevice* device = &trust.devices[i];
+        std::string section = key_section(device->key);
+        const char* address = settings_file_get(&hosts->known.info, section.c_str(), "address");
+        const char* port = settings_file_get(&hosts->known.info, section.c_str(), "port");
+        const char* beacon = settings_file_get(&hosts->known.info, section.c_str(), "beacon");
+        if (address == nullptr && port == nullptr && beacon == nullptr)
+        {
+            continue;
+        }
+        long number = port != nullptr ? std::strtol(port, nullptr, 10) : 0;
+        NetAddress parsed;
+        if (device->address.port == 0 && address != nullptr && number > 0 && number <= 65535 &&
+            net_address_from_text(address, static_cast<uint16_t>(number), &parsed))
+        {
+            device->address = parsed;
+        }
+        if (device->beacon.empty() && beacon != nullptr)
+        {
+            device->beacon = beacon;
+        }
+        moved.push_back(section);
+    }
+    bool saved = !moved.empty() && net_trust_save(&trust, trust_path);
+    net_trust_file_unlock();
+    if (!saved)
+    {
+        return;
+    }
+    const char* const KEYS[] = {"address", "port", "beacon"};
+    for (size_t i = 0; i < moved.size(); i++)
+    {
+        for (size_t k = 0; k < sizeof(KEYS) / sizeof(KEYS[0]); k++)
+        {
+            settings_file_remove(&hosts->known.info, moved[i].c_str(), KEYS[k]);
+        }
+    }
+    save_info(hosts);
+    SDL_Log("hosts.cfg: %u host(s)' address and beacon moved to the paired list", static_cast<unsigned>(moved.size()));
 }
 
 // Drops a host from what hosts.cfg keeps (after the client's trust list lost
@@ -123,7 +155,7 @@ void known_hosts_rebuild(Hosts* hosts)
         host.name = device->name;
         host.kind = device->kind;
         host.granted = device->granted;
-        read_info(hosts, &host);
+        read_info(hosts, device, &host);
         // Before 2026-11-25 hosts.cfg kept the host's access level: what it
         // covered, until the host's next welcome says.
         const char* access = settings_file_get(&hosts->known.info, key_section(device->key).c_str(), "access");
@@ -202,6 +234,13 @@ void known_hosts_refresh(Hosts* hosts, bool may_rebuild)
         KnownHost* host = &hosts->known.list[i];
         host->name = device->name;
         host->kind = device->kind;
+        // How to reach it, as the client last wrote it (a LAN address
+        // discovery found since stays: discovery_match_known).
+        host->beacon = device->beacon;
+        if (device->address.port != 0 && !host->online)
+        {
+            host->address = device->address;
+        }
         // (Nothing in the record yet, and an old hosts.cfg level: that stands in.)
         bool old_level = settings_file_get(&hosts->known.info, key_section(device->key).c_str(), "access") != nullptr;
         if (device->granted != 0 || !old_level)
