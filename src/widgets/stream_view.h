@@ -21,7 +21,7 @@
 #include <vector>
 
 #include "net_stream.h"
-#include "shader_chain.h"   // ShaderLibrary
+#include "shader_library.h"   // ShaderLibrary
 #include "video_output.h"
 #include "video_texture.h"
 

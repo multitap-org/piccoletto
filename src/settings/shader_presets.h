@@ -5,7 +5,7 @@
 //
 //   Vulkan:     piccolo's curated slang presets (deps/piccolo-shaders, each
 //               file under its own license) through frontends-common's
-//               shader_chain (librashader, loaded at run time; without it the
+//               vk_shader_chain (librashader, loaded at run time; without it the
 //               picture is drawn as before), in shaders/presets.
 //   OpenGL ES:  the .glpreset presets (deps/piccolo-shaders-legacy) through
 //               gl_shader_chain (the legacy APK, the browser, the GL
