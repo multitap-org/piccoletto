@@ -48,7 +48,7 @@ static void leave_settings(App* app)
 static void leave_pair(App* app)
 {
     hosts_cancel(&app->hosts);   // leaving PAIR stops a pairing that's still running
-    hosts_end_code(&app->hosts); // and takes a shown code down
+    pairing_end_shown(&app->hosts); // and takes a shown code down
     app->pair.pairing.beacon.clear();   // a link's beacon is for the PAIR visit the link opened
 }
 

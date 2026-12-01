@@ -720,7 +720,7 @@ static void code_typed_never_ticked(Pump* pump, const std::string& root, const c
         }
     }
     check(hosts->code.status == CodeStatus::chosen && hosts->code.running, "never ticks: typed, waiting for what it grants");
-    check(hosts->code.deadline > now_seconds() + CODE_CHOSEN_SECONDS - 60.0, "never ticks: minutes to tick");
+    check(hosts->code.deadline > now_seconds() + PAIR_WAIT_SECONDS - 60.0, "never ticks: minutes to tick");
     for (int32_t i = 0; i < 20; i++)
     {
         pump_once(pump);
@@ -732,10 +732,10 @@ static void code_typed_never_ticked(Pump* pump, const std::string& root, const c
     check(hosts->code.status == CodeStatus::chosen, "never ticks: still waiting before the deadline");
     hosts->code.deadline = now_seconds() - 1.0;
     pump_once(pump);
-    check(hosts->code.status == CodeStatus::failed && std::strcmp(hosts->code.error, "PAIRING TIMED OUT") == 0,
-          "never ticks: past the deadline PAIR fails, saying it timed out");
+    check(hosts->code.status == CodeStatus::paired && !hosts->code.granted_known,
+          "never ticks: past the deadline it is shown paired, what it grants not known yet (n9)");
     check(!hosts->code.running, "never ticks: the listener stopped");
-    hosts_end_code(hosts);
+    pairing_end_shown(hosts);
     net_client_destroy(other);
     delete other;
     net_keypair_wipe(&identity);
@@ -780,30 +780,42 @@ int main(int argc, char** argv)
         Pairing pairing;
         pairing.beacon = "a.beacon";
         pairing_reset(&pairing);
-        check(pairing.step == PairStep::list && pairing_host_index(&pairing, hosts) == -1 && pairing.beacon == "a.beacon",
+        check(pairing.phase == PairDevicePhase::list && pairing_host_index(&pairing, hosts) == -1 && pairing.beacon == "a.beacon",
               "pairing: reset is the list, the link's beacon stays");
-        PairingFollowed followed = pairing_follow(&pairing, hosts);
-        check(!followed.back_to_list && !followed.type_again && pairing.step == PairStep::list, "pairing: nothing to follow");
+        PairingFollowed followed = pairing_follow(&pairing, hosts, 100.0);
+        check(followed == PairingFollowed::nothing && pairing.phase == PairDevicePhase::list, "pairing: nothing to follow");
         pairing_new_try(&pairing, hosts);
         pairing_start_with_code(&pairing);
-        check(pairing.step == PairStep::typing && pairing.internet && pairing.name.empty(), "pairing: ENTER A CODE types first");
+        check(pairing.phase == PairDevicePhase::typing && pairing.internet && pairing.name.empty(), "pairing: ENTER A CODE types first");
         // The device asks for its code, by name; a code went out and was wrong.
         hosts->pair.status = PairStatus::busy;
         hosts->pair.code_needed = true;
         std::snprintf(hosts->pair.host.name, sizeof(hosts->pair.host.name), "%s", "KITCHEN PC");
-        pairing.entered = true;
-        followed = pairing_follow(&pairing, hosts);
-        check(followed.type_again && !followed.back_to_list && !pairing.entered && pairing.name == "KITCHEN PC",
+        pairing.phase = PairDevicePhase::checking;
+        followed = pairing_follow(&pairing, hosts, 100.0);
+        check(followed == PairingFollowed::code_wrong && pairing.phase == PairDevicePhase::typing && pairing.name == "KITCHEN PC",
               "pairing: a wrong code is typed again, and now we know who");
         // The try fails: back to the list, once.
         hosts->pair.code_needed = false;
         hosts->pair.status = PairStatus::failed;
-        followed = pairing_follow(&pairing, hosts);
-        check(followed.back_to_list && pairing.step == PairStep::list, "pairing: a failure goes back to the list");
-        followed = pairing_follow(&pairing, hosts);
-        check(!followed.back_to_list, "pairing: ... once");
+        followed = pairing_follow(&pairing, hosts, 101.0);
+        check(followed == PairingFollowed::failed && pairing.phase == PairDevicePhase::list, "pairing: a failure goes back to the list");
+        followed = pairing_follow(&pairing, hosts, 102.0);
+        check(followed == PairingFollowed::nothing, "pairing: ... once");
+        // A step that waits PAIR_WAIT_SECONDS gives up: the list, PAIRING TIMED OUT (n4).
+        pairing_new_try(&pairing, hosts);
+        pairing_start_with_code(&pairing);
+        followed = pairing_follow(&pairing, hosts, 200.0);
+        check(followed == PairingFollowed::nothing && pairing.since == 200.0, "pairing: the wait starts when typing does");
+        followed = pairing_follow(&pairing, hosts, 200.0 + PAIR_WAIT_SECONDS - 1.0);
+        check(followed == PairingFollowed::nothing && pairing.phase == PairDevicePhase::typing, "pairing: ... still typing before it ends");
+        followed = pairing_follow(&pairing, hosts, 200.0 + PAIR_WAIT_SECONDS);
+        check(followed == PairingFollowed::failed && pairing.phase == PairDevicePhase::list && pairing.timed_out,
+              "pairing: after the wait it gives up, timed out");
+        pairing_new_try(&pairing, hosts);
+        check(!pairing.timed_out, "pairing: a new try forgets it");
         // Paired: done, with the new host; hosts.pair.status is taken.
-        pairing.step = PairStep::typing;
+        pairing.phase = PairDevicePhase::typing;
         hosts->pair.status = PairStatus::paired;
         KnownHost known_a;
         known_a.key[0] = 1;
@@ -812,8 +824,8 @@ int main(int argc, char** argv)
         hosts->known.list.push_back(known_a);
         hosts->known.list.push_back(known_b);
         hosts->pair.paired_index = 1;
-        followed = pairing_follow(&pairing, hosts);
-        check(pairing.step == PairStep::done && pairing_host_index(&pairing, hosts) == 1 && hosts->pair.status == PairStatus::idle,
+        followed = pairing_follow(&pairing, hosts, 300.0);
+        check(pairing.phase == PairDevicePhase::done && pairing_host_index(&pairing, hosts) == 1 && hosts->pair.status == PairStatus::idle,
               "pairing: paired is done");
         // The list changes before DONE: the new host is found by its key.
         KnownHost newcomer;
@@ -841,7 +853,7 @@ int main(int argc, char** argv)
         }
         // Back to the list stops what was running.
         pairing_back_to_list(&pairing, hosts);
-        check(pairing.step == PairStep::list && !pairing.internet && pairing.name.empty() && hosts->pair.status == PairStatus::idle,
+        check(pairing.phase == PairDevicePhase::list && !pairing.internet && pairing.name.empty() && hosts->pair.status == PairStatus::idle,
               "pairing: back to the list");
         hosts->pair.host = NetDeviceInfo{};
         hosts->pair.paired_index = -1;
@@ -1303,7 +1315,7 @@ int main(int argc, char** argv)
     pairing_reset(&typing);
     pairing_start_with_code(&typing);
     pairing_submit_code(&typing, hosts, code);
-    check(typing.entered && hosts->pair.status == PairStatus::busy && hosts->resolve.queued,
+    check(typing.phase == PairDevicePhase::checking && hosts->pair.status == PairStatus::busy && hosts->resolve.queued,
           "the phone's user types it while a left lookup still runs: it waits, it isn't refused");
     pump_for(&pump, 0.1);
     check(hosts->pair.status == PairStatus::busy && hosts->resolve.queued, "... until that lookup ends");
@@ -1405,7 +1417,7 @@ int main(int argc, char** argv)
         listed = listed || (hosts->known.list[i].name == "ANA'S DECK" && hosts->known.list[i].granted == NET_CAP_STREAM);
     }
     check(listed, "the piccolo is in the list, with REMOTE PLAY");
-    hosts_end_code(hosts);
+    pairing_end_shown(hosts);
     net_client_destroy(other);
     delete other;
     net_keypair_wipe(&other_identity);

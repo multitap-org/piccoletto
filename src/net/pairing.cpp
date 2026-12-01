@@ -134,7 +134,7 @@ bool hosts_link_beacon(const char* text, std::string* beacon)
 // (its DONE), and the listener stops then. A device asking without our code
 // (a LAN request) is refused: piccoletto offers nothing to grant. A device
 // whose user never ticks (never presses DONE, stays connected) would keep
-// PAIR waiting until CANCEL: after CODE_CHOSEN_SECONDS it gives up. The
+// PAIR waiting until CANCEL: after PAIR_WAIT_SECONDS it gives up. The
 // device stays paired; what it lets us use comes with the next connection.
 void pairing_code_update(Hosts* hosts, double now)
 {
@@ -154,8 +154,10 @@ void pairing_code_update(Hosts* hosts, double now)
         {
         case NetAccessEventType::paired:
             hosts->code.status = CodeStatus::chosen;
-            hosts->code.deadline = now + CODE_CHOSEN_SECONDS;
+            hosts->code.deadline = now + PAIR_WAIT_SECONDS;
             hosts->code.host = event.info.name;
+            hosts->code.granted_known = false;
+            hosts->code.notice = "";
             hosts->code.kind = event.info.kind;
             if (event.device >= 0 &&
                 static_cast<size_t>(event.device) < hosts->code.service.access.trust.devices.size())
@@ -167,6 +169,7 @@ void pairing_code_update(Hosts* hosts, double now)
             break;
         case NetAccessEventType::granted:
             hosts->code.granted = event.caps;
+            hosts->code.granted_known = true;
             if (hosts->code.status == CodeStatus::chosen)
             {
                 hosts->code.status = CodeStatus::paired;
@@ -183,17 +186,24 @@ void pairing_code_update(Hosts* hosts, double now)
             break;
         case NetAccessEventType::code_expired:
             hosts->code.status = CodeStatus::failed;
-            hosts->code.error = "THE CODE TIMED OUT";
+            hosts->code.error = "PAIRING TIMED OUT";
             done = true;
             break;
         case NetAccessEventType::code_ended:
             // Too many wrong guesses at the shown code in total (multitap-net
-            // ends it: NET_PAIR_SHOWN_CODE_MAX_FAILURES): it's gone; RETRY
+            // ends it at NET_PAIR_SHOWN_CODE_MAX_FAILURES, 10; one device's own
+            // tries run out after 5, pairing_failed below): it's gone; RETRY
             // shows a new one.
             hosts->code.status = CodeStatus::failed;
-            hosts->code.error = "TOO MANY WRONG CODES";
+            hosts->code.error = "TOO MANY WRONG PAIRING ATTEMPTS";
             done = true;
             SDL_Log("Network: our code was ended after too many wrong guesses");
+            break;
+        case NetAccessEventType::pairing_failed:
+            // A device ran out of tries at our code: it is closed, the code
+            // stays up for another (piccolo shows its PAIRING FAILED card).
+            hosts->code.notice = "TOO MANY WRONG PAIRING ATTEMPTS";
+            SDL_Log("Network: a device ran out of tries at our code");
             break;
         case NetAccessEventType::pairing_requested:
             net_access_refuse_pairing(&hosts->code.service.access, event.peer);
@@ -207,10 +217,11 @@ void pairing_code_update(Hosts* hosts, double now)
     // ended when the device typed it. This is the step after.)
     if (hosts->code.status == CodeStatus::chosen && now >= hosts->code.deadline)
     {
-        hosts->code.status = CodeStatus::failed;
-        hosts->code.error = "PAIRING TIMED OUT";
+        // It is paired (the device typed our code); only what it lets us use
+        // isn't known yet: PAIRED WITH, NOT KNOWN YET (as piccolo on its side).
+        hosts->code.status = CodeStatus::paired;
         done = true;
-        SDL_Log("Network: %s never said what it lets this phone use: pairing timed out", hosts->code.host.c_str());
+        SDL_Log("Network: %s never said what it lets this phone use: paired, that comes with a connection", hosts->code.host.c_str());
     }
     if (done)
     {
@@ -219,7 +230,7 @@ void pairing_code_update(Hosts* hosts, double now)
     }
 }
 
-void hosts_end_code(Hosts* hosts)
+void pairing_end_shown(Hosts* hosts)
 {
     if (hosts->code.running)
     {
@@ -239,7 +250,7 @@ bool hosts_show_code(Hosts* hosts, const char* beacon)
     {
         return false;
     }
-    hosts_end_code(hosts);
+    pairing_end_shown(hosts);
     hosts->code.status = CodeStatus::failed;
     hosts->code.error = "NO NETWORK";
     hosts->code.host.clear();
@@ -268,7 +279,7 @@ bool hosts_show_code(Hosts* hosts, const char* beacon)
     net_service_unlock(&hosts->code.service);
     if (!shown)
     {
-        hosts_end_code(hosts);
+        pairing_end_shown(hosts);
         hosts->code.status = CodeStatus::failed;
         return false;
     }
@@ -285,9 +296,10 @@ void pairing_reset(Pairing* pairing)
 {
     pairing->pick = PairPick{};
     pairing->last = PairStatus::idle;
-    pairing->step = PairStep::list;
+    pairing->phase = PairDevicePhase::list;
     pairing->internet = false;
-    pairing->entered = false;
+    pairing->since = 0.0;
+    pairing->timed_out = false;
     pairing->name.clear();
     pairing->has_host = false;
     std::memset(pairing->host_key, 0, sizeof(pairing->host_key));
@@ -352,13 +364,31 @@ int32_t pairing_pick_row(const Hosts* hosts, const PairPick* pick)
 }
 
 // Once a frame while PAIR is open: takes what hosts.pair.status reported since the
-// last one (paired, failed, a code to type, a wrong code).
-PairingFollowed pairing_follow(Pairing* pairing, Hosts* hosts)
+// last one (paired, failed, a code to type, a wrong code), and gives up a step
+// that waited PAIR_WAIT_SECONDS (as piccolo: PAIRING TIMED OUT, the list again).
+PairingFollowed pairing_follow(Pairing* pairing, Hosts* hosts, double now)
 {
-    PairingFollowed followed;
+    PairingFollowed followed = PairingFollowed::nothing;
+    bool waiting = pairing->phase == PairDevicePhase::typing || pairing->phase == PairDevicePhase::checking;
+    if (waiting && pairing->since == 0.0)
+    {
+        pairing->since = now;
+    }
+    if (waiting && now - pairing->since >= PAIR_WAIT_SECONDS)
+    {
+        SDL_Log("Pairing: nothing for %.0f s: timed out", PAIR_WAIT_SECONDS);
+        hosts_cancel(hosts);
+        pairing->phase = PairDevicePhase::list;
+        pairing->internet = false;
+        pairing->since = 0.0;
+        pairing->timed_out = true;
+        pairing->last = hosts->pair.status;
+        return PairingFollowed::failed;
+    }
     if (hosts->pair.status == PairStatus::paired)
     {
-        pairing->step = PairStep::done;
+        pairing->phase = PairDevicePhase::done;
+        pairing->since = 0.0;
         // Held by its key: the list may change before DONE.
         int32_t index = hosts->pair.paired_index;
         pairing->has_host = index >= 0 && index < static_cast<int32_t>(hosts->known.list.size());
@@ -371,16 +401,19 @@ PairingFollowed pairing_follow(Pairing* pairing, Hosts* hosts)
     if (hosts->pair.status == PairStatus::failed && pairing->last != PairStatus::failed)
     {
         // Back to the list, saying why (a new try starts over).
-        pairing->step = PairStep::list;
-        pairing->entered = false;
-        followed.back_to_list = true;
+        pairing->phase = PairDevicePhase::list;
+        pairing->since = 0.0;
+        followed = PairingFollowed::failed;
     }
     pairing->last = hosts->pair.status;
     // A wrong code: the device shows a new one, typed again.
-    if (hosts->pair.code_needed && pairing->entered)
+    if (hosts->pair.code_needed && pairing->phase == PairDevicePhase::checking)
     {
-        pairing->entered = false;
-        followed.type_again = true;
+        pairing->phase = PairDevicePhase::typing;
+        if (followed == PairingFollowed::nothing)
+        {
+            followed = PairingFollowed::code_wrong;
+        }
     }
     if (hosts->pair.code_needed && hosts->pair.host.name[0] != '\0')
     {
@@ -393,9 +426,9 @@ PairingFollowed pairing_follow(Pairing* pairing, Hosts* hosts)
 void pairing_back_to_list(Pairing* pairing, Hosts* hosts)
 {
     hosts_cancel(hosts);
-    pairing->step = PairStep::list;
+    pairing->phase = PairDevicePhase::list;
     pairing->internet = false;
-    pairing->entered = false;
+    pairing->since = 0.0;
     pairing->name.clear();
 }
 
@@ -403,7 +436,11 @@ void pairing_back_to_list(Pairing* pairing, Hosts* hosts)
 void pairing_new_try(Pairing* pairing, Hosts* hosts)
 {
     hosts->pair.status = PairStatus::idle;
-    pairing->entered = false;
+    pairing->timed_out = false;
+    if (pairing->phase == PairDevicePhase::checking)
+    {
+        pairing->phase = PairDevicePhase::typing;
+    }
 }
 
 // A device on this network (its index among the unpaired ones): it pops its
@@ -420,7 +457,8 @@ bool pairing_start_with_device(Pairing* pairing, Hosts* hosts, int32_t unpaired_
         hosts->link.refusal = NetClientRefusal::connection;
         return false;
     }
-    pairing->step = PairStep::typing;
+    pairing->phase = PairDevicePhase::typing;
+    pairing->since = 0.0;
     return true;
 }
 
@@ -429,7 +467,8 @@ void pairing_start_with_code(Pairing* pairing)
 {
     pairing->internet = true;
     pairing->name.clear();
-    pairing->step = PairStep::typing;
+    pairing->phase = PairDevicePhase::typing;
+    pairing->since = 0.0;
 }
 
 // The code typed (a whole one: net_pair_code_valid): to the device that
@@ -438,7 +477,10 @@ void pairing_submit_code(Pairing* pairing, Hosts* hosts, const char* typed)
 {
     if (hosts->pair.code_needed)
     {
-        pairing->entered = hosts_pair_enter(hosts, typed);
+        if (hosts_pair_enter(hosts, typed))
+        {
+            pairing->phase = PairDevicePhase::checking;
+        }
     }
     else if (pairing->internet && hosts->pair.status != PairStatus::busy)
     {
@@ -454,8 +496,11 @@ void pairing_submit_code(Pairing* pairing, Hosts* hosts, const char* typed)
             SDL_Log("Pairing: the last connection is still closing, try again");
             return;
         }
-        pairing->entered = hosts_pair_internet(hosts, typed, pairing->beacon.c_str());
-        if (!pairing->entered)
+        if (hosts_pair_internet(hosts, typed, pairing->beacon.c_str()))
+        {
+            pairing->phase = PairDevicePhase::checking;
+        }
+        else
         {
             hosts->pair.status = PairStatus::failed;
             hosts->link.refusal = NetClientRefusal::beacon_unreachable;

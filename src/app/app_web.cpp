@@ -116,7 +116,7 @@ void run_web_commands(App* app)
             else if (command.command == WebCommand::pair_enter)
             {
                 // The page's field: ENTER A CODE right away (no list in a browser).
-                if (app->pair.pairing.step == PairStep::list)
+                if (app->pair.pairing.phase == PairDevicePhase::list)
                 {
                     app->pair.screen.selected = found_count;
                     pair_tap(app, PairTap::pair, found_count);

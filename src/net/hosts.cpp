@@ -83,7 +83,7 @@ void hosts_destroy(Hosts* hosts)
     {
         return;
     }
-    hosts_end_code(hosts);
+    pairing_end_shown(hosts);
     net_client_service_lock(&hosts->net);
     net_client_close(&hosts->net.client);
     net_client_service_unlock(&hosts->net);

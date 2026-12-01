@@ -403,7 +403,7 @@ struct PairLayout
 static void draw_device(PairScreen* pair, const TouchUi* ui, const PairView* view, const PairLayout* at, PairTap* tap)
 {
     float column = at->column;
-    if (view->step == PairStep::done)
+    if (view->step == PairDevicePhase::done)
     {
         draw_done(ui, view, at->left_x, at->y, column);
         if (draw_buttons(ui, "DONE", true, nullptr, at->right_x, at->bottom, column, at->landscape) == 1)
@@ -412,7 +412,7 @@ static void draw_device(PairScreen* pair, const TouchUi* ui, const PairView* vie
         }
         return;
     }
-    if (view->step == PairStep::list)
+    if (view->step == PairDevicePhase::list)
     {
         float end = draw_list(pair, ui, view, at->left_x, at->y, column);
         draw_error(ui, view, at->landscape ? at->right_x : at->left_x, at->landscape ? at->y : end + 4.0f, column);
@@ -429,7 +429,7 @@ static void draw_device(PairScreen* pair, const TouchUi* ui, const PairView* vie
     end = draw_code(ui, pair->typed, active, at->left_x, end, column) + 8.0f;
     if (view->wrong)
     {
-        end = text_wrapped(ui, at->left_x + 4.0f, end, column - 4.0f, "WRONG CODE: TYPE THE NEW ONE",
+        end = text_wrapped(ui, at->left_x + 4.0f, end, column - 4.0f, "INCORRECT CODE, TYPE THE NEW ONE",
                            ui->palette.highlight) + 2.0f;
     }
     end = draw_error(ui, view, at->left_x, end, column);
@@ -526,7 +526,7 @@ NavAction pair_screen_draw(PairScreen* pair, const TouchUi* ui, const PairView* 
         pair->selected = -1;
     }
 
-    bool done = (pair->mode == PairMode::device && view->step == PairStep::done) ||
+    bool done = (pair->mode == PairMode::device && view->step == PairDevicePhase::done) ||
                 (pair->mode == PairMode::code && view->code_step == PairCodeStep::done);
     float header_y = landscape ? 6.0f : MARGIN;
     if (touch_ui_button(ui, "##back", MARGIN - 2.0f, header_y, HEADER_HEIGHT, HEADER_HEIGHT, PIXEL_FONT_UTF8_ARROW_LEFT,

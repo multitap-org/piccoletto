@@ -65,7 +65,7 @@ struct PairScreen
 // What the app knows, to draw.
 struct PairView
 {
-    PairStep     step = PairStep::list;
+    PairDevicePhase step = PairDevicePhase::list;   // (checking is drawn as typing, with `checking`)
     PairCodeStep code_step = PairCodeStep::starting;
     const char* const* found = nullptr;      // the pairable devices on this network
     const char* const* found_kinds = nullptr;   // ... their kinds (PICCOLO, PICCOLINO)

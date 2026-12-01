@@ -65,12 +65,13 @@ void pair_update(App* app)
     // The list may have changed since it was drawn: the selection stays on
     // what was picked, not on its old row.
     app->pair.screen.selected = pairing_pick_row(&app->hosts, &app->pair.pairing.pick);
-    PairingFollowed followed = pairing_follow(&app->pair.pairing, &app->hosts);
-    if (followed.back_to_list)
+    double now = static_cast<double>(SDL_GetTicks()) / 1000.0;   // (hosts_update's clock)
+    PairingFollowed followed = pairing_follow(&app->pair.pairing, &app->hosts, now);
+    if (followed == PairingFollowed::failed)
     {
         pair_screen_reset(&app->pair.screen);
     }
-    if (followed.type_again)
+    if (followed == PairingFollowed::code_wrong)
     {
         std::memset(app->pair.screen.typed, 0, sizeof(app->pair.screen.typed));
     }
@@ -90,15 +91,20 @@ void pair_view(App* app, PairView* view, PairLists* lists)
         lists->kinds[i] = kind_label(found->kind);
     }
     *view = PairView{};
-    view->step = app->pair.pairing.step;
+    view->step = app->pair.pairing.phase;
     view->found = lists->names;
     view->found_kinds = lists->kinds;
     view->found_count = lists->count;
-    view->busy_device = app->pair.pairing.step == PairStep::typing;
+    view->busy_device = app->pair.pairing.phase == PairDevicePhase::typing ||
+                        app->pair.pairing.phase == PairDevicePhase::checking;
     view->busy_code = hosts->code.status == CodeStatus::showing || hosts->code.status == CodeStatus::chosen;
     if (!hosts->ok)
     {
         view->error = "NO NETWORK";
+    }
+    else if (app->pair.pairing.timed_out)
+    {
+        view->error = "PAIRING TIMED OUT";
     }
     else if (hosts->pair.status == PairStatus::failed)
     {
@@ -108,10 +114,11 @@ void pair_view(App* app, PairView* view, PairLists* lists)
     // On this network the device pops its code up first; ENTER A CODE types
     // first (and again after a wrong one).
     view->code_ready = hosts->pair.code_needed || (app->pair.pairing.internet && hosts->pair.status != PairStatus::busy);
-    view->checking = app->pair.pairing.entered && hosts->pair.status == PairStatus::busy && !hosts->pair.code_needed;
+    view->checking = app->pair.pairing.phase == PairDevicePhase::checking && hosts->pair.status == PairStatus::busy &&
+                     !hosts->pair.code_needed;
     view->wrong = hosts->pair.code_needed && hosts->pair.retry;
     int32_t paired = pairing_host_index(&app->pair.pairing, hosts);
-    if (app->pair.pairing.step == PairStep::done && paired >= 0)
+    if (app->pair.pairing.phase == PairDevicePhase::done && paired >= 0)
     {
         const KnownHost* host = &hosts->known.list[static_cast<size_t>(paired)];
         caps_label(host->granted, &app->pair.granted);
@@ -132,17 +139,26 @@ void pair_view(App* app, PairView* view, PairLists* lists)
     case CodeStatus::showing:
         view->code_step = PairCodeStep::showing;
         view->shown_code = hosts->code.digits;
+        view->error = hosts->code.notice;   // a device that gave up on it (the code stays)
         break;
     case CodeStatus::chosen:
     case CodeStatus::paired:
         view->code_step = hosts->code.status == CodeStatus::chosen ? PairCodeStep::chosen : PairCodeStep::done;
-        caps_label(hosts->code.granted, &app->pair.granted);
+        if (hosts->code.status == CodeStatus::paired && !hosts->code.granted_known)
+        {
+            app->pair.granted = "NOT KNOWN YET";   // it paired, then never said (no DONE there)
+        }
+        else
+        {
+            caps_label(hosts->code.granted, &app->pair.granted);
+        }
         view->done_name = hosts->code.host.c_str();
         view->done_kind = kind_label(hosts->code.kind);
         view->done_granted = app->pair.granted.c_str();
         break;
     }
-    if (app->pair.screen.mode == PairMode::code && hosts->code.status != CodeStatus::failed && hosts->ok)
+    if (app->pair.screen.mode == PairMode::code && hosts->code.status != CodeStatus::failed &&
+        hosts->code.status != CodeStatus::showing && hosts->ok)
     {
         view->error = "";
     }
@@ -173,7 +189,7 @@ NavAction pair_tap(App* app, PairTap tap, int32_t found_count)
         }
         else
         {
-            hosts_end_code(hosts);
+            pairing_end_shown(hosts);
         }
         break;
     case PairTap::pair:
@@ -198,7 +214,7 @@ NavAction pair_tap(App* app, PairTap tap, int32_t found_count)
     case PairTap::cancel:
         if (app->pair.screen.mode == PairMode::code)
         {
-            hosts_end_code(hosts);
+            pairing_end_shown(hosts);
             app->pair.screen.mode = PairMode::device;
         }
         pair_device_reset(app);
@@ -222,7 +238,7 @@ NavAction pair_tap(App* app, PairTap tap, int32_t found_count)
                     index = static_cast<int32_t>(i);
                 }
             }
-            hosts_end_code(hosts);
+            pairing_end_shown(hosts);
         }
         if (index >= 0)
         {
@@ -246,7 +262,7 @@ void pair_example(App* app, PairView* view)
     {
     case 1:
         app->pair.screen.mode = PairMode::device;
-        view->step = PairStep::typing;
+        view->step = PairDevicePhase::typing;
         view->host_name = "KITCHEN PC";
         view->code_ready = true;
         if (app->pair.screen.typed[0] == '\0')
@@ -263,7 +279,7 @@ void pair_example(App* app, PairView* view)
         break;
     case 3:
         app->pair.screen.mode = PairMode::device;
-        view->step = PairStep::done;
+        view->step = PairDevicePhase::done;
         view->done_name = "KITCHEN PC";
         view->done_kind = "PICCOLO";
         view->done_granted = "GAMEPAD, REMOTE PLAY, SETTINGS";

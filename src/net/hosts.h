@@ -239,8 +239,10 @@ struct HostsCode
     uint8_t                key[NET_KEY_SIZE] = {};   // ... its key (to find it in the known list)
     NetAppKind             kind = NetAppKind::piccolo;
     NetCaps                granted = 0;
+    bool                   granted_known = false;   // paired: it said what it lets us use (else NOT KNOWN YET)
     const char*            error = "";
-    double                 deadline = 0.0;      // chosen: failed (timed out) at this time (hosts_update's clock)
+    const char*            notice = "";        // showing: a device that gave up on it (the code stays up)
+    double                 deadline = 0.0;      // chosen: shown as paired, what it grants not known, at this time
     bool                   running = false;     // `service` runs
     NetService             service;
 };
@@ -351,9 +353,9 @@ bool hosts_pair_internet(Hosts* hosts, const char* code, const char* beacon);
 // GENERATE PAIRING CODE: shows a new code on `beacon` ("" = the default) for
 // 5 minutes (hosts->code.status, hosts->code.digits). False if it can't (networking
 // is off, no identity, no listener: hosts->code.error then says NO NETWORK).
-// hosts_end_code takes it down (CANCEL, leaving PAIR, DONE).
+// pairing_end_shown takes it down (CANCEL, leaving PAIR, DONE).
 bool hosts_show_code(Hosts* hosts, const char* beacon);
-void hosts_end_code(Hosts* hosts);
+void pairing_end_shown(Hosts* hosts);
 // A link that names a host and its beacon (net_pair_link.h; the Android
 // intent, the browser's '#'): it no longer pairs by itself (since 2026-11-22
 // the phone shows its code); it opens PAIR. Its beacon ("" = the default),

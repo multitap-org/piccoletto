@@ -1,4 +1,6 @@
-// Words: why a connection or a pairing failed.
+// Words: why a connection or a pairing failed. The same as piccolo's for the
+// same case (Andrés, 2026-11-30: n5, n7, u21); those piccolo has no case for
+// (a plain no, the guest link's) are piccoletto's.
 
 #include "host_texts.h"
 
@@ -7,16 +9,16 @@ const char* hosts_refusal_text(NetClientRefusal refusal)
     switch (refusal)
     {
     case NetClientRefusal::none:           return "";
-    case NetClientRefusal::not_paired:     return "IT FORGOT THIS PHONE: PAIR AGAIN";
-    case NetClientRefusal::pairing_closed: return "IT TAKES NO NEW DEVICES";
-    case NetClientRefusal::wrong_code:     return "THE CODE WAS TYPED WRONG TOO OFTEN";
-    case NetClientRefusal::refused:        return "IT SAID NO";
-    case NetClientRefusal::unknown_host:   return "NOT THE DEVICE YOU PAIRED WITH";
-    case NetClientRefusal::connection:     return "CAN'T REACH IT";
+    case NetClientRefusal::not_paired:     return "DEVICE UNPAIRED, PAIR AGAIN";
+    case NetClientRefusal::pairing_closed: return "IT ISN'T PAIRING NOW: OPEN PAIRING ON IT FIRST.";
+    case NetClientRefusal::wrong_code:     return "TOO MANY WRONG PAIRING ATTEMPTS";
+    case NetClientRefusal::refused:        return "HOST REFUSED PAIRING REQUEST";
+    case NetClientRefusal::unknown_host:   return "IT ISN'T THE PICCOLO WE PAIRED WITH.";
+    case NetClientRefusal::connection:     return "COULDN'T CONNECT.";
     // Across the internet (through the beacon).
-    case NetClientRefusal::beacon_unreachable: return "NO ANSWER FROM THE INTERNET SERVER";
-    case NetClientRefusal::host_offline:   return "IT ISN'T ONLINE";
-    case NetClientRefusal::no_route:       return "COULDN'T CONNECT DIRECTLY TO THE HOST'S NETWORK";
+    case NetClientRefusal::beacon_unreachable: return "NO ANSWER FROM THE BEACON SERVER.";
+    case NetClientRefusal::host_offline:   return "IT ISN'T ONLINE (INTERNET ON THERE?).";
+    case NetClientRefusal::no_route:       return "THE NETWORKS DIDN'T LET US THROUGH.";
     // Guest links.
     case NetClientRefusal::guest_full:     return "SESSION FULL: ALL SEATS ARE TAKEN";
     case NetClientRefusal::guest_link:     return "THIS SESSION ENDED, OR THE HOST MADE A NEW LINK";

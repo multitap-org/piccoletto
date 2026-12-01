@@ -420,7 +420,7 @@ function piccoletto_pane_pair(s) {
             '<span class="actions" style="visibility:visible"><button type="button" class="go" data-act="pair_enter"' +
             (p.checking || (p.step === 'typing' && !p.code_ready) ? ' disabled' : '') + '>Pair</button></span></span>';
     if (p.wrong) {
-      rows += '<span class="hint" style="color:var(--accent)">Wrong code: type the new one.</span>';
+      rows += '<span class="hint" style="color:var(--accent)">Incorrect code, type the new one.</span>';
     }
     if (p.step !== 'typing') {
       rows += '<span class="hint">The code a piccolo shows in PAIR… &gt; GENERATE PAIRING CODE.</span>';
