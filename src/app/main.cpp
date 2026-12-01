@@ -21,6 +21,7 @@
 
 #include "app_assets.h"
 #include "app_icon.h"
+#include "app_links.h"
 #include "app_loop.h"
 #include "app_shell.h"
 #include "app_storage.h"
@@ -253,6 +254,11 @@ static void parse_options(App* app, int argc, char** argv, AppOptions* options)
         {
             i++;
         }
+        else if (app_links_is_link(argv[i], "piccoletto"))
+        {
+            // A bare piccoletto:// link (the desktop's handler: Exec=piccoletto %u,
+            // Windows' registry): app_links_start takes it in main.
+        }
         else
         {
             SDL_Log("Usage: piccoletto [--screen home|pair|pair-typing|pair-code|pair-paired|gamepad|remote_play|devices|settings|settings-themes] [--landscape] [--aspect W:H] [--edit] [--pair-link LINK] [--join LINK]");
@@ -402,6 +408,7 @@ static void app_shutdown(App* app)
     {
         app_shell_destroy(&app->shell);
     }
+    app_links_stop(&app->links);
     web_shell_attach(nullptr);   // the page's functions must not find an App that is gone
     delete app;
 }
@@ -421,6 +428,17 @@ int main(int argc, char** argv)
 
     AppOptions options;
     parse_options(app, argc, argv, &options);
+    // piccoletto:// links (u10, as piccolo's): a later launch with a link hands
+    // it to the copy already running and quits; the link this one was opened
+    // with is queued (open_link takes it on the first frame).
+    if (!app_links_start(&app->links, "piccoletto", app_links_from_args(argc, argv, "piccoletto")))
+    {
+        SDL_Log("Links: handed to the piccoletto already running");
+        web_shell_attach(nullptr);
+        delete app;
+        return 0;
+    }
+    app_links_register("piccoletto", "piccoletto");   // Windows: this program opens piccoletto:// links (per user)
     if (!app_startup(app, &options))
     {
         app_shutdown(app);

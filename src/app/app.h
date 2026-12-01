@@ -10,6 +10,7 @@
 // not piccolo's AppPaths (piccoletto keeps only settings/: no cores, saves or
 // states). See the coherence notes, l4 and l6.
 
+#include "app_links.h"
 #include "app_shell.h"
 #include "hosts.h"
 #include "piccoletto_settings.h"
@@ -38,6 +39,7 @@ struct App
     bool           testing    = false;   // opened with --screen: the modes stay without a host
     bool           testing_watch = false;   // --screen remote_play-watching: REMOTE PLAY as a host without GAMEPAD gives it
     WebShell       web;               // the browser: the page has the controls (web_shell.h)
+    AppLinks       links;             // piccoletto:// links: one copy takes them (app_links.h, as piccolo's)
 
     AppFiles      files;      // settings/ and the files in it (app_files.h)
     AppOverlays   overlays;   // what is open over the pads: the quick menu, DEVICES (app_ui_modes.h)

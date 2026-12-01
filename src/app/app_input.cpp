@@ -8,8 +8,11 @@
 #include "app_hosts.h"
 #include "app_ui_modes.h"
 
+#include <string>
+
 #include <SDL3/SDL.h>
 
+#include "app_links.h"
 #include "app_shell.h"
 #include "imgui.h"
 #include "imgui_impl_sdl3.h"
@@ -47,7 +50,14 @@ void handle_events(App* app)
         // PiccolettoActivity; the desktop: text dropped on the window).
         if ((event.type == SDL_EVENT_DROP_TEXT || event.type == SDL_EVENT_DROP_FILE) && event.drop.data != nullptr)
         {
-            open_link(app, event.drop.data);
+            if (app_links_is_link(event.drop.data, "piccoletto"))
+            {
+                app_links_push(&app->links, event.drop.data);   // with the ones a later launch hands over
+            }
+            else
+            {
+                open_link(app, event.drop.data);   // another form of link (a guest link's web address)
+            }
         }
         // Escape in a text field is the field's (it stops editing).
         if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat &&
@@ -55,6 +65,12 @@ void handle_events(App* app)
         {
             go_back(app);
         }
+    }
+    // piccoletto:// links: dropped, or handed over by a later launch.
+    std::string link;
+    while (app_links_next(&app->links, &link))
+    {
+        open_link(app, link.c_str());
     }
 }
 

@@ -2,7 +2,8 @@
 Type=Application
 Name=piccoletto
 Comment=Companion app for piccolo: gamepad, remote play, devices
-Exec=piccoletto
+Exec=piccoletto %u
+MimeType=x-scheme-handler/piccoletto;
 Icon=site.multitap.piccoletto
 Terminal=false
 Categories=Game;
