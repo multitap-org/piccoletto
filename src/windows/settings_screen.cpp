@@ -27,8 +27,8 @@ static float label(const TouchUi* ui, float x, float y, const char* text)
     return y + LABEL_HEIGHT;
 }
 
-// The phone's name: an ImGui text field in the screen's colors.
-static void name_field(const TouchUi* ui, SettingsChange* change, float x, float y, float width)
+// A text field (ImGui's) in the screen's colors; true when it was changed.
+static bool text_field(const TouchUi* ui, const char* id, char* text, size_t size, bool capitals, float x, float y, float width)
 {
     const RetroUiPalette* palette = &ui->palette;
     touch_ui_rect(ui, x, y, width, CONTROL, palette->field_face);
@@ -42,14 +42,11 @@ static void name_field(const TouchUi* ui, SettingsChange* change, float x, float
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0.0f, 0.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
     ImGui::SetNextItemWidth(std::floor((width - 12.0f) * scale));
-    if (ImGui::InputText("##phone_name", change->next.phone_name, sizeof(change->next.phone_name),
-                         ImGuiInputTextFlags_CharsUppercase))
-    {
-        change->changed = true;
-    }
+    bool changed = ImGui::InputText(id, text, size, capitals ? ImGuiInputTextFlags_CharsUppercase : ImGuiInputTextFlags_None);
     ImGui::PopStyleVar(2);
     ImGui::PopStyleColor(3);
     ImGui::PopFont();
+    return changed;
 }
 
 // A combo's closed field: the value at the left, an arrow at the right. True when tapped.
@@ -106,7 +103,10 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
     float y = list_top + 4.0f - screen->scroll;
 
     y = label(ui, x, y, "THIS PHONE'S NAME");
-    name_field(ui, change, x, y, column);
+    if (text_field(ui, "##phone_name", change->next.phone_name, sizeof(change->next.phone_name), true, x, y, column))
+    {
+        change->changed = true;
+    }
     y += CONTROL + ROW_GAP;
 
     y = label(ui, x, y, "THEME");
@@ -118,8 +118,8 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
     y += CONTROL + ROW_GAP;
 
     y = label(ui, x, y, "LANGUAGE");
-    const char* languages[2] = {"ENGLISH", "ESPAÑOL"};
-    int32_t language = touch_ui_choices(ui, "##language", languages, 2, static_cast<int32_t>(settings->language), x, y, column, CONTROL);
+    const char* languages[3] = {"AUTO", "ENGLISH", "ESPAÑOL"};
+    int32_t language = touch_ui_choices(ui, "##language", languages, 3, static_cast<int32_t>(settings->language), x, y, column, CONTROL);
     if (language >= 0)
     {
         change->next.language = static_cast<AppLanguage>(language);
@@ -168,6 +168,15 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
     {
         int32_t count = shader_preset_count(settings->shader_gl);
         change->next.shader = (settings->shader + (shader == 0 ? count - 1 : 1)) % count;
+        change->changed = true;
+    }
+    y += CONTROL + ROW_GAP;
+
+    // ENTER A CODE and GENERATE PAIRING CODE go through it (a link's own wins);
+    // empty is the default one. A paired host keeps the beacon it was paired on.
+    y = label(ui, x, y, "BEACON SERVER (EMPTY: THE DEFAULT)");
+    if (text_field(ui, "##beacon", change->next.beacon, sizeof(change->next.beacon), false, x, y, column))
+    {
         change->changed = true;
     }
     y += CONTROL + ROW_GAP;

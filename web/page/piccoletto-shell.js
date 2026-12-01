@@ -328,7 +328,7 @@ function piccoletto_render_pane(s) {
     footer = 'The code lives while this stays open';
   } else if (page === 'browser') {
     rows = '<li class="block"><span class="hint">This browser\'s name (how piccolo shows it)</span>' +
-           '<span style="display:flex;gap:4px"><input class="field" id="name-field" maxlength="31" value="' + piccoletto_esc(s.settings.name) + '">' +
+           '<span style="display:flex;gap:4px"><input class="field" id="name-field" maxlength="63" value="' + piccoletto_esc(s.settings.name) + '">' +
            '<span class="actions" style="visibility:visible"><button type="button" data-act="name">Save</button></span></span></li>' +
            '<li class="choice' + (s.settings.vibrate ? ' on' : '') + '" data-act="vibrate"><span class="radio"></span><span class="name">Vibrate on press</span>' +
            '<span class="size">Phones</span></li>';

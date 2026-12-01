@@ -15,11 +15,11 @@
 
 // In RetroUiTheme's order; the console themes are named after the hardware
 // their colors come from.
-static const char* const THEME_NAMES[] = {"BLUE",         "PURPLE",        "ZSNES",         "BLACK",
+static const char* const THEME_NAMES[] = {"BLUE",         "ATOMIC PURPLE",        "ZSNES",         "BLACK",
                                           "8-BIT GRAY",   "8-BIT RED",     "16-BIT GRAY A", "16-BIT GRAY B"};
 static_assert(sizeof(THEME_NAMES) / sizeof(THEME_NAMES[0]) == static_cast<size_t>(RetroUiTheme::count),
               "a name for every theme");
-static const char* const LANGUAGE_KEYS[] = {"en", "es"};
+static const char* const LANGUAGE_KEYS[] = {"auto", "en", "es"};
 static const char* const PACING_KEYS[] = {"latency", "balanced", "smooth"};
 
 const char* app_theme_name(RetroUiTheme theme)
@@ -96,6 +96,13 @@ void piccoletto_default_name(const char* host_name, char* out, size_t capacity)
     std::snprintf(out, capacity, "%.*s%s", static_cast<int>(kept), label, SUFFIX);
 }
 
+// `key`, or a file from before's `old_key`.
+static const char* get_either(const SettingsFile* file, const char* key, const char* old_key)
+{
+    const char* value = settings_file_get(file, "", key);
+    return value != nullptr ? value : settings_file_get(file, "", old_key);
+}
+
 static const char* shader_key(bool gl)
 {
     return gl ? "remote_play_shader_gl" : "remote_play_shader";
@@ -125,20 +132,26 @@ void piccoletto_settings_load(PiccolettoSettings* settings, const SettingsFile* 
             }
         }
     }
+    // piccolo's keys (Andrés, 2026-11-30: l7); a file from before has the old
+    // ones, read once (the next save writes the new ones and drops those).
     settings->theme = RetroUiTheme::blue;
-    retro_ui_theme_from_key(settings_file_get(file, "", "theme"), &settings->theme);   // (unknown: BLUE)
+    retro_ui_theme_from_key(get_either(file, "ui_theme", "theme"), &settings->theme);   // (unknown: BLUE)
     settings->language = static_cast<AppLanguage>(
         find_key(settings_file_get(file, "", "language"), LANGUAGE_KEYS, static_cast<int32_t>(AppLanguage::count), 0));
-    const char* vibrate = settings_file_get(file, "", "vibrate");
+    const char* vibrate = get_either(file, "touch_pad_vibrate", "vibrate");
     settings->vibrate = vibrate == nullptr || std::strcmp(vibrate, "false") != 0;
-    const char* opacity = settings_file_get(file, "", "overlay_opacity");
-    if (opacity != nullptr)
+    const char* percent = settings_file_get(file, "", "touch_pad_opacity");   // a percent, as piccolo's
+    const char* opacity = settings_file_get(file, "", "overlay_opacity");     // before: 0..1
+    float value = percent != nullptr ? std::strtof(percent, nullptr) / 100.0f
+                  : (opacity != nullptr ? std::strtof(opacity, nullptr) : settings->overlay_opacity);
+    if (std::isfinite(value) && value >= 0.1f && value <= 1.0f)
     {
-        float value = std::strtof(opacity, nullptr);
-        if (std::isfinite(value) && value >= 0.1f && value <= 1.0f)
-        {
-            settings->overlay_opacity = value;
-        }
+        settings->overlay_opacity = value;
+    }
+    const char* beacon = settings_file_get(file, "", "net_beacon");
+    if (beacon != nullptr)
+    {
+        std::snprintf(settings->beacon, sizeof(settings->beacon), "%s", beacon);
     }
     settings->pacing = static_cast<StreamPacing>(
         find_key(settings_file_get(file, "", "remote_play_pacing"), PACING_KEYS, static_cast<int32_t>(StreamPacing::count), 1));
@@ -150,12 +163,18 @@ void piccoletto_settings_load(PiccolettoSettings* settings, const SettingsFile* 
 void piccoletto_settings_save(const PiccolettoSettings* settings, SettingsFile* file)
 {
     settings_file_set(file, "", "phone_name", settings->phone_name);
-    settings_file_set(file, "", "theme", retro_ui_theme_key(settings->theme));
+    settings_file_set(file, "", "ui_theme", retro_ui_theme_key(settings->theme));
     settings_file_set(file, "", "language", LANGUAGE_KEYS[static_cast<int32_t>(settings->language)]);
-    settings_file_set(file, "", "vibrate", settings->vibrate ? "true" : "false");
+    settings_file_set(file, "", "touch_pad_vibrate", settings->vibrate ? "true" : "false");
     char value[16];
-    std::snprintf(value, sizeof(value), "%.2f", static_cast<double>(settings->overlay_opacity));
-    settings_file_set(file, "", "overlay_opacity", value);
+    std::snprintf(value, sizeof(value), "%d", static_cast<int>(std::lround(settings->overlay_opacity * 100.0f)));
+    settings_file_set(file, "", "touch_pad_opacity", value);
+    settings_file_set(file, "", "net_beacon", settings->beacon);
+    const char* const OLD_KEYS[] = {"theme", "vibrate", "overlay_opacity"};   // (before 2026-11-30)
+    for (size_t i = 0; i < sizeof(OLD_KEYS) / sizeof(OLD_KEYS[0]); i++)
+    {
+        settings_file_remove(file, "", OLD_KEYS[i]);
+    }
     settings_file_set(file, "", "remote_play_pacing", PACING_KEYS[static_cast<int32_t>(settings->pacing)]);
     settings_file_set(file, "", shader_key(settings->shader_gl), shader_preset(settings->shader_gl, settings->shader)->key);
 }

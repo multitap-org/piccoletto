@@ -9,10 +9,13 @@
 
 struct SettingsFile;
 
-constexpr int32_t PHONE_NAME_SIZE = 32;
+// A device's name: up to 63 bytes, as piccolo's (multitap-net's NET_DEVICE_NAME_MAX).
+constexpr int32_t PHONE_NAME_SIZE = 64;
+constexpr int32_t BEACON_NAME_SIZE = 256;
 
 enum class AppLanguage
 {
+    automatic,   // the system's, as piccolo's "auto"
     english,
     spanish,
     count,
@@ -33,10 +36,11 @@ struct PiccolettoSettings
 {
     char          phone_name[PHONE_NAME_SIZE] = "MY PHONE";   // how piccolo shows this phone
     RetroUiTheme  theme           = RetroUiTheme::blue;
-    AppLanguage   language        = AppLanguage::english;     // no translations yet
+    AppLanguage   language        = AppLanguage::automatic;   // no translations yet
     bool          vibrate         = true;                     // a short buzz on every press
     float         overlay_opacity = 0.6f;                     // overlays' default; adjustable while streaming
     StreamPacing  pacing          = StreamPacing::balanced;   // REMOTE PLAY's latency against smoothness
+    char          beacon[BEACON_NAME_SIZE] = "";               // BEACON SERVER: "" = the default (piccolo's net_beacon)
     int32_t       shader          = 0;                        // REMOTE PLAY's shader (shader_presets.h; 0 = none)
     bool          shader_gl       = false;                    // `shader` is in the OpenGL ES list (set before loading
                                                               // from the GPU path; not saved)

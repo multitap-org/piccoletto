@@ -70,6 +70,10 @@ static void enter_pair(App* app)
     pair_screen_reset(&app->pair.screen);
     app->pair.screen.mode = PairMode::device;
     pairing_reset(&app->pair.pairing);
+    if (app->pair.pairing.beacon.empty())
+    {
+        app->pair.pairing.beacon = app->settings.beacon;   // BEACON SERVER (a link's beacon wins)
+    }
     app->hosts.pair.status = PairStatus::idle;   // an old failure isn't this visit's
 }
 

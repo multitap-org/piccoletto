@@ -1,13 +1,18 @@
 // piccoletto's settings rules that need no GUI: a phone's name cut between
-// UTF-8 characters, and the default name made from the machine's host name.
+// UTF-8 characters, the default name made from the machine's host name, the
+// old keys read once, the pacing's plan.
 //
 //   piccoletto_settings_test
 
+#include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <string>
 
 #include "piccoletto_settings.h"
 #include "platform.h"
+#include "retro_ui_theme.h"
+#include "settings_file.h"
 
 static int g_failures = 0;
 
@@ -24,19 +29,21 @@ int main()
 {
     PiccolettoSettings settings;
 
-    // 31 bytes fit; a two-byte character straddling the end goes whole.
+    // 63 bytes fit (piccolo's limit, NET_DEVICE_NAME_MAX); a character
+    // straddling the end goes whole.
+    std::string sixty(60, '0');
     piccoletto_settings_set_name(&settings, "SHORT");
     check(std::strcmp(settings.phone_name, "SHORT") == 0, "name: a short one is kept");
-    piccoletto_settings_set_name(&settings, "0123456789012345678901234567890");   // 31
-    check(std::strlen(settings.phone_name) == 31, "name: 31 bytes fit");
-    piccoletto_settings_set_name(&settings, "012345678901234567890123456789\xC3\x91");   // 30 + N-tilde: 32 bytes
-    check(std::strcmp(settings.phone_name, "012345678901234567890123456789") == 0, "name: a character straddling the end is dropped whole");
-    piccoletto_settings_set_name(&settings, "01234567890123456789012345678\xE2\x82\xAC");   // 29 + euro sign (3): 32 bytes
-    check(std::strcmp(settings.phone_name, "01234567890123456789012345678") == 0, "name: a three-byte one too");
-    piccoletto_settings_set_name(&settings, "0123456789012345678901234567\xE2\x82\xAC");   // 28 + 3 = 31: fits
-    check(std::strlen(settings.phone_name) == 31, "name: a multibyte one that fits stays");
+    piccoletto_settings_set_name(&settings, (sixty + "123").c_str());   // 63
+    check(std::strlen(settings.phone_name) == 63, "name: 63 bytes fit");
+    piccoletto_settings_set_name(&settings, (sixty + "12\xC3\x91").c_str());   // 62 + N-tilde: 64 bytes
+    check(sixty + "12" == settings.phone_name, "name: a character straddling the end is dropped whole");
+    piccoletto_settings_set_name(&settings, (sixty + "1\xE2\x82\xAC").c_str());   // 61 + euro sign (3): 64 bytes
+    check(sixty + "1" == settings.phone_name, "name: a three-byte one too");
+    piccoletto_settings_set_name(&settings, (sixty + "\xE2\x82\xAC").c_str());   // 60 + 3 = 63: fits
+    check(std::strlen(settings.phone_name) == 63, "name: a multibyte one that fits stays");
 
-    char name[PHONE_NAME_SIZE];
+    char name[32];   // (a small field: where the cut falls)
     piccoletto_default_name("kitchen", name, sizeof(name));
     check(std::strcmp(name, "KITCHEN (piccoletto)") == 0, "default: host name, capitals, suffix");
     piccoletto_default_name("desktop.local", name, sizeof(name));
@@ -59,6 +66,33 @@ int main()
     char tiny[4];
     platform_host_name(tiny, sizeof(tiny));
     check(std::strlen(tiny) <= 3, "platform: a small buffer is ended");
+
+    // A piccoletto.cfg from before has the old keys: read once, saved as piccolo's (l7).
+    {
+        SettingsFile old_file;
+        settings_file_set(&old_file, "", "theme", "zsnes");
+        settings_file_set(&old_file, "", "vibrate", "false");
+        settings_file_set(&old_file, "", "overlay_opacity", "0.30");
+        settings_file_set(&old_file, "", "language", "es");
+        PiccolettoSettings old_settings;
+        piccoletto_settings_load(&old_settings, &old_file);
+        check(old_settings.theme == RetroUiTheme::zsnes && !old_settings.vibrate &&
+                  std::fabs(old_settings.overlay_opacity - 0.3f) < 0.001f && old_settings.language == AppLanguage::spanish,
+              "old keys: read");
+        piccoletto_settings_save(&old_settings, &old_file);
+        const char* theme = settings_file_get(&old_file, "", "ui_theme");
+        const char* opacity = settings_file_get(&old_file, "", "touch_pad_opacity");
+        check(theme != nullptr && std::strcmp(theme, "zsnes") == 0 && opacity != nullptr && std::strcmp(opacity, "30") == 0 &&
+                  settings_file_get(&old_file, "", "touch_pad_vibrate") != nullptr,
+              "old keys: saved as piccolo's (opacity a percent)");
+        check(settings_file_get(&old_file, "", "theme") == nullptr && settings_file_get(&old_file, "", "vibrate") == nullptr &&
+                  settings_file_get(&old_file, "", "overlay_opacity") == nullptr,
+              "old keys: gone after the save");
+        PiccolettoSettings fresh;
+        SettingsFile empty;
+        piccoletto_settings_load(&fresh, &empty);
+        check(fresh.language == AppLanguage::automatic && fresh.beacon[0] == '\0', "defaults: language AUTO, the default beacon");
+    }
 
     // The pacing: LATENCY is one frame in flight and a late start, SMOOTH a
     // queue of three and the host's own delay, BALANCED neither.
