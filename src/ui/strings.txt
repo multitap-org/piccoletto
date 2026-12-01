@@ -30,12 +30,12 @@ home_online = ONLINE
 home_internet = INTERNET
 home_offline = OFFLINE
 home_measuring = MEASURING…
-home_more_host = %d MORE HOST
-home_more_hosts = %d MORE HOSTS
+home_more_device = %d MORE DEVICE
+home_more_devices = %d MORE DEVICES
 home_no_devices = NO DEVICES YET
 home_pair_one = PAIR ONE TO PLAY ON IT
 home_found = %d FOUND ON THIS NETWORK
-home_hosts = HOSTS
+home_devices = DEVICES
 
 # PAIR
 pair_title = PAIR

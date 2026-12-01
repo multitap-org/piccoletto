@@ -223,7 +223,7 @@ static void draw_bar(HomeScreen* home, const TouchUi* ui, const Localization* st
     x += touch_ui_text(ui, x, text_y, PIXEL_FONT_UTF8_ARROW_UP, palette->text_highlight, TouchText::normal) + 6.0f;
     char label[32];
     // (The format is the translation's, its conversions checked against English's by the loader.)
-    std::snprintf(label, sizeof(label), piccoletto_text(strings, others == 1 ? Str::home_more_host : Str::home_more_hosts),
+    std::snprintf(label, sizeof(label), piccoletto_text(strings, others == 1 ? Str::home_more_device : Str::home_more_devices),
                   static_cast<int>(others));
     touch_ui_text(ui, x, text_y, label, palette->text_highlight, TouchText::normal);
     float lamp_x = width - MARGIN - 2.0f - LAMP;
@@ -411,7 +411,7 @@ void home_sidebar_draw(HomeScreen* home, const TouchUi* ui, const Localization* 
     // Its title where the title bar's is in landscape; at its top in portrait.
     float header_y = landscape ? touch_header_y(ui) : side_y + 6.0f;
     touch_ui_text(ui, side_x + MARGIN + 4.0f, touch_ui_centered_text_y(ui, header_y, TOUCH_HEADER_ICON, TouchText::big),
-                  piccoletto_text(strings, Str::home_hosts),
+                  piccoletto_text(strings, Str::home_devices),
                   palette->text_highlight, TouchText::big);
     float x = side_x + MARGIN;
     float y = landscape ? touch_header_bottom(ui) + 6.0f : side_y + title_height;
