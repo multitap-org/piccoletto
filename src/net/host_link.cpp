@@ -4,7 +4,6 @@
 
 #include "host_link.h"
 
-#include "beacon_lookup.h"
 #include "discovery.h"
 #include "host_ports.h"
 #include "host_texts.h"
@@ -20,9 +19,7 @@ void hosts_disconnect(Hosts* hosts)
     {
         net_client_service_lock(&hosts->net);
         net_client_service_set_stream(&hosts->net, 0);   // stream_stop first; the picture and audio go
-        net_client_close(&hosts->net.client);
-        hosts->resolve.cancelled = true;   // a lookup still running is dropped when it ends
-        hosts->resolve.queued = false;     // ... and an ENTER A CODE waiting for it with it
+        net_client_close(&hosts->net.client);   // (a beacon lookup still running is dropped by the client)
         net_client_service_unlock(&hosts->net);
     }
     speed_test_stop(hosts);
@@ -44,41 +41,37 @@ void hosts_cancel(Hosts* hosts)
 
 // --- Connecting -------------------------------------------------------------
 
-// The connection is in use: running, or a beacon lookup hasn't ended (even
-// one nobody wants any more: the next connection waits for it).
+// The connection is in use (a beacon's lookup for it included: the client is
+// `meeting` meanwhile).
 bool host_link_busy(const Hosts* hosts)
 {
-    return hosts->net.client.state != NetClientState::idle || hosts->resolve.thread != nullptr;
+    return hosts->net.client.state != NetClientState::idle;
+}
+
+// The beacon a host is met through: its own, or the default one for hosts
+// paired on the LAN (and links without one).
+static const char* beacon_or_default(const std::string& beacon)
+{
+    return beacon.empty() ? NET_BEACON_DEFAULT_SERVER : beacon.c_str();
 }
 
 // Connects to the known host `index` as an already paired device: on the
 // LAN when it's there (answering discovery, or never met across the
-// internet, unless that try just got no answer), else through its beacon
-// (the default one for hosts paired on the LAN): its addresses looked up first (UDP
-// hole punching, then WebRTC); in a browser WebRTC through the signaling.
+// internet, unless that try just got no answer), else through its beacon by
+// name (multitap-net's *_named calls: the client looks the beacon up on its
+// own thread for UDP hole punching, then WebRTC; in a browser WebRTC at once).
 bool host_link_start(Hosts* hosts, int32_t index)
 {
     hosts->guest.ended = false;
     if (index == HOSTS_GUEST)
     {
-        // A guest link: only through its beacon (UDP, then WebRTC).
+        // A guest link: only through its beacon.
         if (!hosts->guest.set)
         {
             return false;
         }
         hosts->link.connecting_to = NetAddress{};
-        beacon_lookup_use(hosts, hosts->guest.beacon);
-        if (hosts->lan)
-        {
-            if (!beacon_lookup_start(hosts, hosts->guest.beacon))
-            {
-                return false;
-            }
-            hosts->resolve.pairing = false;
-            hosts->resolve.index = HOSTS_GUEST;
-            return true;
-        }
-        return net_client_join_guest(&hosts->net.client, &hosts->guest.link, nullptr, 0);
+        return net_client_join_guest_named(&hosts->net.client, beacon_or_default(hosts->guest.beacon), &hosts->guest.link);
     }
     const KnownHost* host = &hosts->known.list[static_cast<size_t>(index)];
     if (hosts->lan && host->address.port != 0 && (host->online || !host->internet) && !hosts->link.lan_failed)
@@ -87,18 +80,7 @@ bool host_link_start(Hosts* hosts, int32_t index)
         return net_client_connect(&hosts->net.client, host->address, false);
     }
     hosts->link.connecting_to = NetAddress{};
-    beacon_lookup_use(hosts, host->beacon);
-    if (hosts->lan)
-    {
-        if (!beacon_lookup_start(hosts, host->beacon))
-        {
-            return false;
-        }
-        hosts->resolve.pairing = false;
-        hosts->resolve.index = index;
-        return true;
-    }
-    return net_client_connect_beacon(&hosts->net.client, nullptr, 0, static_cast<uint32_t>(index));
+    return net_client_connect_beacon_named(&hosts->net.client, beacon_or_default(host->beacon), static_cast<uint32_t>(index));
 }
 
 bool host_link_connect_locked(Hosts* hosts, int32_t index)

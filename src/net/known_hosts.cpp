@@ -188,8 +188,8 @@ static int32_t place_after_removal(int32_t held, int32_t removed)
 // The host at `removed` left the list (FORGET, or it unpaired us) and the
 // hosts after it moved up: whatever holds a host by its place follows it. A
 // connection to the host that left is closed; a FORGET waiting to tell
-// another host, a lookup or a connection running to another, and a speed
-// test's host stay on their own host.
+// another host, a connection running to another, and a speed test's host
+// stay on their own host.
 void known_hosts_removed(Hosts* hosts, int32_t removed)
 {
     if (hosts->link.linked == removed)
@@ -197,7 +197,6 @@ void known_hosts_removed(Hosts* hosts, int32_t removed)
         hosts_disconnect(hosts);
     }
     hosts->link.linked = place_after_removal(hosts->link.linked, removed);
-    hosts->resolve.index = place_after_removal(hosts->resolve.index, removed);
     hosts->link.pending_unpair = place_after_removal(hosts->link.pending_unpair, removed);
     hosts->pair.paired_index = place_after_removal(hosts->pair.paired_index, removed);
 }

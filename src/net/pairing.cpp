@@ -5,7 +5,6 @@
 #include "pairing.h"
 
 #include "hosts_parts.h"
-#include "beacon_lookup.h"
 #include "host_link.h"
 #include "known_hosts.h"
 
@@ -50,16 +49,16 @@ static bool pair_enter_locked(Hosts* hosts, const char* code)
     return true;
 }
 
-// ENTER A CODE can't start now: the connection is still in use (closing),
-// or a lookup someone still wants is running. A lookup that was left
-// (CANCEL) doesn't count: it can't be stopped (DNS), so the new one waits
-// for it (pair_internet_locked queues it).
+// ENTER A CODE can't start now: the connection is still in use (closing). A
+// beacon lookup that a CANCEL left doesn't count: it can't be stopped (DNS),
+// and the client makes the next *_named call wait for it.
 static bool code_pairing_blocked(const Hosts* hosts)
 {
-    return hosts->net.client.state != NetClientState::idle ||
-           (hosts->resolve.thread != nullptr && !hosts->resolve.cancelled);
+    return hosts->net.client.state != NetClientState::idle;
 }
 
+// ENTER A CODE through a beacon by name (multitap-net's
+// net_client_pair_beacon_named: the client looks it up on its own thread).
 static bool pair_internet_locked(Hosts* hosts, const char* code, const char* beacon)
 {
     if (!hosts->ok || code_pairing_blocked(hosts) || code == nullptr || !net_pair_code_valid(code))
@@ -67,24 +66,7 @@ static bool pair_internet_locked(Hosts* hosts, const char* code, const char* bea
         return false;
     }
     std::string name = beacon != nullptr ? beacon : "";
-    beacon_lookup_use(hosts, name);
-    if (hosts->lan)
-    {
-        // Its addresses first (hosts_update pairs once they're found);
-        // after the left lookup ends, when one still runs.
-        if (hosts->resolve.thread != nullptr)
-        {
-            hosts->resolve.queued = true;
-            hosts->resolve.queued_beacon = name;
-        }
-        else if (!beacon_lookup_start(hosts, name))
-        {
-            return false;
-        }
-        hosts->resolve.pairing = true;
-        std::snprintf(hosts->resolve.code, sizeof(hosts->resolve.code), "%s", code);
-    }
-    else if (!net_client_pair_beacon(&hosts->net.client, nullptr, 0, code))
+    if (!net_client_pair_beacon_named(&hosts->net.client, name.empty() ? NET_BEACON_DEFAULT_SERVER : name.c_str(), code))
     {
         return false;
     }

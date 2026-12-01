@@ -17,6 +17,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include <SDL3/SDL.h>
@@ -533,22 +534,33 @@ static NetDeviceInfo device_info(const char* name, NetAppKind kind, NetCaps offe
 }
 
 // A beacon lookup that takes as long as the test wants (a DNS lookup can't be
-// interrupted): it ends once `release` is set.
+// interrupted): put in the client's own lookup (multitap-net's
+// NetClientLookup, whose thread is a std::thread), it ends once `release` is
+// set, having found nothing.
 struct StuckLookup
 {
-    HostsResolve* resolve = nullptr;
-    SDL_AtomicInt release = {};
+    NetClientLookup* lookup = nullptr;
+    SDL_AtomicInt    release = {};
 };
 
-static int SDLCALL stuck_lookup(void* data)
+static void stuck_lookup(StuckLookup* stuck)
 {
-    StuckLookup* stuck = static_cast<StuckLookup*>(data);
     while (SDL_GetAtomicInt(&stuck->release) == 0)
     {
         SDL_Delay(1);
     }
-    SDL_SetAtomicInt(&stuck->resolve->done, 1);
-    return 0;
+    stuck->lookup->count = 0;
+    stuck->lookup->done.store(true);
+}
+
+// The client waits for a beacon's lookup (a *_named call), read under the
+// service's lock.
+static bool named_waiting(Hosts* hosts)
+{
+    net_client_service_lock(&hosts->net);
+    bool waiting = hosts->net.client.named_wanted && hosts->net.client.state == NetClientState::meeting;
+    net_client_service_unlock(&hosts->net);
+    return waiting;
 }
 
 // The client's state, read under the service's lock.
@@ -883,21 +895,22 @@ int main(int argc, char** argv)
         hosts->found.count = 0;
 
         // A host leaving the list (FORGET): what holds another host by its
-        // place follows it, so a second FORGET, a connection or a lookup
-        // running never end up on the wrong host.
+        // place follows it, so a second FORGET or a connection running never
+        // end up on the wrong host; the guest link's host isn't in the list.
         hosts->link.pending_unpair = 2;
         hosts->pair.paired_index = 1;
         hosts->link.linked = 3;
-        hosts->resolve.index = HOSTS_GUEST;
         known_hosts_removed(hosts, 1);
         check(hosts->link.pending_unpair == 1 && hosts->link.linked == 2, "forget: hosts after the one that left move up");
         check(hosts->pair.paired_index == -1, "forget: the one that left is held no more");
-        check(hosts->resolve.index == HOSTS_GUEST, "forget: the guest link's host isn't in the list");
         known_hosts_removed(hosts, 2);
         check(hosts->link.linked == -1 && hosts->link.status == LinkStatus::idle && hosts->link.pending_unpair == 1,
               "forget: a connection to the host that left is closed, hosts before it stay");
+        hosts->link.linked = HOSTS_GUEST;
+        known_hosts_removed(hosts, 0);
+        check(hosts->link.linked == HOSTS_GUEST, "forget: the guest link's host isn't in the list");
+        hosts->link.linked = -1;
         hosts->link.pending_unpair = -1;
-        hosts->resolve.index = -1;
     }
 
     // A guest link: the host at HOSTS_GUEST, outside the paired list, never saved.
@@ -1306,19 +1319,21 @@ int main(int argc, char** argv)
     // be stopped; here a thread that ends when told): ENTER A CODE isn't
     // refused, it waits for that one and then pairs.
     StuckLookup stuck;
-    stuck.resolve = &hosts->resolve;
-    SDL_SetAtomicInt(&hosts->resolve.done, 0);
-    hosts->resolve.cancelled = true;
-    hosts->resolve.thread = SDL_CreateThread(stuck_lookup, "stuck lookup", &stuck);
+    net_client_service_lock(&hosts->net);
+    stuck.lookup = &hosts->net.client.lookup;
+    stuck.lookup->name = "left.beacon.example";   // (another name: the pairing's is looked up after it)
+    stuck.lookup->done.store(false);
+    stuck.lookup->thread = std::thread(stuck_lookup, &stuck);
+    net_client_service_unlock(&hosts->net);
     Pairing typing;
     typing.beacon = beacon_name;
     pairing_reset(&typing);
     pairing_start_with_code(&typing);
     pairing_submit_code(&typing, hosts, code);
-    check(typing.phase == PairDevicePhase::checking && hosts->pair.status == PairStatus::busy && hosts->resolve.queued,
+    check(typing.phase == PairDevicePhase::checking && hosts->pair.status == PairStatus::busy && named_waiting(hosts),
           "the phone's user types it while a left lookup still runs: it waits, it isn't refused");
     pump_for(&pump, 0.1);
-    check(hosts->pair.status == PairStatus::busy && hosts->resolve.queued, "... until that lookup ends");
+    check(hosts->pair.status == PairStatus::busy && named_waiting(hosts), "... until that lookup ends");
     SDL_SetAtomicInt(&stuck.release, 1);
     end = now_seconds() + 10.0;
     while (now_seconds() < end && hosts->pair.status == PairStatus::busy)

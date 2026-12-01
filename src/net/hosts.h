@@ -131,26 +131,6 @@ struct HostsSpeedTest
     uint32_t          up_kbps = 0;
 };
 
-// Outside the browser: a beacon's name to its addresses for UDP hole
-// punching (DNS blocks: on its own thread), then what waits for them:
-// pairing with a link or connecting to the known host `index`.
-struct HostsResolve
-{
-    SDL_Thread*   thread = nullptr;
-    SDL_AtomicInt done = {};
-    char          name[256] = {};
-    NetAddress    servers[NET_BEACON_MAX_SERVERS];
-    uint32_t      count = 0;
-    bool          cancelled = false;        // nobody wants it any more: dropped when it ends
-    // ENTER A CODE while a cancelled lookup still runs (DNS can't be
-    // interrupted): its lookup starts when that one ends (pairing, code set).
-    bool          queued = false;
-    std::string   queued_beacon;
-    bool          pairing = false;          // else connecting to `index`
-    char          code[NET_PAIR_CODE_DIGITS + 1] = {};   // pairing: ours
-    int32_t       index = -1;               // connecting: the known host (HOSTS_GUEST: the guest link)
-};
-
 struct FoundHost
 {
     NetAddress address;                     // where its ENet listens
@@ -315,7 +295,6 @@ struct Hosts
     // One part per file of src/net.
     HostsKnown             known;               // known_hosts.cpp
     HostsFound             found;               // discovery.cpp
-    HostsResolve           resolve;             // beacon_lookup.cpp: the beacon being looked up (not in a browser)
     HostsLink              link;                // host_link.cpp
     HostsSpeedTest         speed;               // speed_test.cpp
     bool                   measure_wanted = false;  // run the speed test when this connection is ready (HOME's refresh)

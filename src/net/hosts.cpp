@@ -3,7 +3,6 @@
 
 #include "hosts_parts.h"
 #include "platform.h"
-#include "beacon_lookup.h"
 #include "discovery.h"
 #include "guest_link.h"
 #include "host_link.h"
@@ -82,11 +81,6 @@ void hosts_destroy(Hosts* hosts)
     net_client_close(&hosts->net.client);
     net_client_service_unlock(&hosts->net);
     net_client_service_stop(&hosts->net);
-    if (hosts->resolve.thread != nullptr)
-    {
-        SDL_WaitThread(hosts->resolve.thread, nullptr);   // DNS can't be interrupted: at most its timeout
-        hosts->resolve.thread = nullptr;
-    }
     if (hosts->lan)
     {
         net_host_destroy(&hosts->found.discovery);
@@ -157,7 +151,6 @@ static void on_message(Hosts* hosts, const NetClientEvent* event)
 static void update_locked(Hosts* hosts, double now)
 {
     discovery_send(hosts, now);
-    beacon_lookup_done(hosts);
     hosts->trust_unreadable = !hosts->net.client.trust_readable;
     NetClientEvent event;
     while (net_client_service_next(&hosts->net, &event))

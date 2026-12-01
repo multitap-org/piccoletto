@@ -173,7 +173,6 @@ set(PICCOLETTO_NET_SOURCES
     src/net/hosts.cpp
     src/net/known_hosts.cpp
     src/net/discovery.cpp
-    src/net/beacon_lookup.cpp
     src/net/host_link.cpp
     src/net/speed_test.cpp
     src/net/pairing.cpp
