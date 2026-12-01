@@ -6,12 +6,13 @@
 
 #include "app_files.h"
 
-// The display's refresh: what a frame drawn with a preset must keep up with
-// (60 when SDL doesn't know).
+// The display's refresh: what a frame drawn with a preset must keep up with.
+// The library's (in the browser it measures it: SDL doesn't know there); 60
+// when nobody knows.
 double display_hz(App* app)
 {
-    const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(app->shell.window));
-    return mode != nullptr && mode->refresh_rate > 1.0f ? static_cast<double>(mode->refresh_rate) : 60.0;
+    double hz = app_shell_display_refresh_hz(&app->shell);
+    return hz > 1.0 ? hz : 60.0;
 }
 
 // Every frame in REMOTE PLAY: one loop for the slow shader check, a sample
