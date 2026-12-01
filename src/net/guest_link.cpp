@@ -1,6 +1,7 @@
 // A guest link: the host at HOSTS_GUEST for one visit.
 
-#include "hosts_parts.h"
+#include "guest_link.h"
+
 #include "host_link.h"
 
 bool hosts_guest_is(const Hosts* hosts, const char* text)
@@ -58,4 +59,22 @@ bool hosts_set_guest(Hosts* hosts, const char* text)
     hosts->guest.set = true;
     SDL_Log("Network: a guest link (room %s)", hosts->guest.link.room);
     return true;
+}
+
+// A guest's port at the host (or none: it watches): true when the message was that.
+bool guest_link_message(Hosts* hosts, const NetClientEvent* event)
+{
+    uint8_t guest_port = NET_GUEST_NO_PORT;
+    if (event->size > 0 && net_guest_read_port(event->data, event->size, &guest_port))
+    {
+        if (guest_port != hosts->guest.port)
+        {
+            SDL_Log("Network: as a guest, %s", guest_port == NET_GUEST_NO_PORT ? "no port (watching)" : "on a port");
+        }
+        hosts->guest.port = guest_port;
+        hosts->ports.pad_port = guest_port == NET_GUEST_NO_PORT ? static_cast<int8_t>(-1) : static_cast<int8_t>(guest_port);
+        hosts->ports.controllers_known = true;
+        return true;
+    }
+    return false;
 }

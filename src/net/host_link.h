@@ -15,5 +15,10 @@ bool host_link_busy(const Hosts* hosts);
 bool host_link_start(Hosts* hosts, int32_t index);
 bool host_link_connect_locked(Hosts* hosts, int32_t index);
 
-// Ready
-void host_link_on_ready(Hosts* hosts, const NetClientEvent* event, NetAddress address);
+// What the connection reported (hosts_update, under the lock)
+void host_link_ready(Hosts* hosts, const NetClientEvent* event);
+void host_link_unpaired(Hosts* hosts);
+void host_link_caps(Hosts* hosts, const NetClientEvent* event);
+void host_link_refused(Hosts* hosts, const NetClientEvent* event);
+void host_link_closed(Hosts* hosts, const NetClientEvent* event);
+void host_link_update(Hosts* hosts, double now);

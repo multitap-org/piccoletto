@@ -266,3 +266,23 @@ bool hosts_measuring(const Hosts* hosts, int32_t index)
     }
     return hosts->speed.running || (hosts->link.status == LinkStatus::connecting && hosts->measure_wanted);
 }
+
+// --- The host's messages -----------------------------------------------------
+
+// The test's packets (the input channel) and the host's report: true when
+// the message was one of them.
+bool speed_test_message(Hosts* hosts, const NetClientEvent* event)
+{
+    if (event->channel == NetChannel::input)
+    {
+        net_speed_receive(&hosts->speed.receiver, event->data, event->size, net_seconds());
+        return true;
+    }
+    NetSpeedReport report;
+    if (event->size > 0 && event->data[0] == NET_SPEED_REPORT && net_speed_read_report(event->data, event->size, &report))
+    {
+        speed_test_report(hosts, &report);
+        return true;
+    }
+    return false;
+}

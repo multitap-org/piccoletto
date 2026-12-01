@@ -170,3 +170,117 @@ void hosts_toggle_pause(Hosts* hosts)
     net_client_service_unlock(&hosts->net);
     SDL_Log("Network: PAUSE sent (%s)", (hosts->stream.pause_causes & NET_PAUSE_USER) != 0 ? "resume" : "pause");
 }
+
+// --- The host's messages, and the connection coming and going ---------------
+
+// Its stream tuning, headless state, actions (PAUSE) and game state: true
+// when the message was one of them.
+bool remote_stream_message(Hosts* hosts, const NetClientEvent* event)
+{
+    // What the host applies of our stream_tuning (again whenever it changes).
+    if (event->size > 0 && event->data[0] == NET_STREAM_TUNING_RESULT)
+    {
+        NetStreamTuning result;
+        if (net_stream_read_tuning(event->data, event->size, NET_STREAM_TUNING_RESULT, &result))
+        {
+            if (!hosts->stream.has_tuning_result || result.delay_ms != hosts->stream.tuning_result.delay_ms ||
+                result.delay != hosts->stream.tuning_result.delay)
+            {
+                SDL_Log("Network: the host runs the stream with a %u ms frame delay (mode %d), run-ahead %u",
+                        static_cast<unsigned>(result.delay_ms), static_cast<int>(result.delay),
+                        static_cast<unsigned>(result.run_ahead));
+            }
+            hosts->stream.tuning_result = result;
+            hosts->stream.has_tuning_result = true;
+        }
+        return true;
+    }
+    // GO HEADLESS: the host's state (the answer to ours, or a change on its side).
+    if (event->size > 0 && event->data[0] == NET_STREAM_HEADLESS_STATE)
+    {
+        bool on = false;
+        bool yours = false;
+        if (net_stream_read_headless_state(event->data, event->size, &on, &yours))
+        {
+            if (on != hosts->stream.headless_on || yours != hosts->stream.headless_yours)
+            {
+                SDL_Log("Network: the host %s", on ? (yours ? "is headless: this phone has the game" : "is headless for another device")
+                                                   : "shows its window again");
+            }
+            hosts->stream.headless_on = on;
+            hosts->stream.headless_yours = yours;
+        }
+        return true;
+    }
+    // The actions the host offers us (sent when connected, again whenever
+    // the list or a state in it changes): only PAUSE is used so far.
+    if (event->size > 0 && event->data[0] == static_cast<uint8_t>(NetSettingsMessage::actions_result))
+    {
+        uint32_t id = 0;
+        std::vector<NetAction> actions;
+        if (net_settings_read_actions(event->data, event->size, &id, &actions))
+        {
+            bool offered = false;
+            uint32_t causes = 0;
+            for (size_t i = 0; i < actions.size(); i++)
+            {
+                if (actions[i].key == "pause" && actions[i].kind == NetActionKind::toggle)
+                {
+                    offered = true;
+                    causes = actions[i].state;
+                }
+            }
+            if (offered && causes != hosts->stream.pause_causes)
+            {
+                SDL_Log("Network: the host's game %s (causes 0x%x)", causes != 0 ? "is paused" : "runs", causes);
+            }
+            hosts->stream.pause_offered = offered;
+            hosts->stream.pause_causes = offered ? causes : 0;
+        }
+        return true;
+    }
+    // Whether a game runs (sent when connected and when it changes).
+    if (event->size > 0 && event->data[0] == NET_GAME_STATE_MESSAGE)
+    {
+        if (net_content_read_game_state(event->data, event->size, &hosts->stream.game))
+        {
+            hosts->stream.game_known = true;
+            if (hosts->link.linked == HOSTS_GUEST && !hosts->stream.game.game.empty())
+            {
+                // A guest knows its host by the game (no name was paired).
+                char title[NET_GUEST_MAX_TITLE + 1];
+                net_guest_title_clean(hosts->stream.game.game.c_str(), title);
+                hosts->guest.host.name = title;
+            }
+            SDL_Log("Network: the host %s", hosts->stream.game.running ? "runs a game" : "runs no game");
+        }
+        return true;
+    }
+    return false;
+}
+
+// A connection is ready: nothing is known of its game yet, and the stream
+// wanted (REMOTE PLAY is open) is asked for.
+void remote_stream_link_ready(Hosts* hosts)
+{
+    hosts->stream.game_known = false;
+    hosts->stream.headless_on = false;
+    hosts->stream.headless_yours = false;
+    hosts->stream.pause_offered = false;
+    if (hosts->stream.flags != 0)
+    {
+        bool asked = net_client_service_set_stream(&hosts->net, hosts->stream.flags);
+        SDL_Log("Network: remote play %s", asked ? "asked for" : "NOT asked for (not ready)");
+        hosts->stream.has_tuning_result = false;
+        remote_stream_send_tuning(hosts);
+    }
+}
+
+// The connection closed: what its host said is gone.
+void remote_stream_link_closed(Hosts* hosts)
+{
+    hosts->stream.game_known = false;
+    hosts->stream.pause_offered = false;
+    hosts->stream.headless_on = false;
+    hosts->stream.headless_yours = false;
+}

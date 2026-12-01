@@ -462,3 +462,13 @@ void pairing_submit_code(Pairing* pairing, Hosts* hosts, const char* typed)
         }
     }
 }
+
+// The connection reported: the device popped its code up (a new one after a wrong try):
+// PAIR asks for it (hosts_pair_enter).
+void pairing_code_asked(Hosts* hosts, const NetClientEvent* event)
+{
+    hosts->pair.code_needed = true;
+    hosts->pair.retry = event->retry;
+    hosts->pair.host = event->host;
+    SDL_Log("Network: %s shows a code%s", event->host.name, event->retry ? " (the last one was wrong)" : "");
+}

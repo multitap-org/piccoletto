@@ -77,3 +77,6 @@ void pairing_submit_code(Pairing* pairing, Hosts* hosts, const char* typed);
 // GENERATE PAIRING CODE
 void pairing_code_update(Hosts* hosts, double now);
 void hosts_end_code(Hosts* hosts);
+
+// The connection's event: the device shows its code
+void pairing_code_asked(Hosts* hosts, const NetClientEvent* event);

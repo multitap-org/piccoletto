@@ -87,3 +87,64 @@ void hosts_move_device(Hosts* hosts, const NetDevice* device, int8_t port)
         SDL_Log("Network: %s to port %d", device->name.c_str(), port + 1);
     }
 }
+
+// --- The host's messages, and the connection coming and going ---------------
+
+// Its devices list and where our pads play: true when the message was one
+// of them.
+bool host_ports_message(Hosts* hosts, const NetClientEvent* event)
+{
+    // DEVICES: who plays on the host's ports (asked for, then sent whenever it changes).
+    if (event->size > 0 && event->data[0] == static_cast<uint8_t>(NetSettingsMessage::devices))
+    {
+        uint32_t id = 0;
+        if (net_settings_read_devices(event->data, event->size, &id, &hosts->ports.devices))
+        {
+            hosts->ports.devices_known = true;
+        }
+        return true;
+    }
+    // Where our pads play (asked when connected, pushed when it changes).
+    if (event->size > 0 && event->data[0] == static_cast<uint8_t>(NetSettingsMessage::controllers))
+    {
+        uint32_t id = 0;
+        NetControllers controllers;
+        if (net_settings_read_controllers(event->data, event->size, &id, &controllers))
+        {
+            if (controllers.pad_ports[0] != hosts->ports.pad_port)
+            {
+                SDL_Log("Network: this phone's pad is on port %d", controllers.pad_ports[0] + 1);
+            }
+            hosts->ports.pad_port = controllers.pad_ports[0];
+            hosts->ports.controllers_known = true;
+        }
+        return true;
+    }
+    return false;
+}
+
+// A connection is ready: nothing is known of its ports yet; DEVICES, if it
+// is open, is asked for again.
+void host_ports_link_ready(Hosts* hosts)
+{
+    hosts->ports.pad_sender = NetRetroPadSender{};
+    hosts->ports.pad_port = -1;
+    hosts->ports.controllers_known = false;
+    host_ports_forget_devices(hosts);
+    host_ports_request(hosts);
+}
+
+// Where our pads play there: asked once connected (a guest's port comes by itself).
+void host_ports_request_controllers(Hosts* hosts)
+{
+    uint8_t request[16];
+    size_t size = net_settings_write_controllers_request(request, sizeof(request), hosts->next_request++);
+    net_client_send(&hosts->net.client, NetChannel::control, request, size);
+}
+
+// The connection closed, or SETTINGS was taken away: the list goes.
+void host_ports_forget_devices(Hosts* hosts)
+{
+    hosts->ports.devices_known = false;
+    hosts->ports.devices.clear();
+}
