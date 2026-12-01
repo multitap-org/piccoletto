@@ -1,9 +1,10 @@
 // The platform-dependent bodies of platform.h: the only file of piccoletto
-// that includes <jni.h> and <emscripten/emscripten.h>, and with web_shell_web.cpp
-// the only one that spells the platform besides platform.h.
+// that includes <jni.h>, and with platform_web.cpp and web_shell_web.cpp the
+// only ones that spell the platform besides platform.h.
 
 #include "platform.h"
 
+#include "app_window.h"
 #include "clipboard.h"
 
 #include <cstdio>
@@ -24,26 +25,15 @@
 #include <jni.h>
 #endif
 
+#if !defined(SDL_PLATFORM_EMSCRIPTEN)
+// Android and the desktop turn as piccolo does (frontends-common's
+// app_window_rotate). The browser's page locks the screen instead:
+// platform_web.cpp.
 void platform_rotate_window(SDL_Window* window)
 {
-    int width = 0;
-    int height = 0;
-    SDL_GetWindowSize(window, &width, &height);
-#if defined(SDL_PLATFORM_ANDROID)
-    // SDL only passes SDL_HINT_ORIENTATIONS on to Android when the window's
-    // resizable flag changes, hence the toggle.
-    const char* other = (width > height) ? "Portrait" : "LandscapeLeft LandscapeRight";
-    SDL_SetHint(SDL_HINT_ORIENTATIONS, other);
-    SDL_SetWindowResizable(window, false);
-    SDL_SetWindowResizable(window, true);
-#elif defined(SDL_PLATFORM_EMSCRIPTEN)
-    // The browser: the page locks the screen's orientation (phones, and only
-    // in full screen; elsewhere the browser says no and nothing turns).
-    emscripten_run_script(width > height ? "piccoletto_page_rotate('portrait')" : "piccoletto_page_rotate('landscape')");
-#else
-    SDL_SetWindowSize(window, height, width);
-#endif
+    app_window_rotate(window);
 }
+#endif
 
 void platform_share_text(const char* text)
 {

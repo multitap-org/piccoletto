@@ -238,6 +238,8 @@ target_include_directories(piccoletto_logic PUBLIC ${PICCOLETTO_LOGIC_FOLDERS})
 target_link_libraries(piccoletto_logic PUBLIC frontend_common frontend_net retroui)
 multitap_set_project_flags(piccoletto_logic)
 if(EMSCRIPTEN)
+    # platform.h's bodies that only the page has (ROTATE's orientation lock).
+    target_sources(piccoletto_logic PRIVATE src/platform/platform_web.cpp)
     # The functions the page calls (web_shell.h's bridge): browser only.
     list(APPEND PICCOLETTO_SOURCES src/platform/web_shell_web.cpp)
 endif()
