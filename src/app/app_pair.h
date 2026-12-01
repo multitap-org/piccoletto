@@ -34,9 +34,6 @@ struct AppPair
     int32_t     example = 0;    // --screen pair-typing / pair-code / pair-paired: 1 / 2 / 3
 };
 
-// Words for a device
-const char* kind_label(NetAppKind kind);
-
 // Following the pairing
 void pair_update(App* app);
 

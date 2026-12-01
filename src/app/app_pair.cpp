@@ -20,24 +20,13 @@
 
 // --- Words for a device -----------------------------------------------------
 
-// PICCOLO / PICCOLETTO / PICCOLINO: a device's kind, as the screens show it
-// (names: the same in every language).
-const char* kind_label(NetAppKind kind)
-{
-    switch (kind)
-    {
-    case NetAppKind::piccolo:
-        return "PICCOLO";
-    case NetAppKind::piccoletto:
-        return "PICCOLETTO";
-    case NetAppKind::piccolino:
-        return "PICCOLINO";
-    }
-    return "PICCOLO";
-}
+// A device's kind as the screens show it is multitap-net's
+// net_app_kind_label (PICCOLO, PICCOLETTO, PICCOLINO: names, the same in
+// every language).
 
 // "GAMEPAD, REMOTE PLAY" (the labels on the pairing page) in the current
-// language, or "-".
+// language, or "-". piccoletto's own, not multitap-net's net_caps_label: that
+// one is English only, and these words are translated (as piccolo's).
 static void caps_label(const Localization* strings, NetCaps caps, std::string* out)
 {
     static const Str NAMES[NET_CAP_COUNT] = {Str::cap_gamepad, Str::cap_remote_play, Str::cap_settings, Str::cap_file_transfer};
@@ -100,7 +89,7 @@ void pair_view(App* app, PairScreenState* view, PairLists* lists)
     {
         const FoundHost* found = hosts_unpaired(hosts, i);
         lists->names[i] = found->name;
-        lists->kinds[i] = kind_label(found->kind);
+        lists->kinds[i] = net_app_kind_label(found->kind);
     }
     *view = PairScreenState{};
     const Localization* strings = &app->strings;
@@ -137,7 +126,7 @@ void pair_view(App* app, PairScreenState* view, PairLists* lists)
         const KnownHost* host = &hosts->known.list[static_cast<size_t>(paired)];
         caps_label(strings, host->granted, &app->pair.granted);
         view->done_name = host->name.c_str();
-        view->done_kind = kind_label(host->kind);
+        view->done_kind = net_app_kind_label(host->kind);
         view->done_granted = app->pair.granted.c_str();
     }
     // GENERATE PAIRING CODE.
@@ -167,7 +156,7 @@ void pair_view(App* app, PairScreenState* view, PairLists* lists)
             caps_label(strings, hosts->code.granted, &app->pair.granted);
         }
         view->done_name = hosts->code.host.c_str();
-        view->done_kind = kind_label(hosts->code.kind);
+        view->done_kind = net_app_kind_label(hosts->code.kind);
         view->done_granted = app->pair.granted.c_str();
         break;
     }
