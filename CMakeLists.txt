@@ -170,7 +170,11 @@ set(PICCOLETTO_SOURCE_FOLDERS
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ui"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/platform"
 )
-# What talks to the hosts, no GUI: the app and its test (below) build the same list.
+# What needs no screen: talking to the hosts, the settings, the platform's
+# bodies. Built once as piccoletto_logic, which the app and the tests link (as
+# piccolo's piccolo_logic). It sees only its own folders: a file of src/net
+# that includes a screen's header fails to compile. (ImGui's headers still
+# reach it through frontends-common and retroui, which link it publicly.)
 set(PICCOLETTO_NET_SOURCES
     src/net/hosts.cpp
     src/net/known_hosts.cpp
@@ -206,12 +210,22 @@ set(PICCOLETTO_SOURCES
     src/widgets/stream_view.cpp
     src/widgets/touch_pad.cpp
     src/input/real_gamepad.cpp
+    src/ui/web_shell.cpp
+)
+set(PICCOLETTO_LOGIC_FOLDERS
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/net"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/settings"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/platform"
+)
+add_library(piccoletto_logic STATIC
+    ${PICCOLETTO_NET_SOURCES}
     src/settings/piccoletto_settings.cpp
     src/settings/shader_presets.cpp
-    src/ui/web_shell.cpp
     src/platform/platform.cpp
-    ${PICCOLETTO_NET_SOURCES}
 )
+target_include_directories(piccoletto_logic PUBLIC ${PICCOLETTO_LOGIC_FOLDERS})
+target_link_libraries(piccoletto_logic PUBLIC frontend_common frontend_net retroui)
+multitap_set_project_flags(piccoletto_logic)
 if(EMSCRIPTEN)
     # The functions the page calls (web_shell.h's bridge): browser only.
     list(APPEND PICCOLETTO_SOURCES src/platform/web_shell_web.cpp)
@@ -229,7 +243,7 @@ else()
     add_executable(piccoletto ${PICCOLETTO_SOURCES})
 endif()
 target_include_directories(piccoletto PRIVATE ${PICCOLETTO_SOURCE_FOLDERS})
-target_link_libraries(piccoletto PRIVATE frontend_common frontend_net retroui)
+target_link_libraries(piccoletto PRIVATE piccoletto_logic frontend_common frontend_net retroui)
 
 set(PICCOLETTO_GENERATED "${CMAKE_CURRENT_BINARY_DIR}/generated")
 set(PICCOLETTO_VERSION_BASE 0.3.1)
@@ -308,26 +322,28 @@ if(NOT ANDROID AND NOT EMSCRIPTEN)
     endif()
 endif()
 
-# The settings' name rules (a cut between characters, the host name as default)
-# and the host name the platform gives: no GUI, no network.
-if(MULTITAP_BUILD_TESTS AND NOT EMSCRIPTEN AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    add_executable(piccoletto_settings_test tests/settings_test.cpp
-        src/settings/piccoletto_settings.cpp src/settings/shader_presets.cpp src/platform/platform.cpp)
-    target_include_directories(piccoletto_settings_test PRIVATE ${PICCOLETTO_SOURCE_FOLDERS})
-    target_link_libraries(piccoletto_settings_test PRIVATE frontend_common retroui)
-    multitap_set_project_flags(piccoletto_settings_test)
-    add_test(NAME piccoletto_settings COMMAND piccoletto_settings_test)
-endif()
+# Tests: tests/<name>_test.cpp as piccoletto_<name>_test, registered as
+# piccoletto_<name> with the arguments after the name (as piccolo's). Any
+# "FAIL:" line or a sanitizer's report fails it, whatever it returns.
+function(piccoletto_test name)
+    add_executable(piccoletto_${name}_test tests/${name}_test.cpp)
+    target_link_libraries(piccoletto_${name}_test PRIVATE piccoletto_logic)
+    multitap_set_project_flags(piccoletto_${name}_test)
+    add_test(NAME piccoletto_${name} COMMAND piccoletto_${name}_test ${ARGN})
+    set_tests_properties(piccoletto_${name} PROPERTIES
+                         FAIL_REGULAR_EXPRESSION "FAIL:|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
+endfunction()
 
-# The page's bridge: the state written as JSON, the commands' queue, and the
-# command and screen numbers the page's script has against the program's.
 if(MULTITAP_BUILD_TESTS AND NOT EMSCRIPTEN)
-    add_executable(piccoletto_web_shell_test tests/web_shell_test.cpp src/ui/web_shell.cpp)
-    target_include_directories(piccoletto_web_shell_test PRIVATE ${PICCOLETTO_SOURCE_FOLDERS})
-    multitap_set_project_flags(piccoletto_web_shell_test)
-    add_test(NAME piccoletto_web_shell COMMAND piccoletto_web_shell_test
-        "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/web_shell.h" "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/screens.h"
-        "${CMAKE_CURRENT_SOURCE_DIR}/web/page/piccoletto-shell.js")
+    # The settings' rules (the name's cut, the default name, the old keys, the
+    # pacing's plan) and the host name the platform gives: no GUI, no network.
+    piccoletto_test(settings)
+    # The page's bridge: the state written as JSON, the commands' queue, and the
+    # command and screen numbers the page's script has against the program's.
+    piccoletto_test(web_shell "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/web_shell.h" "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/screens.h"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/web/page/piccoletto-shell.js")
+    target_sources(piccoletto_web_shell_test PRIVATE src/ui/web_shell.cpp)
+    target_include_directories(piccoletto_web_shell_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/ui")
 endif()
 
 # Linux only: it runs a beacon in the process (beacon_core), and
@@ -336,18 +352,12 @@ endif()
 if(MULTITAP_BUILD_TESTS AND NOT EMSCRIPTEN AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
     # src/net/hosts.* against a host in the same process over loopback (pairing,
     # connecting, discovery). Its scratch folder is emptied first.
-    add_executable(piccoletto_hosts_test tests/hosts_test.cpp ${PICCOLETTO_NET_SOURCES})
-    target_include_directories(piccoletto_hosts_test PRIVATE ${PICCOLETTO_SOURCE_FOLDERS})
-    target_link_libraries(piccoletto_hosts_test PRIVATE frontend_common frontend_net)
-    target_link_libraries(piccoletto_hosts_test PRIVATE retroui)   # (retropad)
-    target_link_libraries(piccoletto_hosts_test PRIVATE beacon_core)   # a beacon in the test (pair links)
-    multitap_set_project_flags(piccoletto_hosts_test)
     set(HOSTS_TEST_SCRATCH "${CMAKE_CURRENT_BINARY_DIR}/hosts_test")
+    piccoletto_test(hosts "${HOSTS_TEST_SCRATCH}")
+    target_link_libraries(piccoletto_hosts_test PRIVATE beacon_core)   # a beacon in the test (pair links)
     add_test(NAME piccoletto_hosts_clean COMMAND ${CMAKE_COMMAND} -E rm -rf "${HOSTS_TEST_SCRATCH}")
     set_tests_properties(piccoletto_hosts_clean PROPERTIES FIXTURES_SETUP hosts_scratch)
-    add_test(NAME piccoletto_hosts COMMAND piccoletto_hosts_test "${HOSTS_TEST_SCRATCH}")
     set_tests_properties(piccoletto_hosts PROPERTIES
                          FIXTURES_REQUIRED hosts_scratch
-                         TIMEOUT 300   # about a minute when well; a hang must not hold CI
-                         FAIL_REGULAR_EXPRESSION "ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
+                         TIMEOUT 300)   # about a minute when well; a hang must not hold CI
 endif()
