@@ -1,7 +1,7 @@
 #pragma once
 
 // piccoletto's folder and the two files it keeps there (settings/piccoletto.cfg,
-// settings/layouts.cfg), and what follows the settings every frame.
+// settings/touch_layouts.cfg), and what follows the settings every frame.
 // (app_files.cpp; each function's comment is at its definition.)
 
 #include "app_includes.h"
@@ -12,15 +12,15 @@ struct AppFiles
 {
     std::string    settings_folder;      // settings/ ("" = nothing is saved)
     std::string    settings_path;     // settings/piccoletto.cfg ("" = nothing is saved)
-    std::string    layouts_path;      // settings/layouts.cfg
+    std::string    touch_layouts_path;      // settings/touch_layouts.cfg (piccolo's name)
     SettingsFile   settings_file;
-    SettingsFile   layouts_file;
+    SettingsFile   touch_layouts_file;
     // A file that is there but could not be read: its defaults this run, and
     // nothing saved over it (piccolo's settings_unreadable); the card says so.
     bool           settings_unreadable = false;
-    bool           layouts_unreadable = false;
+    bool           touch_layouts_unreadable = false;
     bool           error_open = false;              // SETTINGS COULD NOT BE READ, until OK
-    char           error_files[96] = {};            // "PICCOLETTO.CFG, LAYOUTS.CFG"
+    char           error_files[96] = {};            // "PICCOLETTO.CFG, TOUCH_LAYOUTS.CFG"
 };
 
 // The folder

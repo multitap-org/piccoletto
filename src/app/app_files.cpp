@@ -1,5 +1,5 @@
 // piccoletto's folder and the two files it keeps there (settings/piccoletto.cfg,
-// settings/layouts.cfg), and what follows the settings every frame.
+// settings/touch_layouts.cfg), and what follows the settings every frame.
 
 #include "app_files.h"
 #include "app.h"
@@ -39,7 +39,22 @@ void find_files(App* app)
     }
     app->files.settings_folder = settings;
     app->files.settings_path = settings + "/piccoletto.cfg";
-    app->files.layouts_path = settings + "/layouts.cfg";
+    // The touch pad's layouts, named as piccolo's (touch_layouts.cfg) so a file
+    // can go from one app to the other; before 2026-11-30 layouts.cfg, moved
+    // to the new name once.
+    app->files.touch_layouts_path = settings + "/touch_layouts.cfg";
+    std::string old_layouts = settings + "/layouts.cfg";
+    if (!host_fs_exists(app->files.touch_layouts_path.c_str()) && host_fs_exists(old_layouts.c_str()))
+    {
+        if (host_fs_rename(old_layouts.c_str(), app->files.touch_layouts_path.c_str()))
+        {
+            SDL_Log("layouts.cfg is touch_layouts.cfg from now on (piccolo's name)");
+        }
+        else
+        {
+            app->files.touch_layouts_path = old_layouts;   // (can't move it: kept where it is)
+        }
+    }
 }
 
 // --- Loading and saving -----------------------------------------------------
@@ -58,12 +73,12 @@ void save_settings(App* app)
 
 void save_layouts(App* app)
 {
-    if (app->files.layouts_path.empty() || app->files.layouts_unreadable)
+    if (app->files.touch_layouts_path.empty() || app->files.touch_layouts_unreadable)
     {
         return;
     }
-    pad_layouts_save_file(&app->screens.layouts, &app->files.layouts_file);
-    settings_file_save(&app->files.layouts_file, app->files.layouts_path.c_str(), "piccoletto's pad layouts (EDIT LAYOUT)");
+    pad_layouts_save_file(&app->screens.layouts, &app->files.touch_layouts_file);
+    settings_file_save(&app->files.touch_layouts_file, app->files.touch_layouts_path.c_str(), "piccoletto's pad layouts (EDIT LAYOUT)");
 }
 
 void load_files(App* app)
@@ -73,11 +88,11 @@ void load_files(App* app)
         app->files.settings_unreadable = !settings_file_load(&app->files.settings_file, app->files.settings_path.c_str());
     }
     piccoletto_settings_load(&app->settings, &app->files.settings_file);
-    if (!app->files.layouts_path.empty())
+    if (!app->files.touch_layouts_path.empty())
     {
-        app->files.layouts_unreadable = !settings_file_load(&app->files.layouts_file, app->files.layouts_path.c_str());
+        app->files.touch_layouts_unreadable = !settings_file_load(&app->files.touch_layouts_file, app->files.touch_layouts_path.c_str());
     }
-    pad_layouts_load_file(&app->screens.layouts, &app->files.layouts_file);
+    pad_layouts_load_file(&app->screens.layouts, &app->files.touch_layouts_file);
 }
 
 // Once at start, after every file was read (hosts.cfg too): the ones that are
@@ -90,9 +105,9 @@ void find_unreadable_files(App* app)
     {
         names[count++] = "PICCOLETTO.CFG";
     }
-    if (app->files.layouts_unreadable)
+    if (app->files.touch_layouts_unreadable)
     {
-        names[count++] = "LAYOUTS.CFG";
+        names[count++] = "TOUCH_LAYOUTS.CFG";
     }
     if (app->hosts.known.info_unreadable)
     {
