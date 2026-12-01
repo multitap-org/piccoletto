@@ -217,10 +217,11 @@ NavRequest pair_tap(App* app, PairScreenPress tap, int32_t found_count)
     case PairScreenPress::cancel:
         if (app->pair.screen.mode == PairMode::code)
         {
-            pairing_end_shown(hosts);
-            app->pair.screen.mode = PairMode::device;
+            // GENERATE PAIRING CODE's CANCEL ends the code and leaves PAIR,
+            // as piccolo's (leave_pair takes the code down).
+            return NavRequest::home;
         }
-        pair_device_reset(app);
+        pair_device_reset(app);   // typing a code: back to the list
         break;
     case PairScreenPress::send_code:
         send_code(&app->strings, hosts->code.digits);
