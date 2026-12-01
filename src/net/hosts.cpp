@@ -319,6 +319,15 @@ static void update_locked(Hosts* hosts, double now)
                 }
                 break;
             }
+            if (hosts->link != LinkStatus::connecting && hosts->pair != PairStatus::busy)
+            {
+                // Nothing waits for a connection: it got through after it
+                // was left (hosts_disconnect, CANCEL, before this drain) and
+                // its close is on the way. It doesn't come back as connected.
+                SDL_Log("Network: a connection left before it was up got through; it is closing");
+                net_client_close(&hosts->net.client);
+                break;
+            }
             on_ready(hosts, &event, hosts->connecting_to);
             if (hosts->link == LinkStatus::ready)
             {

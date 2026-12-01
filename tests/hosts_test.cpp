@@ -200,7 +200,9 @@ static void host_speed_update(Pump* pump)
     }
 }
 
-static void pump_once(Pump* pump)
+// The host's side alone (and the beacon): what the phone's service thread
+// receives meanwhile waits in its queue until the next hosts_update.
+static void pump_host(Pump* pump)
 {
     if (pump->beacon_server != nullptr)
     {
@@ -336,6 +338,11 @@ static void pump_once(Pump* pump)
         }
     }
     host_speed_update(pump);
+}
+
+static void pump_once(Pump* pump)
+{
+    pump_host(pump);
     hosts_update(pump->hosts, now_seconds());
     SDL_Delay(1);
 }
@@ -444,6 +451,44 @@ static NetDeviceInfo device_info(const char* name, NetAppKind kind, NetCaps offe
     info.offers = offers;
     info.uses = uses;
     return info;
+}
+
+// The client's state, read under the service's lock.
+static NetClientState client_state(Hosts* hosts)
+{
+    net_client_service_lock(&hosts->net);
+    NetClientState state = hosts->net.client.state;
+    net_client_service_unlock(&hosts->net);
+    return state;
+}
+
+// Left (hosts_disconnect) after the connection got through but before the
+// app took its `ready`: that ready, taken afterwards, doesn't bring the
+// connection back.
+static void ready_after_leaving(Pump* pump)
+{
+    Hosts* hosts = pump->hosts;
+    double end = now_seconds() + 5.0;
+    while (now_seconds() < end && client_state(hosts) != NetClientState::idle)
+    {
+        pump_once(pump);
+    }
+    check(hosts_connect(hosts, 0) && !hosts->connect_pending, "left early: connect");
+    end = now_seconds() + 5.0;
+    while (now_seconds() < end && client_state(hosts) != NetClientState::ready)
+    {
+        pump_host(pump);   // (no hosts_update: the ready waits in the queue)
+        SDL_Delay(1);
+    }
+    check(client_state(hosts) == NetClientState::ready && hosts->link == LinkStatus::connecting,
+          "left early: through, the app not told yet");
+    hosts_disconnect(hosts);
+    for (int32_t i = 0; i < 50; i++)
+    {
+        pump_once(pump);
+    }
+    check(hosts->link == LinkStatus::idle && hosts->linked == -1 && !hosts->speed.running,
+          "left early: the ready taken later doesn't connect it again");
 }
 
 // A second paired device ("GHOST", a key nobody has) joins the phone's device
@@ -1003,6 +1048,8 @@ int main(int argc, char** argv)
     check(hosts->devices.size() == 2 && hosts->devices[0].ports == 4, "DEVICES: a pad moved to port 3, the new list");
     hosts_disconnect(hosts);
     check(!hosts->devices_known && hosts->devices.empty(), "DEVICES: the list goes when leaving");
+
+    ready_after_leaving(&pump);
 
     // Discovery: the host answers at its last address, so it's online.
     double end = now_seconds() + 5.0;
