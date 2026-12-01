@@ -21,8 +21,8 @@ struct App;
 // the page) asked.
 struct PairLists
 {
-    const char* names[HOSTS_MAX_FOUND] = {};
-    const char* kinds[HOSTS_MAX_FOUND] = {};
+    const char* names[NET_DISCOVERY_LIST_MAX] = {};
+    const char* kinds[NET_DISCOVERY_LIST_MAX] = {};
     int32_t     count = 0;
 };
 

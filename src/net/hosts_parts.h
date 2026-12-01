@@ -22,11 +22,7 @@
 // hosts.cpp: what the connected host told us goes (ready, closed, left).
 void hosts_forget_state(Hosts* hosts);
 
-// Discovery: a broadcast (and a unicast to every paired host's last address,
-// for networks that drop broadcasts) this often; a host that stops answering
-// is gone after a few missed rounds.
-constexpr double DISCOVERY_SECONDS = 2.0;
-constexpr double FOUND_SECONDS     = 7.0;
+// Discovery's rounds are multitap-net's (net_discovery_list.h, discovery.cpp).
 
 // Speed test (net_probe --speedtest's steps): one second per rate, rising
 // until the loss passes 2%, down then up. A report that doesn't come within

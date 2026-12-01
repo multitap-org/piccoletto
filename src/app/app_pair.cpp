@@ -87,8 +87,8 @@ void pair_view(App* app, PairScreenState* view, PairLists* lists)
     lists->count = hosts_unpaired_count(hosts);
     for (int32_t i = 0; i < lists->count; i++)
     {
-        const FoundHost* found = hosts_unpaired(hosts, i);
-        lists->names[i] = found->name;
+        const NetFoundDevice* found = hosts_unpaired(hosts, i);
+        lists->names[i] = found->name.c_str();
         lists->kinds[i] = net_app_kind_label(found->kind);
     }
     *view = PairScreenState{};

@@ -77,6 +77,7 @@
 #include "net_beacon.h"
 #include "net_client_service.h"
 #include "net_content.h"
+#include "net_discovery_list.h"
 #include "net_guest.h"
 #include "net_host.h"
 #include "net_input.h"
@@ -87,7 +88,6 @@
 #include "piccoletto_strings.h"   // generated: Str, the words the screens show
 #include "settings_file.h"
 
-constexpr int32_t HOSTS_MAX_FOUND = 16;
 constexpr int32_t HOSTS_GUEST = -2;   // the guest link's host, as an index (hosts_set_guest)
 // The network layer names the words a screen shows by Str and never holds a
 // language: the app translates them (piccoletto_text). This one is "no words".
@@ -131,17 +131,6 @@ struct HostsSpeedTest
     uint32_t          up_kbps = 0;
 };
 
-struct FoundHost
-{
-    NetAddress address;                     // where its ENet listens
-    char       name[NET_DISCOVERY_MAX_NAME + 1] = {};
-    NetAppKind kind = NetAppKind::piccolo;
-    NetCaps    offers = 0;                  // what it can serve
-    bool       offers_known = false;        // an old device's reply doesn't say
-    double     seen_at = 0.0;               // seconds
-    int32_t    known = -1;                  // the paired host at that address, or -1
-};
-
 enum class PairStatus
 {
     idle,
@@ -182,9 +171,7 @@ struct HostsKnown
 struct HostsFound
 {
     NetHost                discovery;           // our own client host for discovery replies
-    FoundHost              list[HOSTS_MAX_FOUND];
-    int32_t                count = 0;
-    double                 next_discovery = 0.0;
+    NetDiscoveryList       list;                // multitap-net's: what answered, by address, paired by key
 };
 
 // The connection to one host (host_link.cpp).
@@ -320,7 +307,7 @@ void hosts_set_name(Hosts* hosts, const char* phone_name);
 // Unpaired devices found on the network that offer something this phone
 // uses, in order: the i-th one.
 int32_t hosts_unpaired_count(const Hosts* hosts);
-const FoundHost* hosts_unpaired(const Hosts* hosts, int32_t index);
+const NetFoundDevice* hosts_unpaired(const Hosts* hosts, int32_t index);
 
 // PAIR A DEVICE on the LAN: asks the device at `address` to pair; it pops its
 // code up (hosts->pair.code_needed) for hosts_pair_enter. Progress in

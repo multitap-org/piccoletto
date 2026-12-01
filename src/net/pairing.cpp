@@ -430,7 +430,7 @@ void pairing_new_try(Pairing* pairing, Hosts* hosts)
 // failed: hosts.pair.status says so).
 bool pairing_start_with_device(Pairing* pairing, Hosts* hosts, int32_t unpaired_index)
 {
-    const FoundHost* found = hosts_unpaired(hosts, unpaired_index);
+    const NetFoundDevice* found = hosts_unpaired(hosts, unpaired_index);
     pairing->internet = false;
     pairing->name = found->name;
     if (!hosts_pair(hosts, found->address))

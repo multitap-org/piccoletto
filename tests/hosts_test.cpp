@@ -878,24 +878,24 @@ int main(int argc, char** argv)
         const char* const addresses[3] = {"10.0.0.1", "10.0.0.2", "10.0.0.3"};
         for (int32_t i = 0; i < 3; i++)
         {
-            hosts->found.list[i] = FoundHost{};
-            check(net_address_from_text(addresses[i], static_cast<uint16_t>(1001 + i), &hosts->found.list[i].address), "pick: an address");
+            hosts->found.list.found[i] = NetFoundDevice{};
+            check(net_address_from_text(addresses[i], static_cast<uint16_t>(1001 + i), &hosts->found.list.found[i].address), "pick: an address");
         }
-        hosts->found.count = 3;
+        hosts->found.list.count = 3;
         PairPick second = pairing_pick_at(hosts, 1);
         PairPick code = pairing_pick_at(hosts, 3);
         check(second.kind == PairPickKind::device && code.kind == PairPickKind::code &&
                   pairing_pick_at(hosts, 4).kind == PairPickKind::none && pairing_pick_at(hosts, -1).kind == PairPickKind::none,
               "pick: a device, ENTER A CODE after the last one, nothing elsewhere");
-        hosts->found.list[0] = hosts->found.list[1];   // the first device left: the others move up
-        hosts->found.list[1] = hosts->found.list[2];
-        hosts->found.count = 2;
+        hosts->found.list.found[0] = hosts->found.list.found[1];   // the first device left: the others move up
+        hosts->found.list.found[1] = hosts->found.list.found[2];
+        hosts->found.list.count = 2;
         check(pairing_pick_row(hosts, &second) == 0, "pick: the device picked is found on its new row");
         check(pairing_pick_row(hosts, &code) == 2, "pick: ENTER A CODE stays ENTER A CODE");
-        hosts->found.count = 1;
-        hosts->found.list[0] = hosts->found.list[1];
+        hosts->found.list.count = 1;
+        hosts->found.list.found[0] = hosts->found.list.found[1];
         check(pairing_pick_row(hosts, &second) == -1, "pick: a device that left is no longer picked");
-        hosts->found.count = 0;
+        hosts->found.list.count = 0;
 
         // A host leaving the list (FORGET): what holds another host by its
         // place follows it, so a connection running never ends up on the
