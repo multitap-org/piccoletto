@@ -117,8 +117,7 @@ struct HostsSpeedTest
     uint32_t          step = 0;             // into the rates
     uint32_t          next_id = 1;
     double            asked_at = 0.0;       // a report that never comes ends the test
-    NetSpeedReceiver  receiver;             // down
-    NetSpeedSender    sender;               // up
+    NetSpeedSender    sender;               // up (down is counted on the connection's thread: net.speed)
     // The host measured, by its key (the list may move meanwhile), and the
     // best of each direction so far: its KnownHost gets them only when the
     // test completes. One that doesn't is no data (0, as never measured: HOME

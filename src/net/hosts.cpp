@@ -129,7 +129,9 @@ const KnownHost* hosts_host(const Hosts* hosts, int32_t index)
 
 // --- What the connection reported -------------------------------------------
 
-// A message from the host (control or input): each part knows its own.
+// A message from the host (control; a speed test's data on the input channel
+// never comes here: the connection's thread counts it, net_client_service.h):
+// each part knows its own.
 static void on_message(Hosts* hosts, const NetClientEvent* event)
 {
     bool taken = speed_test_message(hosts, event) || remote_stream_message(hosts, event) ||

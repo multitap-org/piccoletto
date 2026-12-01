@@ -33,7 +33,7 @@ static void speed_end(Hosts* hosts, bool complete, bool counts)
     bool was_running = speed->running;
     speed->running = false;
     speed->waiting = false;
-    speed->receiver.active = false;
+    hosts->net.speed.active = false;
     speed->sender.active = false;
     KnownHost* host = was_running ? speed_host(hosts) : nullptr;
     if (host == nullptr)
@@ -97,7 +97,7 @@ static void speed_next(Hosts* hosts)
     }
     if (speed->direction == NetSpeedDirection::down)
     {
-        net_speed_receiver_start(&speed->receiver, id, 0, 0.0);
+        net_speed_receiver_start(&hosts->net.speed, id, 0, 0.0);
     }
     else
     {
@@ -134,17 +134,17 @@ void speed_test_report(Hosts* hosts, const NetSpeedReport* report)
     double seconds = 0.0;
     if (report->direction == NetSpeedDirection::down)
     {
-        if (report->id != speed->receiver.id)
+        if (report->id != hosts->net.speed.id)
         {
             return;
         }
         NetSpeedReport ours;
-        net_speed_receiver_report(&speed->receiver, NetSpeedDirection::down, &ours);
+        net_speed_receiver_report(&hosts->net.speed, NetSpeedDirection::down, &ours);
         sent = report->packets;
         received = ours.packets;
         bytes = static_cast<double>(ours.bytes);
         seconds = report->seconds;
-        speed->receiver.active = false;
+        hosts->net.speed.active = false;
     }
     else
     {
@@ -213,7 +213,7 @@ void speed_test_update(Hosts* hosts)
         SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Network: no speed report from the host at %.0f Mbit/s %s; that direction ends",
                     SPEED_RATES_KBPS[speed->step] / 1000.0, speed->direction == NetSpeedDirection::down ? "down" : "up");
         speed->waiting = false;
-        speed->receiver.active = false;
+        hosts->net.speed.active = false;
         speed->sender.active = false;
         speed->step = SPEED_RATE_COUNT;
         speed_next(hosts);
@@ -269,13 +269,12 @@ bool hosts_measuring(const Hosts* hosts, int32_t index)
 
 // --- The host's messages -----------------------------------------------------
 
-// The test's packets (the input channel) and the host's report: true when
-// the message was one of them.
+// The host's report: true when the message was one. (The test's packets on
+// the input channel never come here: the connection's thread counts them.)
 bool speed_test_message(Hosts* hosts, const NetClientEvent* event)
 {
     if (event->channel == NetChannel::input)
     {
-        net_speed_receive(&hosts->speed.receiver, event->data, event->size, net_seconds());
         return true;
     }
     NetSpeedReport report;
