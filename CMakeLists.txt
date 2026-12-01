@@ -37,26 +37,6 @@ option(MULTITAP_GL_ES2             "ImGui's GL backend for GLES 2 (and GLES 2.0 
 # browser build, web/build.sh: WebGL 2).
 option(MULTITAP_GPU_VULKAN         "Vulkan in the build (OFF: OpenGL ES only, the browser)" ON)
 
-# Where builds are copied so they're easy to find and run, like piccolo's:
-# Linux $XDG_DATA_HOME/piccoletto (default ~/.local/share/piccoletto), macOS
-# ~/Library/Application Support/piccoletto, Windows %USERPROFILE%/piccoletto.
-# Not from sanitizer builds (they need the ASan runtime). Empty = don't copy.
-if(MULTITAP_SANITIZE)
-    set(_programs_base "")
-elseif(WIN32)
-    set(_programs_base "$ENV{USERPROFILE}")
-elseif(APPLE)
-    set(_programs_base "$ENV{HOME}/Library/Application Support")
-elseif(DEFINED ENV{XDG_DATA_HOME} AND IS_ABSOLUTE "$ENV{XDG_DATA_HOME}")
-    set(_programs_base "$ENV{XDG_DATA_HOME}")
-else()
-    set(_programs_base "$ENV{HOME}/.local/share")
-endif()
-set(_piccoletto_dir_default "")
-if(_programs_base)
-    set(_piccoletto_dir_default "${_programs_base}/piccoletto")
-endif()
-set(MULTITAP_PICCOLETTO_DIR "${_piccoletto_dir_default}" CACHE PATH "Copy piccoletto here after building (empty = don't)")
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Debug CACHE STRING "Build type" FORCE)
@@ -151,6 +131,18 @@ add_subdirectory(deps/common/hosts-common)
 add_subdirectory(deps/common/multitap-net)
 add_subdirectory(deps/common/frontends-common)
 add_subdirectory(deps/common/retroui)
+
+# Where builds are copied so they're easy to find and run, like piccolo's
+# (hosts-common's multitap_default_install_dir: Linux
+# $XDG_DATA_HOME/piccoletto, macOS ~/Library/Application Support/piccoletto,
+# Windows %USERPROFILE%/piccoletto; nothing from sanitizer builds). Empty =
+# don't copy. A git worktree doesn't copy unless MULTITAP_COPY_FROM_WORKTREE
+# is on (multitap_install_dir_for_checkout): parallel work would otherwise
+# overwrite the piccoletto being tried. The copy steps use
+# _piccoletto_install, the result of that rule.
+multitap_default_install_dir(_piccoletto_dir_default piccoletto)
+set(MULTITAP_PICCOLETTO_DIR "${_piccoletto_dir_default}" CACHE PATH "Copy piccoletto here after building (empty = don't)")
+multitap_install_dir_for_checkout(_piccoletto_install "${MULTITAP_PICCOLETTO_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}" piccoletto)
 
 # ---------------------------------------------------------------------------
 # piccoletto
@@ -311,7 +303,7 @@ if(EMSCRIPTEN)
         -sFORCE_FILESYSTEM
         $<$<CONFIG:Debug>:-sASSERTIONS=2>)
 elseif(NOT ANDROID)
-    multitap_copy_after_build(piccoletto "${MULTITAP_PICCOLETTO_DIR}")
+    multitap_copy_after_build(piccoletto "${_piccoletto_install}")
 endif()
 
 # Translations (lang/<code>.po) next to the program, in the build folder and
@@ -321,11 +313,11 @@ if(NOT ANDROID AND NOT EMSCRIPTEN)
     add_custom_command(TARGET piccoletto POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/lang" "$<TARGET_FILE_DIR:piccoletto>/lang"
         VERBATIM)
-    if(MULTITAP_PICCOLETTO_DIR)
+    if(_piccoletto_install)
         add_custom_target(copy_piccoletto_lang ALL
-            COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/lang" "${MULTITAP_PICCOLETTO_DIR}/lang"
+            COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/lang" "${_piccoletto_install}/lang"
             DEPENDS piccoletto
-            COMMENT "Copying piccoletto's translations to ${MULTITAP_PICCOLETTO_DIR}/lang"
+            COMMENT "Copying piccoletto's translations to ${_piccoletto_install}/lang"
             VERBATIM)
     endif()
 endif()
@@ -336,8 +328,9 @@ endif()
 # (deps/piccolo-shaders-legacy) in shaders/gl. (Android: build-apk.sh puts
 # them in the APK; the browser embeds shaders/gl, above.)
 if(NOT ANDROID AND NOT EMSCRIPTEN)
-    # cmake/copy_presets.cmake: the folders without the submodules' .git file.
-    set(PICCOLETTO_COPY_PRESETS "${CMAKE_CURRENT_SOURCE_DIR}/cmake/copy_presets.cmake")
+    # hosts-common's copy_presets.cmake (MULTITAP_COPY_PRESETS_SCRIPT, the
+    # same as piccolo's): the folders without the submodules' .git file.
+    set(PICCOLETTO_COPY_PRESETS "${MULTITAP_COPY_PRESETS_SCRIPT}")
     set(PICCOLETTO_PRESETS "${CMAKE_CURRENT_SOURCE_DIR}/deps/piccolo-shaders")
     set(PICCOLETTO_GL_PRESETS "${CMAKE_CURRENT_SOURCE_DIR}/deps/piccolo-shaders-legacy")
     add_custom_command(TARGET piccoletto POST_BUILD
@@ -347,14 +340,14 @@ if(NOT ANDROID AND NOT EMSCRIPTEN)
                 -DDESTINATION=$<TARGET_FILE_DIR:piccoletto>/shaders/gl -P "${PICCOLETTO_COPY_PRESETS}"
         COMMENT "Copying the shader presets next to piccoletto"
         VERBATIM)
-    if(MULTITAP_PICCOLETTO_DIR)
+    if(_piccoletto_install)
         add_custom_target(copy_piccoletto_presets ALL
             COMMAND ${CMAKE_COMMAND} -DSOURCE=${PICCOLETTO_PRESETS}
-                    -DDESTINATION=${MULTITAP_PICCOLETTO_DIR}/shaders/presets -P "${PICCOLETTO_COPY_PRESETS}"
+                    -DDESTINATION=${_piccoletto_install}/shaders/presets -P "${PICCOLETTO_COPY_PRESETS}"
             COMMAND ${CMAKE_COMMAND} -DSOURCE=${PICCOLETTO_GL_PRESETS}
-                    -DDESTINATION=${MULTITAP_PICCOLETTO_DIR}/shaders/gl -P "${PICCOLETTO_COPY_PRESETS}"
+                    -DDESTINATION=${_piccoletto_install}/shaders/gl -P "${PICCOLETTO_COPY_PRESETS}"
             DEPENDS piccoletto
-            COMMENT "Copying the shader presets to ${MULTITAP_PICCOLETTO_DIR}/shaders"
+            COMMENT "Copying the shader presets to ${_piccoletto_install}/shaders"
             VERBATIM)
     endif()
 endif()
