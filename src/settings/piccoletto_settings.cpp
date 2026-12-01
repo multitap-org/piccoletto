@@ -71,7 +71,7 @@ void piccoletto_settings_set_name(PiccolettoSettings* settings, const char* name
 
 void piccoletto_default_name(const char* host_name, char* out, size_t capacity)
 {
-    static const char SUFFIX[] = " (PICCOLETTO)";
+    static const char SUFFIX[] = " (piccoletto)";
     out[0] = '\0';
     size_t suffix = sizeof(SUFFIX) - 1;
     size_t host = 0;
