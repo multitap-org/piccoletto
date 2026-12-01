@@ -134,7 +134,7 @@ bool hosts_link_beacon(const char* text, std::string* beacon)
 // (its DONE), and the listener stops then. A device asking without our code
 // (a LAN request) is refused: piccoletto offers nothing to grant. A device
 // whose user never ticks (never presses DONE, stays connected) would keep
-// PAIR waiting until CANCEL: after PAIR_WAIT_SECONDS it gives up. The
+// PAIR waiting until CANCEL: after NET_PAIR_WAIT_SECONDS it gives up. The
 // device stays paired; what it lets us use comes with the next connection.
 void pairing_code_update(Hosts* hosts, double now)
 {
@@ -154,7 +154,7 @@ void pairing_code_update(Hosts* hosts, double now)
         {
         case NetAccessEventType::paired:
             hosts->code.status = CodeStatus::chosen;
-            hosts->code.deadline = now + PAIR_WAIT_SECONDS;
+            hosts->code.deadline = now + NET_PAIR_WAIT_SECONDS;
             hosts->code.host = event.info.name;
             hosts->code.granted_known = false;
             hosts->code.notice = HOSTS_NO_TEXT;
@@ -365,7 +365,7 @@ int32_t pairing_pick_row(const Hosts* hosts, const PairPick* pick)
 
 // Once a frame while PAIR is open: takes what hosts.pair.status reported since the
 // last one (paired, failed, a code to type, a wrong code), and gives up a step
-// that waited PAIR_WAIT_SECONDS (as piccolo: PAIRING TIMED OUT, the list again).
+// that waited NET_PAIR_WAIT_SECONDS (as piccolo: PAIRING TIMED OUT, the list again).
 PairingFollowed pairing_follow(Pairing* pairing, Hosts* hosts, double now)
 {
     PairingFollowed followed = PairingFollowed::nothing;
@@ -374,9 +374,9 @@ PairingFollowed pairing_follow(Pairing* pairing, Hosts* hosts, double now)
     {
         pairing->since = now;
     }
-    if (waiting && now - pairing->since >= PAIR_WAIT_SECONDS)
+    if (waiting && now - pairing->since >= NET_PAIR_WAIT_SECONDS)
     {
-        SDL_Log("Pairing: nothing for %.0f s: timed out", PAIR_WAIT_SECONDS);
+        SDL_Log("Pairing: nothing for %u s: timed out", static_cast<unsigned>(NET_PAIR_WAIT_SECONDS));
         hosts_cancel(hosts);
         pairing->phase = PairDevicePhase::list;
         pairing->internet = false;

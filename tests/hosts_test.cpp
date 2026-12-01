@@ -720,7 +720,7 @@ static void code_typed_never_ticked(Pump* pump, const std::string& root, const c
         }
     }
     check(hosts->code.status == CodeStatus::chosen && hosts->code.running, "never ticks: typed, waiting for what it grants");
-    check(hosts->code.deadline > now_seconds() + PAIR_WAIT_SECONDS - 60.0, "never ticks: minutes to tick");
+    check(hosts->code.deadline > now_seconds() + NET_PAIR_WAIT_SECONDS - 60.0, "never ticks: minutes to tick");
     for (int32_t i = 0; i < 20; i++)
     {
         pump_once(pump);
@@ -802,14 +802,14 @@ int main(int argc, char** argv)
         check(followed == PairingFollowed::failed && pairing.phase == PairDevicePhase::list, "pairing: a failure goes back to the list");
         followed = pairing_follow(&pairing, hosts, 102.0);
         check(followed == PairingFollowed::nothing, "pairing: ... once");
-        // A step that waits PAIR_WAIT_SECONDS gives up: the list, PAIRING TIMED OUT (n4).
+        // A step that waits NET_PAIR_WAIT_SECONDS gives up: the list, PAIRING TIMED OUT (n4).
         pairing_new_try(&pairing, hosts);
         pairing_start_with_code(&pairing);
         followed = pairing_follow(&pairing, hosts, 200.0);
         check(followed == PairingFollowed::nothing && pairing.since == 200.0, "pairing: the wait starts when typing does");
-        followed = pairing_follow(&pairing, hosts, 200.0 + PAIR_WAIT_SECONDS - 1.0);
+        followed = pairing_follow(&pairing, hosts, 200.0 + NET_PAIR_WAIT_SECONDS - 1.0);
         check(followed == PairingFollowed::nothing && pairing.phase == PairDevicePhase::typing, "pairing: ... still typing before it ends");
-        followed = pairing_follow(&pairing, hosts, 200.0 + PAIR_WAIT_SECONDS);
+        followed = pairing_follow(&pairing, hosts, 200.0 + NET_PAIR_WAIT_SECONDS);
         check(followed == PairingFollowed::failed && pairing.phase == PairDevicePhase::list && pairing.timed_out,
               "pairing: after the wait it gives up, timed out");
         pairing_new_try(&pairing, hosts);

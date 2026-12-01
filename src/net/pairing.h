@@ -50,7 +50,7 @@ struct Pairing
     PairDevicePhase phase = PairDevicePhase::list;
     bool        internet = false;              // typing: ENTER A CODE (else a device on this network)
     double      since    = 0.0;                // typing / checking since (hosts_update's clock; 0 = not stamped yet):
-                                               // PAIR_WAIT_SECONDS later it gives up (PAIRING TIMED OUT)
+                                               // NET_PAIR_WAIT_SECONDS later it gives up (PAIRING TIMED OUT)
     bool        timed_out = false;             // the last try gave up waiting
     std::string name;                          // typing: the device picked ("" = THE OTHER DEVICE)
     bool        has_host = false;              // done: the new host is known (host_key)
