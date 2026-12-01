@@ -100,8 +100,8 @@ msgid "DISCOVER DEVICES"
 msgstr "DISPOSITIVOS ENCONTRADOS"
 
 msgctxt "pair_none_found"
-msgid "NONE FOUND ON THIS NETWORK"
-msgstr "NINGUNO EN ESTA RED"
+msgid "NO LOCAL DEVICES FOUND"
+msgstr "NO HAY DISPOSITIVOS LOCALES"
 
 msgctxt "pair_enter_code"
 msgid "ENTER A CODE"
