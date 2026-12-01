@@ -253,11 +253,11 @@ msgstr "VIBRAR AL PRESIONAR"
 
 msgctxt "value_on"
 msgid "ON"
-msgstr "SÍ"
+msgstr "ACTIVADO"
 
 msgctxt "value_off"
 msgid "OFF"
-msgstr "NO"
+msgstr "DESACTIVADO"
 
 msgctxt "settings_opacity"
 msgid "OVERLAY OPACITY"

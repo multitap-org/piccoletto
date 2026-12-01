@@ -239,6 +239,12 @@ static void draw_bar(HomeScreen* home, const TouchUi* ui, const Localization* st
 }
 
 // No paired host yet: one card that says so, PAIR A DEVICE as its button.
+// Big when `text` fits `width`, else the normal size (a translation may be longer).
+static TouchText fitting_size(const TouchUi* ui, const char* text, float width)
+{
+    return touch_ui_text_width(ui, text, TouchText::big) <= width ? TouchText::big : TouchText::normal;
+}
+
 static NavRequest draw_empty(const TouchUi* ui, const Localization* strings, int32_t found_count, float x, float y, float width,
                              float height)
 {
@@ -246,8 +252,11 @@ static NavRequest draw_empty(const TouchUi* ui, const Localization* strings, int
     touch_ui_rect(ui, x, y, width, height, palette->panel_face);
     float inner_x = x + CARD_PADDING;
     float line = y + CARD_PADDING;
-    touch_ui_text(ui, inner_x, line, piccoletto_text(strings, Str::home_no_devices), palette->text_highlight, TouchText::big);
-    line += touch_ui_text_height(ui, TouchText::big) + 8.0f;
+    float inner_width = width - 2.0f * CARD_PADDING;
+    const char* title = piccoletto_text(strings, Str::home_no_devices);
+    TouchText title_size = fitting_size(ui, title, inner_width);
+    touch_ui_text(ui, inner_x, line, title, palette->text_highlight, title_size);
+    line += touch_ui_text_height(ui, title_size) + 8.0f;
     touch_ui_text(ui, inner_x, line, piccoletto_text(strings, Str::home_pair_one), palette->text_disabled, TouchText::normal);
     line += touch_ui_text_height(ui, TouchText::normal) + 6.0f;
     if (found_count > 0)
@@ -257,8 +266,9 @@ static NavRequest draw_empty(const TouchUi* ui, const Localization* strings, int
         touch_ui_text(ui, inner_x, line, found, palette->text_disabled, TouchText::normal);
     }
     float button_y = y + height - CARD_PADDING - MAIN_BUTTON;
-    if (touch_ui_button(ui, "##empty_pair", inner_x, button_y, width - 2.0f * CARD_PADDING, MAIN_BUTTON, piccoletto_text(strings, Str::pair_mode_device),
-                        TouchButton::primary, TouchText::big))
+    const char* pair = piccoletto_text(strings, Str::pair_mode_device);
+    if (touch_ui_button(ui, "##empty_pair", inner_x, button_y, inner_width, MAIN_BUTTON, pair, TouchButton::primary,
+                        fitting_size(ui, pair, inner_width - 12.0f)))
     {
         return NavRequest::pair;
     }
