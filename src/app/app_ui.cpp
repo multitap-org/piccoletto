@@ -334,6 +334,8 @@ void draw_screen(App* app)
     app->ui.action_lit = real_gamepad_held(&app->input.gamepad, SDL_GAMEPAD_BUTTON_GUIDE);
     app->input.focus = TouchFocus{};
     app->ui.focus = &app->input.focus;
+    // pad_layout_play rebuilds it, but only on a screen whose pad is shown:
+    // any other frame sends nothing held.
     app->input.touch_pad = RetroPad{};
     app->ui.pad = &app->input.touch_pad;
     // REMOTE PLAY: the touch controls hide while a real gamepad is connected (unless shown from the sheet).

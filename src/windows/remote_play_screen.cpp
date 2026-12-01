@@ -66,6 +66,9 @@ static NavRequest draw_pad(const TouchUi* ui, const Localization* strings, const
     }
     if (show_touch)
     {
+        // Played first, then drawn (retroui's order, as piccolo's): what is
+        // held never depends on the drawing.
+        pad_layout_play(ui, frame, layout);
         pad_layout_draw(ui, frame, layout);
         if (layout->menu_pressed)
         {

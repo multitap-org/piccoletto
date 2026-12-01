@@ -21,6 +21,9 @@ static NavRequest draw_pad(const TouchUi* ui, const Localization* strings, const
     {
         return pad_editor_draw(editor, ui, frame, layout) ? NavRequest::edit_done : NavRequest::none;
     }
+    // Played first, then drawn (retroui's order, as piccolo's): what is held
+    // never depends on the drawing.
+    pad_layout_play(ui, frame, layout);
     pad_layout_draw(ui, frame, layout);
     return layout->menu_pressed ? NavRequest::menu : NavRequest::none;
 }
