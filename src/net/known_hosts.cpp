@@ -51,9 +51,12 @@ void write_info(Hosts* hosts, const KnownHost* host)
     std::string section = key_section(host->key);
     if (host->address.port != 0)
     {
-        char address[32];
+        // net_address_to_text writes "a.b.c.d:port" or "[ipv6%scope]:port"
+        // (its ip part alone takes up to 64): keep the two apart. The last
+        // ':' is the port's in both; "[ipv6]" reads back with
+        // net_address_from_text (read_info).
+        char address[96];
         net_address_to_text(host->address, address, sizeof(address));
-        // net_address_to_text writes "a.b.c.d:port": keep the two apart.
         char* colon = std::strrchr(address, ':');
         if (colon != nullptr)
         {

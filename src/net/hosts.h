@@ -415,7 +415,8 @@ bool hosts_streaming(const Hosts* hosts);
 // The pads' status: offline, connecting, or ready with the last ping and loss.
 PadLink hosts_pad_link(const Hosts* hosts);
 
-// "192.168.1.20" or "192.168.1.20:55420" (the default port when there's none).
+// "192.168.1.20", "192.168.1.20:55420", "2001:db8::5", "[2001:db8::5]" or
+// "[2001:db8::5]:55420" (the default port when there's none).
 bool hosts_parse_address(const char* text, NetAddress* address);
 
 // "WRONG CODE" etc., for the screens.

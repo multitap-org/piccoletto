@@ -446,6 +446,49 @@ static NetDeviceInfo device_info(const char* name, NetAppKind kind, NetCaps offe
     return info;
 }
 
+// A second paired device ("GHOST", a key nobody has) joins the phone's device
+// file, with a long global IPv6 address in hosts.cfg: the list reads it back
+// whole (hosts.cfg's round trip), and the host already there stays online
+// through the rebuild. Then GHOST is forgotten (offline: only here).
+static void ghost_host(Pump* pump, const std::string& phone_dir)
+{
+    Hosts* hosts = pump->hosts;
+    KnownHost ghost;
+    std::memset(ghost.key, 0xEE, NET_KEY_SIZE);
+    ghost.name = "GHOST";
+    check(net_address_from_text("2001:db8:1234:5678:9abc:def0:1234:5678", 50123, &ghost.address), "ghost: its address");
+    write_info(hosts, &ghost);
+    std::string trust_path = phone_dir + "/net_devices.cfg";
+    NetTrust trust;
+    net_trust_file_lock();
+    bool loaded = net_trust_load(&trust, trust_path.c_str());
+    net_trust_add(&trust, ghost.key, "GHOST");
+    bool saved = loaded && net_trust_save(&trust, trust_path.c_str());
+    net_trust_file_unlock();
+    check(saved, "ghost: in the phone's device file");
+    double end = now_seconds() + 5.0;
+    while (now_seconds() < end && hosts->known.size() != 2)
+    {
+        pump_once(pump);
+    }
+    int32_t index = -1;
+    for (size_t i = 0; i < hosts->known.size(); i++)
+    {
+        index = std::memcmp(hosts->known[i].key, ghost.key, NET_KEY_SIZE) == 0 ? static_cast<int32_t>(i) : index;
+    }
+    check(hosts->known.size() == 2 && index >= 0, "ghost: in the list");
+    if (index < 0)
+    {
+        return;
+    }
+    check(net_address_equal(hosts->known[static_cast<size_t>(index)].address, ghost.address),
+          "ghost: a long IPv6 address survives hosts.cfg");
+    const KnownHost* other = &hosts->known[index == 0 ? 1u : 0u];
+    check(other->name == "TEST HOST" && other->online, "ghost: the host already listed stays online through the rebuild");
+    hosts_forget(hosts, index);
+    check(hosts->known.size() == 1 && hosts->known[0].name == "TEST HOST", "ghost: forgotten (offline: only here)");
+}
+
 // HOME's refresh left halfway (down measured, up running): no data for the
 // host, neither half nor zero shown as a speed, and hosts.cfg keeps the last
 // completed test. Then the host is let finish its half before the next test.
@@ -707,6 +750,20 @@ int main(int argc, char** argv)
     std::snprintf(typed, sizeof(typed), "127.0.0.1:%u", static_cast<unsigned>(TEST_PORT));
     check(hosts_parse_address(typed, &address) && address.port == TEST_PORT, "typed address with a port");
     check(!hosts_parse_address("127.0.0.1:99999", &address), "a port out of range");
+    check(!hosts_parse_address("127.0.0.1:", &address), "a ':' with no port");
+    // IPv6: in brackets with a port, or without (the default port).
+    {
+        NetAddress v6;
+        NetAddress expected;
+        check(net_address_from_text("2001:db8::5", 1234, &expected) && hosts_parse_address("[2001:db8::5]:1234", &v6) &&
+                  net_address_equal(v6, expected),
+              "IPv6 in brackets with a port");
+        check(hosts_parse_address("2001:db8::5", &v6) && v6.port == NET_DEFAULT_PORT &&
+                  std::memcmp(v6.ip, expected.ip, sizeof(v6.ip)) == 0,
+              "IPv6 without brackets: all address, the default port");
+        check(hosts_parse_address("[::1]", &v6) && v6.port == NET_DEFAULT_PORT, "IPv6 in brackets, no port");
+        check(!hosts_parse_address("[::1]x", &address), "something after the brackets that isn't a port");
+    }
 
     // The host pops its code up; the phone's user types it (pair_lan).
     char code[NET_PAIR_CODE_DIGITS + 1];
@@ -972,6 +1029,9 @@ int main(int argc, char** argv)
         pump_once(&pump);
     }
     check(hosts->link == LinkStatus::idle, "refresh left once done");
+
+    // A second paired device whose last address is a long IPv6 one.
+    ghost_host(&pump, phone_dir);
 
     // FORGET with the host online: it's told and forgets this phone too.
     end = now_seconds() + 5.0;
