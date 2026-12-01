@@ -11,6 +11,7 @@
 #include "quick_menu.h"
 #include "stream_view.h"
 #include "title_bar.h"
+#include "touch_pad.h"
 
 // The line under the picture in portrait (the port LEDs, the host, the latency), retro pixels.
 constexpr float STATUS_HEIGHT = 12.0f;
@@ -102,8 +103,16 @@ NavRequest remote_play_screen_draw(const TouchUi* ui, const Localization* string
     {
         float ph = placement.picture_height;
         float pad_top = ph + STATUS_HEIGHT;
-        touch_ui_rect(ui, 0.0f, 0.0f, width, height, palette->button_face);
-        touch_ui_rect(ui, 0.0f, 0.0f, width, pad_top, palette->panel_dark);
+        if (show_touch || editor->active)
+        {
+            // The space the picture leaves empty: the pad's background (BACKGROUND OPACITY).
+            touch_ui_rect(ui, 0.0f, 0.0f, width, height, touch_pad_background_color(palette, layout->look));
+        }
+        else
+        {
+            touch_ui_rect(ui, 0.0f, 0.0f, width, height, palette->button_face);
+            touch_ui_rect(ui, 0.0f, 0.0f, width, pad_top, palette->panel_dark);
+        }
         draw_picture(ui, strings, stream, 0.0f, 0.0f, width, ph);
         float status_y = ph + 2.0f;
         float leds = title_bar_port_leds(ui, 4.0f, status_y, port);
@@ -126,6 +135,11 @@ NavRequest remote_play_screen_draw(const TouchUi* ui, const Localization* string
     float pw = 0.0f;
     float ph = 0.0f;
     fit_picture(stream->aspect, 0.0f, 0.0f, width, height, &px, &py, &pw, &ph);
+    if (show_touch || editor->active)
+    {
+        // Around the picture: the pad's background (BACKGROUND OPACITY).
+        touch_ui_rect(ui, 0.0f, 0.0f, width, height, touch_pad_background_color(palette, layout->look));
+    }
     draw_picture(ui, strings, stream, px, py, pw, ph);
     NavRequest icons = editor->active ? NavRequest::none : draw_overlay_controls(ui, strings, port, link);
     NavRequest pad = draw_pad(ui, strings, &placement.frame, layout, editor, hotkeys, show_touch);

@@ -103,6 +103,32 @@ static const char* get_either(const SettingsFile* file, const char* key, const c
     return value != nullptr ? value : settings_file_get(file, "", old_key);
 }
 
+// The old OVERLAY OPACITY's default, percent (before the four opacities).
+constexpr int32_t OLD_OPACITY_DEFAULT = 60;
+
+// A percent 0..100 at `key`, if there and valid.
+static void read_percent(const SettingsFile* file, const char* key, int32_t* out)
+{
+    const char* text = settings_file_get(file, "", key);
+    if (text == nullptr)
+    {
+        return;
+    }
+    char* end = nullptr;
+    long value = std::strtol(text, &end, 10);
+    if (end != text && value >= 0 && value <= 100)
+    {
+        *out = static_cast<int32_t>(value);
+    }
+}
+
+static void write_percent(SettingsFile* file, const char* key, int32_t value)
+{
+    char text[16];
+    std::snprintf(text, sizeof(text), "%d", static_cast<int>(value));
+    settings_file_set(file, "", key, text);
+}
+
 static const char* shader_key(bool gl)
 {
     return gl ? "remote_play_shader_gl" : "remote_play_shader";
@@ -136,13 +162,36 @@ void piccoletto_settings_load(PiccolettoSettings* settings, const SettingsFile* 
         find_key(settings_file_get(file, "", "language"), LANGUAGE_KEYS, static_cast<int32_t>(AppLanguage::count), 0));
     const char* vibrate = get_either(file, "touch_pad_vibrate", "vibrate");
     settings->vibrate = vibrate == nullptr || std::strcmp(vibrate, "false") != 0;
-    const char* percent = settings_file_get(file, "", "touch_pad_opacity");   // a percent, as piccolo's
-    const char* opacity = settings_file_get(file, "", "overlay_opacity");     // before: 0..1
-    float value = percent != nullptr ? std::strtof(percent, nullptr) / 100.0f
-                  : (opacity != nullptr ? std::strtof(opacity, nullptr) : settings->overlay_opacity);
-    if (std::isfinite(value) && value >= 0.1f && value <= 1.0f)
+    read_percent(file, "touch_pad_opacity", &settings->pad_fill);
+    read_percent(file, "touch_pad_border_opacity", &settings->pad_border);
+    read_percent(file, "touch_pad_label_opacity", &settings->pad_labels);
+    read_percent(file, "touch_pad_background_opacity", &settings->pad_background);
+    const char* look_set = settings_file_get(file, "", "touch_pad_look_set");
+    const char* old_opacity = settings_file_get(file, "", "overlay_opacity");   // before 2026-11-30: 0..1
+    if (look_set != nullptr)
     {
-        settings->overlay_opacity = value;
+        settings->pad_look_set = std::strcmp(look_set, "true") == 0;
+    }
+    else
+    {
+        // A file from before the four (piccoletto's one OVERLAY OPACITY, 10..100,
+        // always saved): a value the user changed keeps working as FILL and
+        // wins; the old default (60) was no choice, so the theme's levels follow.
+        int32_t old = OLD_OPACITY_DEFAULT;
+        if (settings_file_get(file, "", "touch_pad_opacity") != nullptr)
+        {
+            read_percent(file, "touch_pad_opacity", &old);
+        }
+        else if (old_opacity != nullptr)
+        {
+            float value = std::strtof(old_opacity, nullptr);
+            if (std::isfinite(value) && value >= 0.0f && value <= 1.0f)
+            {
+                old = static_cast<int32_t>(std::lround(value * 100.0f));
+            }
+        }
+        settings->pad_look_set = old != OLD_OPACITY_DEFAULT;
+        settings->pad_fill = settings->pad_look_set ? old : PiccolettoSettings{}.pad_fill;
     }
     const char* beacon = settings_file_get(file, "", "net_beacon");
     if (beacon != nullptr)
@@ -162,9 +211,11 @@ void piccoletto_settings_save(const PiccolettoSettings* settings, SettingsFile* 
     settings_file_set(file, "", "ui_theme", retro_ui_theme_key(settings->theme));
     settings_file_set(file, "", "language", LANGUAGE_KEYS[static_cast<int32_t>(settings->language)]);
     settings_file_set(file, "", "touch_pad_vibrate", settings->vibrate ? "true" : "false");
-    char value[16];
-    std::snprintf(value, sizeof(value), "%d", static_cast<int>(std::lround(settings->overlay_opacity * 100.0f)));
-    settings_file_set(file, "", "touch_pad_opacity", value);
+    write_percent(file, "touch_pad_opacity", settings->pad_fill);
+    write_percent(file, "touch_pad_border_opacity", settings->pad_border);
+    write_percent(file, "touch_pad_label_opacity", settings->pad_labels);
+    write_percent(file, "touch_pad_background_opacity", settings->pad_background);
+    settings_file_set(file, "", "touch_pad_look_set", settings->pad_look_set ? "true" : "false");
     settings_file_set(file, "", "net_beacon", settings->beacon);
     const char* const OLD_KEYS[] = {"theme", "vibrate", "overlay_opacity"};   // (before 2026-11-30)
     for (size_t i = 0; i < sizeof(OLD_KEYS) / sizeof(OLD_KEYS[0]); i++)

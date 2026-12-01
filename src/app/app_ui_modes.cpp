@@ -129,6 +129,7 @@ void go_to(App* app, Screen screen)
     if (app->screens.touch_pad.editor.active)
     {
         touch_pad_edit_end(&app->screens.touch_pad);   // leaving while editing keeps what was done so far
+        save_settings(app);   // (and its opacities)
     }
     if (screen == Screen::pair)
     {
@@ -227,6 +228,7 @@ void handle_action(App* app, NavRequest action)
             break;
         case NavRequest::edit_done:
             touch_pad_edit_end(&app->screens.touch_pad);
+            save_settings(app);   // EDIT LAYOUT's opacities are settings
             break;
         case NavRequest::measure:
             hosts_measure(&app->hosts, app->screens.home.selected);

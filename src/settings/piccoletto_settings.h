@@ -38,7 +38,18 @@ struct PiccolettoSettings
     RetroUiTheme  theme           = RetroUiTheme::blue;
     AppLanguage   language        = AppLanguage::automatic;   // the screens' words (piccoletto_text.h)
     bool          vibrate         = true;                     // a short buzz on every press
-    float         overlay_opacity = 0.6f;                     // overlays' default; adjustable while streaming
+    // The touch pad's opacities, percent 0..100 in steps of 5, piccolo's
+    // (touch_pad_opacity / _border / _label / _background_opacity): its faces,
+    // outlines, labels, and the theme's pad_background over the space the
+    // picture leaves empty. The same in every layout (EDIT LAYOUT's FILL /
+    // BORDER / LABELS / BACKGROUND). pad_look_set (touch_pad_look_set) false:
+    // they follow the theme's levels (the app copies them in); true (changed
+    // in SETTINGS or EDIT LAYOUT): they win for every theme.
+    int32_t       pad_fill        = 20;
+    int32_t       pad_border      = 50;
+    int32_t       pad_labels      = 70;
+    int32_t       pad_background  = 100;
+    bool          pad_look_set    = false;
     StreamPacing  pacing          = StreamPacing::balanced;   // REMOTE PLAY's latency against smoothness
     char          beacon[BEACON_NAME_SIZE] = "";               // BEACON SERVER: "" = the default (piccolo's net_beacon)
     int32_t       shader          = 0;                        // REMOTE PLAY's shader (shader_presets.h; 0 = none)
@@ -57,6 +68,8 @@ struct SettingsChange
 // `name` as this phone's, cut to the field at a character boundary (a
 // multibyte UTF-8 character is never left in half).
 void piccoletto_settings_set_name(PiccolettoSettings* settings, const char* name);
+
+constexpr int32_t PAD_OPACITY_STEP = 5;   // SETTINGS' - / + (piccolo's step)
 
 // What a pacing sets while REMOTE PLAY is open (app_stream.cpp applies it).
 struct StreamPacingPlan

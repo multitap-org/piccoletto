@@ -275,9 +275,21 @@ msgctxt "value_off"
 msgid "OFF"
 msgstr "DESACTIVADO"
 
-msgctxt "settings_opacity"
-msgid "OVERLAY OPACITY"
-msgstr "OPACIDAD DE LOS CONTROLES"
+msgctxt "settings_pad_fill"
+msgid "FILL OPACITY"
+msgstr "OPACIDAD DEL RELLENO"
+
+msgctxt "settings_pad_border"
+msgid "BORDER OPACITY"
+msgstr "OPACIDAD DEL BORDE"
+
+msgctxt "settings_pad_labels"
+msgid "LABEL OPACITY"
+msgstr "OPACIDAD DE LOS TEXTOS"
+
+msgctxt "settings_pad_background"
+msgid "BACKGROUND OPACITY"
+msgstr "OPACIDAD DEL FONDO"
 
 msgctxt "settings_pacing"
 msgid "REMOTE PLAY PACING"

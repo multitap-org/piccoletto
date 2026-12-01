@@ -9,6 +9,7 @@
 #include "pixel_font_imgui.h"
 #include "quick_menu.h"
 #include "title_bar.h"
+#include "touch_pad.h"
 
 // The pad's layout (or its editor, while editing).
 static NavRequest draw_pad(const TouchUi* ui, const Localization* strings, const PadFrame* frame, PadLayout* layout, PadEditor* editor,
@@ -39,7 +40,8 @@ NavRequest gamepad_screen_draw(const TouchUi* ui, const Localization* strings, i
     {
         PadLayout* layout = pad_layouts_get(layouts, PadLayoutId::gamepad_portrait);
         PadFrame frame = pad_frame_fit(ui, layout->width, layout->height);
-        pad_block(ui, &frame, 16, 196, 358, 632, palette->button_face);
+        // No picture here: the whole screen is the pad's background (BACKGROUND OPACITY).
+        touch_ui_rect(ui, 0.0f, 0.0f, touch_ui_width(ui), touch_ui_height(ui), touch_pad_background_color(palette, layout->look));
         if (!editor->active)
         {
             // No title bar: the quick menu's arrow (the host is in the menu).
@@ -53,9 +55,9 @@ NavRequest gamepad_screen_draw(const TouchUi* ui, const Localization* strings, i
         return pad != NavRequest::none ? pad : action;
     }
 
-    // Landscape: the pad's body is the whole screen, the layout as big as it fits.
-    touch_ui_rect(ui, 0.0f, 0.0f, touch_ui_width(ui), touch_ui_height(ui), palette->button_face);
+    // Landscape: the pad's background is the whole screen, the layout as big as it fits.
     PadLayout* layout = pad_layouts_get(layouts, PadLayoutId::gamepad_landscape);
+    touch_ui_rect(ui, 0.0f, 0.0f, touch_ui_width(ui), touch_ui_height(ui), touch_pad_background_color(palette, layout->look));
     PadFrame frame = pad_frame_fit_bottom(ui, layout->width, layout->height);
     if (!editor->active)
     {

@@ -1,7 +1,7 @@
 #pragma once
 
 // SETTINGS (HOME's ☰ > MENU): this phone's name, theme, language, vibrate on
-// press, the overlays' default opacity, REMOTE PLAY's shader and pacing, the
+// press, the touch pad's four opacities, REMOTE PLAY's shader and pacing, the
 // paired hosts (FORGET), about. One column under a fixed header; drag to
 // scroll when it doesn't fit.
 

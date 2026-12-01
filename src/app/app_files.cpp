@@ -6,6 +6,7 @@
 
 #include "platform.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -200,8 +201,39 @@ static void apply_language(App* app)
     SDL_Log("Language: %s", app_language_key(language));
 }
 
+// The touch pad's opacities: EDIT LAYOUT's sliders first (they win from
+// then on, as piccolo's), else the theme's levels while none was set (the
+// settings show them), then to the pad.
+static void apply_pad_look(App* app)
+{
+    PiccolettoSettings* settings = &app->settings;
+    TouchPad* pad = &app->screens.touch_pad;
+    if (pad->editor.look_changed)
+    {
+        pad->editor.look_changed = false;
+        settings->pad_fill = static_cast<int32_t>(std::lround(pad->look.fill * 100.0f));
+        settings->pad_border = static_cast<int32_t>(std::lround(pad->look.border * 100.0f));
+        settings->pad_labels = static_cast<int32_t>(std::lround(pad->look.labels * 100.0f));
+        settings->pad_background = static_cast<int32_t>(std::lround(pad->look.background * 100.0f));
+        settings->pad_look_set = true;   // (saved when EDIT LAYOUT ends)
+    }
+    if (!settings->pad_look_set)
+    {
+        settings->pad_fill = static_cast<int32_t>(app->ui.palette.pad_fill);
+        settings->pad_border = static_cast<int32_t>(app->ui.palette.pad_border_opacity);
+        settings->pad_labels = static_cast<int32_t>(app->ui.palette.pad_labels);
+        settings->pad_background = static_cast<int32_t>(app->ui.palette.pad_background_opacity);
+    }
+    PadLook look;
+    look.fill = static_cast<float>(settings->pad_fill) / 100.0f;
+    look.border = static_cast<float>(settings->pad_border) / 100.0f;
+    look.labels = static_cast<float>(settings->pad_labels) / 100.0f;
+    look.background = static_cast<float>(settings->pad_background) / 100.0f;
+    touch_pad_set_look(pad, &look);
+}
+
 // What follows the settings every frame: the words, the theme, and the
-// overlays' opacity where EDIT LAYOUT didn't set one.
+// touch pad's opacities.
 void apply_settings(App* app)
 {
     apply_language(app);
@@ -210,5 +242,5 @@ void apply_settings(App* app)
     // The gamepad's focus (ImGui draws it around the button) in the theme's highlight.
     uint32_t focus = app->ui.palette.highlight;
     ImGui::GetStyle().Colors[ImGuiCol_NavCursor] = retro_ui_color_vec4(focus | 0xFF000000u);
-    touch_pad_set_opacity(&app->screens.touch_pad, app->settings.overlay_opacity);
+    apply_pad_look(app);
 }

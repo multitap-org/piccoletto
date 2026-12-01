@@ -179,18 +179,30 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
     }
     y += CONTROL + ROW_GAP;
 
-    y = label(ui, x, y, piccoletto_text(strings, Str::settings_opacity));
-    char percent[16];
-    std::snprintf(percent, sizeof(percent), "%d%%", static_cast<int>(std::lround(settings->overlay_opacity * 100.0f)));
-    const char* opacity_steps[3] = {"-", percent, "+"};
-    int32_t opacity = touch_ui_choices(ui, "##opacity", opacity_steps, 3, 1, x, y, column, CONTROL);
-    if (opacity == 0 || opacity == 2)
+    // The touch pad's four opacities (piccolo's INPUT > ON-SCREEN GAMEPAD):
+    // the theme's until one is changed here or in EDIT LAYOUT.
+    static const Str OPACITY_LABELS[4] = {Str::settings_pad_fill, Str::settings_pad_border, Str::settings_pad_labels,
+                                          Str::settings_pad_background};
+    const int32_t* current[4] = {&settings->pad_fill, &settings->pad_border, &settings->pad_labels, &settings->pad_background};
+    int32_t* next[4] = {&change->next.pad_fill, &change->next.pad_border, &change->next.pad_labels, &change->next.pad_background};
+    for (int32_t i = 0; i < 4; i++)
     {
-        float next = settings->overlay_opacity + (opacity == 0 ? -0.1f : 0.1f);
-        change->next.overlay_opacity = next < 0.1f ? 0.1f : (next > 1.0f ? 1.0f : next);
-        change->changed = true;
+        y = label(ui, x, y, piccoletto_text(strings, OPACITY_LABELS[i]));
+        char percent[16];
+        std::snprintf(percent, sizeof(percent), "%d%%", static_cast<int>(*current[i]));
+        const char* opacity_steps[3] = {"-", percent, "+"};
+        char id[24];
+        std::snprintf(id, sizeof(id), "##opacity%d", static_cast<int>(i));
+        int32_t opacity = touch_ui_choices(ui, id, opacity_steps, 3, 1, x, y, column, CONTROL);
+        if (opacity == 0 || opacity == 2)
+        {
+            int32_t value = *current[i] + (opacity == 0 ? -PAD_OPACITY_STEP : PAD_OPACITY_STEP);
+            *next[i] = value < 0 ? 0 : (value > 100 ? 100 : value);
+            change->next.pad_look_set = true;   // from now on these win for every theme
+            change->changed = true;
+        }
+        y += CONTROL + ROW_GAP;
     }
-    y += CONTROL + ROW_GAP;
 
     y = label(ui, x, y, piccoletto_text(strings, Str::settings_pacing));
     const char* pacings[3] = {piccoletto_text(strings, Str::pacing_latency), piccoletto_text(strings, Str::pacing_balanced),

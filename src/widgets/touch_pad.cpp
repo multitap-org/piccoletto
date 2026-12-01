@@ -63,12 +63,29 @@ void touch_pad_edit_end(TouchPad* pad)
     touch_pad_save(pad);
 }
 
-// The overlays' opacity where EDIT LAYOUT didn't set one (SETTINGS' OVERLAY OPACITY).
-void touch_pad_set_opacity(TouchPad* pad, float opacity)
+// The opacities (SETTINGS' FILL / BORDER / LABEL / BACKGROUND OPACITY) for
+// every layout, upright or sideways, as piccolo's onscreen_pad: retroui's
+// PadLook, the theme's pad colors at these levels. EDIT LAYOUT's sliders
+// change pad->look (editor.look_changed says so; the app keeps it).
+void touch_pad_set_look(TouchPad* pad, const PadLook* look)
 {
-    PadLayoutId overlays[2] = {PadLayoutId::remote_overlay_portrait, PadLayoutId::remote_overlay_landscape};
-    for (int32_t i = 0; i < 2; i++)
+    pad->look = *look;
+    pad->editor.look = &pad->look;
+    for (int32_t i = 0; i < PAD_LAYOUT_COUNT; i++)
     {
-        pad_layout_set_default_alpha(pad_layouts_get(&pad->layouts, overlays[i]), opacity);
+        pad->layouts.layouts[i].look = &pad->look;
     }
+}
+
+// The space the picture leaves empty while the pad shows: the theme's
+// pad_background at the look's BACKGROUND opacity over black (piccolo's
+// draw_empty_space).
+uint32_t touch_pad_background_color(const RetroUiPalette* palette, const PadLook* look)
+{
+    uint32_t background = palette->pad_background;
+    float alpha = look != nullptr ? look->background : PadLook{}.background;
+    uint32_t red = static_cast<uint32_t>(static_cast<float>((background >> 16) & 0xFFu) * alpha + 0.5f);
+    uint32_t green = static_cast<uint32_t>(static_cast<float>((background >> 8) & 0xFFu) * alpha + 0.5f);
+    uint32_t blue = static_cast<uint32_t>(static_cast<float>(background & 0xFFu) * alpha + 0.5f);
+    return 0xFF000000u | (red << 16) | (green << 8) | blue;
 }

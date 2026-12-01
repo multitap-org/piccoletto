@@ -19,10 +19,12 @@ struct TouchPad
     SettingsFile file;                 // touch_layouts.cfg
     std::string  path;                 // "" = nothing is saved
     bool         unreadable = false;   // the file is there but could not be read: never saved over
+    PadLook      look;                 // the opacities, every layout's (and EDIT LAYOUT's sliders')
 };
 
 void touch_pad_init(TouchPad* pad);
 void touch_pad_load(TouchPad* pad, const char* settings_folder);
 void touch_pad_save(TouchPad* pad);
 void touch_pad_edit_end(TouchPad* pad);
-void touch_pad_set_opacity(TouchPad* pad, float opacity);
+void touch_pad_set_look(TouchPad* pad, const PadLook* look);
+uint32_t touch_pad_background_color(const RetroUiPalette* palette, const PadLook* look);

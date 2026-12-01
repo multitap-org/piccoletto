@@ -70,8 +70,8 @@ int main()
         PiccolettoSettings old_settings;
         piccoletto_settings_load(&old_settings, &old_file);
         check(old_settings.theme == RetroUiTheme::zsnes && !old_settings.vibrate &&
-                  std::fabs(old_settings.overlay_opacity - 0.3f) < 0.001f && old_settings.language == AppLanguage::spanish,
-              "old keys: read");
+                  old_settings.pad_fill == 30 && old_settings.pad_look_set && old_settings.language == AppLanguage::spanish,
+              "old keys: read (a changed OVERLAY OPACITY is FILL OPACITY, set)");
         piccoletto_settings_save(&old_settings, &old_file);
         const char* theme = settings_file_get(&old_file, "", "ui_theme");
         const char* opacity = settings_file_get(&old_file, "", "touch_pad_opacity");
@@ -85,6 +85,49 @@ int main()
         SettingsFile empty;
         piccoletto_settings_load(&fresh, &empty);
         check(fresh.language == AppLanguage::automatic && fresh.beacon[0] == '\0', "defaults: language AUTO, the default beacon");
+        check(fresh.pad_fill == 20 && fresh.pad_border == 50 && fresh.pad_labels == 70 && fresh.pad_background == 100 &&
+                  !fresh.pad_look_set,
+              "defaults: piccolo's four opacities, following the theme");
+    }
+
+    // The four opacities (piccolo's keys) and touch_pad_look_set go round
+    // trip; a file from before the four keeps a changed opacity as FILL, and
+    // its old default (60, always saved) follows the theme.
+    {
+        PiccolettoSettings set;
+        set.pad_fill = 35;
+        set.pad_border = 0;
+        set.pad_labels = 100;
+        set.pad_background = 55;
+        set.pad_look_set = true;
+        SettingsFile file;
+        piccoletto_settings_save(&set, &file);
+        const char* border = settings_file_get(&file, "", "touch_pad_border_opacity");
+        const char* labels = settings_file_get(&file, "", "touch_pad_label_opacity");
+        const char* background = settings_file_get(&file, "", "touch_pad_background_opacity");
+        const char* look_set = settings_file_get(&file, "", "touch_pad_look_set");
+        check(border != nullptr && std::strcmp(border, "0") == 0 && labels != nullptr && std::strcmp(labels, "100") == 0 &&
+                  background != nullptr && std::strcmp(background, "55") == 0 && look_set != nullptr &&
+                  std::strcmp(look_set, "true") == 0,
+              "opacities: saved under piccolo's keys");
+        PiccolettoSettings read;
+        piccoletto_settings_load(&read, &file);
+        check(read.pad_fill == 35 && read.pad_border == 0 && read.pad_labels == 100 && read.pad_background == 55 && read.pad_look_set,
+              "opacities: read back");
+
+        SettingsFile before;
+        settings_file_set(&before, "", "touch_pad_opacity", "60");
+        PiccolettoSettings untouched;
+        piccoletto_settings_load(&untouched, &before);
+        check(!untouched.pad_look_set && untouched.pad_fill == 20, "opacities: the old default follows the theme");
+        settings_file_set(&before, "", "touch_pad_opacity", "40");
+        PiccolettoSettings changed;
+        piccoletto_settings_load(&changed, &before);
+        check(changed.pad_look_set && changed.pad_fill == 40, "opacities: a changed old value keeps working as FILL");
+        settings_file_set(&before, "", "touch_pad_opacity", "150");
+        PiccolettoSettings bad;
+        piccoletto_settings_load(&bad, &before);
+        check(bad.pad_fill == 20 && !bad.pad_look_set, "opacities: out of 0..100 is ignored");
     }
 
     // The pacing: LATENCY is one frame in flight and a late start, SMOOTH a
