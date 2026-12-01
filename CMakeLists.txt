@@ -330,5 +330,6 @@ if(MULTITAP_BUILD_TESTS AND NOT EMSCRIPTEN AND CMAKE_SYSTEM_NAME STREQUAL "Linux
     add_test(NAME piccoletto_hosts COMMAND piccoletto_hosts_test "${HOSTS_TEST_SCRATCH}")
     set_tests_properties(piccoletto_hosts PROPERTIES
                          FIXTURES_REQUIRED hosts_scratch
+                         TIMEOUT 300   # about a minute when well; a hang must not hold CI
                          FAIL_REGULAR_EXPRESSION "ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
 endif()
