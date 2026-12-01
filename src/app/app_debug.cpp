@@ -31,8 +31,10 @@ static const DebugPreview PREVIEWS[] = {
     {"pair-no-network", "PAIR: NETWORK ERROR"},
     {"gamepad", "GAMEPAD"},
     {"devices", "GAMEPAD: DEVICES"},
+    {"gamepad-menu", "GAMEPAD: QUICK MENU"},
     {"remote_play", "REMOTE PLAY"},
     {"remote_play-watching", "REMOTE PLAY: WATCHING"},
+    {"remote_play-menu", "REMOTE PLAY: QUICK MENU"},
     {"settings", "SETTINGS"},
     {"settings-themes", "SETTINGS: THEME'S LIST"},
     {"files-unreadable", "SETTINGS COULD NOT BE READ"},
@@ -60,14 +62,14 @@ void debug_preview_clear(App* app)
 }
 
 // Sets `app` up for the preview `name` (--screen's names) and says which
-// screen shows it and whether DEVICES opens over it. False for no such name.
-bool debug_preview_setup(App* app, const char* name, Screen* screen, bool* open_devices)
+// screen shows it and what opens over it. False for no such name.
+bool debug_preview_setup(App* app, const char* name, Screen* screen, PreviewOverlay* overlay)
 {
     static const char* const PAIR_EXAMPLES[] = {"pair-typing", "pair-code", "pair-paired", "pair-timed-out", "pair-too-many",
                                                 "pair-not-known", "pair-no-network"};
     static const char* const SCREEN_NAMES[] = {"home", "pair", "gamepad", "remote_play", "settings"};
     static const Screen SCREENS[] = {Screen::home, Screen::pair, Screen::gamepad, Screen::remote_play, Screen::settings};
-    *open_devices = false;
+    *overlay = PreviewOverlay::none;
     for (int32_t i = 0; i < 5; i++)
     {
         if (std::strcmp(name, SCREEN_NAMES[i]) == 0)
@@ -100,8 +102,16 @@ bool debug_preview_setup(App* app, const char* name, Screen* screen, bool* open_
     {
         // DEVICES over GAMEPAD, with an example list (no host needed).
         app->testing = true;
-        *open_devices = true;
+        *overlay = PreviewOverlay::devices;
         *screen = Screen::gamepad;
+        return true;
+    }
+    if (std::strcmp(name, "gamepad-menu") == 0 || std::strcmp(name, "remote_play-menu") == 0)
+    {
+        // The quick menu over the pads (no host needed).
+        app->testing = true;
+        *overlay = PreviewOverlay::quick_menu;
+        *screen = std::strcmp(name, "gamepad-menu") == 0 ? Screen::gamepad : Screen::remote_play;
         return true;
     }
     if (std::strcmp(name, "home-menu") == 0)
@@ -140,14 +150,24 @@ void debug_preview_open(App* app, int32_t index)
     }
     debug_preview_clear(app);
     Screen screen = Screen::home;
-    bool open_devices = false;
-    if (!debug_preview_setup(app, PREVIEWS[index].name, &screen, &open_devices))
+    PreviewOverlay overlay = PreviewOverlay::none;
+    if (!debug_preview_setup(app, PREVIEWS[index].name, &screen, &overlay))
     {
         return;
     }
     SDL_Log("DEBUG: %s", PREVIEWS[index].label);
     go_to(app, screen);
-    app->overlays.devices_open = open_devices;
+    debug_preview_open_overlay(app, overlay);
+}
+
+// After going to the preview's screen (which closes what was over the last one).
+void debug_preview_open_overlay(App* app, PreviewOverlay overlay)
+{
+    app->overlays.devices_open = overlay == PreviewOverlay::devices;
+    if (overlay == PreviewOverlay::quick_menu)
+    {
+        open_menu(app);
+    }
 }
 
 NavRequest draw_debug(App* app, int32_t* picked)

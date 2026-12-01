@@ -12,6 +12,7 @@
 
 #include "localization.h"
 #include "screens.h"
+#include "touch_sidebar.h"
 #include "touch_ui.h"
 
 // What the host granted this phone when it was paired (decided on the host's
@@ -40,6 +41,8 @@ struct HomeScreen
     int32_t selected     = 0;       // the host on the big card
     bool    sidebar_open = false;   // the other hosts' sidebar
     bool    menu_open    = false;   // ☰'s MENU sidebar
+    TouchSidebar menu_sidebar = {};    // ... sliding in (piccolo's widths)
+    bool    menu_was_shown = false;     // it was drawn last frame (app_ui.cpp): it slides in when it first is
 };
 
 // Draws HOME between touch_ui_begin_screen / end. Returns what was tapped
@@ -54,6 +57,7 @@ void home_sidebar_draw(HomeScreen* home, const TouchUi* ui, const Localization* 
 
 // ☰'s MENU sidebar, in its own overlay window over HOME, while
 // home->menu_open (piccolo's phone HOME, one level): SETTINGS, PAIR A
-// DEVICE, DEBUG. A pick closes it and comes back as a NavRequest; › and a
+// DEVICE, DEBUG. retroui's touch_sidebar: it opens and ends its own window
+// and slides in from home->menu_sidebar's touch_sidebar_open. A pick closes it and comes back as a NavRequest; › and a
 // tap outside close it.
-NavRequest home_menu_draw(HomeScreen* home, const TouchUi* ui, const Localization* strings);
+NavRequest home_menu_draw(HomeScreen* home, const TouchUi* ui, const Localization* strings, uint64_t now_ms);

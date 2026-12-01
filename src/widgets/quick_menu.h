@@ -6,8 +6,11 @@
 // sheet: the host, switch to the other mode, REMOTE PLAY's SHADER and PACING,
 // PAUSE / RESUME (the host's PAUSE, REMOTE PLAY granted), EDIT LAYOUT, DEVICES
 // (SETTINGS granted), SHOW / HIDE TOUCH CONTROLS (a real gamepad in REMOTE PLAY),
-// ROTATE, LEAVE. The screen behind is dimmed a
-// little and takes no taps; a tap outside, the › or B closes it.
+// ROTATE, LEAVE. It is retroui's touch_sidebar with piccolo's look (its ☰
+// sidebar on the phone HOME): the header MENU and ›, then a list a finger
+// drags to scroll (touch_list), the host with its online lamp first. The
+// screen behind is dimmed and takes no taps; a tap outside, the › or B
+// closes it.
 //
 // Opened by the see-through arrow at the top right (quick_menu_arrow, drawn
 // by the pads instead of the title bar) or by holding START on a gamepad
@@ -19,12 +22,17 @@
 #include "localization.h"
 #include "piccoletto_settings.h"
 #include "screens.h"
+#include "touch_list.h"
+#include "touch_sidebar.h"
 #include "touch_ui.h"
 
 struct QuickMenu
 {
-    uint64_t opened_ms = 0;          // when it was opened: it slides in from then (retro_ui_ease_out)
-    bool  settings_changed = false;  // SHADER or PACING changed: save them when it closes
+    // Its own widths (Andrés): half the screen in landscape, nearly all of it in portrait.
+    TouchSidebar sidebar = {.share_portrait = 0.9f, .share_landscape = 0.5f};
+    TouchDrag drag = {};
+    float scroll = 0.0f;               // the list's, retro pixels
+    bool  settings_changed = false;    // SHADER or PACING changed: save them when it closes
 };
 
 // GO HEADLESS's item (REMOTE PLAY while streaming).
@@ -49,10 +57,10 @@ struct QuickMenuState
     bool        paused = false;              // ... and a player paused it (it reads RESUME)
 };
 
-// Starts it sliding in from the right.
+// Starts it sliding in from the right, its list at the top.
 void quick_menu_open(QuickMenu* menu);
 
-// Draws it (in its own overlay window). SHADER and PACING go in *change
+// Draws it (it opens and ends its own overlay window). SHADER and PACING go in *change
 // (the app sets them after the frame). Returns what was picked; NavRequest::menu = close it.
 NavRequest quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const Localization* strings, const QuickMenuState* input,
                            const PiccolettoSettings* settings, SettingsChange* change);

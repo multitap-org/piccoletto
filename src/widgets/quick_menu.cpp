@@ -8,27 +8,20 @@
 
 #include <SDL3/SDL_timer.h>
 
-#include "imgui.h"
-
 #include "piccoletto_text.h"
 #include "pixel_font_imgui.h"
 #include "shader_presets.h"
 
-// Of the screen's width (Andrés): half in landscape, nearly all of it in portrait.
-constexpr float MENU_SHARE_LANDSCAPE = 0.5f;
-constexpr float MENU_SHARE_PORTRAIT  = 0.9f;
-// Retro pixels (2 dp each on a phone).
-constexpr float MENU_PADDING   = 7.0f;
-constexpr float MENU_GAP       = 4.0f;
-constexpr float ROW_LANDSCAPE  = 17.0f;    // 34 dp: the landscape screen is only 195 tall
-constexpr float ROW_PORTRAIT   = 22.0f;    // 44 dp
+// Retro pixels (2 dp each on a phone), piccolo's sidebar's.
+constexpr float MENU_MARGIN    = 8.0f;     // the list from the panel's edges
+constexpr float ROW            = TOUCH_ROW_ONE_LINE;
+constexpr float ROW_GAP        = TOUCH_UI_GAP;
+constexpr float SECTION_GAP    = 8.0f;     // above the list, around the picture's controls
 constexpr float LABEL_HEIGHT   = 8.0f;
-constexpr uint64_t SLIDE_MS    = 120;
 
 constexpr float    ARROW_SIZE   = 22.0f;   // 44 dp
 constexpr float    ARROW_MARGIN = 4.0f;
 constexpr uint32_t ARROW_FACE   = 0x73101828u;   // see-through over the game
-constexpr uint32_t DIM          = 0x59000000u;   // over the screen behind (35%)
 
 const char* nav_request_name(NavRequest action)
 {
@@ -57,7 +50,9 @@ const char* nav_request_name(NavRequest action)
 
 void quick_menu_open(QuickMenu* menu)
 {
-    menu->opened_ms = SDL_GetTicks();
+    touch_sidebar_open(&menu->sidebar, SDL_GetTicks());
+    menu->scroll = 0.0f;
+    menu->drag = TouchDrag{};
 }
 
 bool quick_menu_arrow(const TouchUi* ui)
@@ -75,59 +70,78 @@ static float label(const TouchUi* ui, float x, float y, const char* text)
     return y + LABEL_HEIGHT;
 }
 
+// The host it's on, its lamp lit while the link is up: the list's first line.
+static float host_line(const TouchUi* ui, float x, float y, const QuickMenuState* input)
+{
+    const RetroUiPalette* palette = &ui->palette;
+    float text_y = touch_ui_centered_text_y(ui, y, ROW, TouchText::normal);
+    touch_ui_lamp(ui, x + 1.0f, text_y, input->online ? TOUCH_UI_LAMP_ONLINE : palette->text_disabled);
+    touch_ui_text(ui, x + 1.0f + TOUCH_UI_LAMP + 5.0f, text_y, input->host, palette->text_highlight, TouchText::normal);
+    return y + ROW + ROW_GAP;
+}
+
+// One of its plain items, a card like piccolo's sidebar items: true when tapped.
+static bool item_row(const TouchUi* ui, const char* id, const char* label, float x, float y, float width)
+{
+    TouchRow row;
+    row.name = label;
+    return touch_ui_row(ui, id, x, y, width, ROW, &row) == TouchRowTap::row;
+}
+
 NavRequest quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const Localization* strings, const QuickMenuState* input,
                            const PiccolettoSettings* settings, SettingsChange* change)
 {
     const RetroUiPalette* palette = &ui->palette;
-    float width = touch_ui_width(ui);
     float height = touch_ui_height(ui);
-    bool landscape = width > height;
-    float row = landscape ? ROW_LANDSCAPE : ROW_PORTRAIT;
+    bool landscape = touch_ui_width(ui) > height;
     NavRequest picked = NavRequest::none;
 
-    // It slides in (eased out); the screen behind darkens as it comes.
-    float eased = retro_ui_ease_out(SDL_GetTicks(), menu->opened_ms, SLIDE_MS);
-    touch_ui_rect(ui, 0.0f, 0.0f, width, height, retro_ui_color_with_alpha(DIM, eased));
-
-    float menu_width = std::floor(width * (landscape ? MENU_SHARE_LANDSCAPE : MENU_SHARE_PORTRAIT));
-    float left = std::floor(width - menu_width * eased);
-    touch_ui_rect(ui, left, 0.0f, menu_width, height, palette->panel_face);
-
-    // ImGui gives a tap to the first item submitted under it: the buttons go
-    // first, then the menu's and the outside's areas.
-    float x = left + MENU_PADDING;
-    float inner = menu_width - 2.0f * MENU_PADDING;
-    float y = MENU_PADDING;
-
-    // The host, and › to close.
-    float name_y = touch_ui_centered_text_y(ui, y, row, TouchText::normal);
-    touch_ui_lamp(ui, x, name_y, input->online ? TOUCH_UI_LAMP_ONLINE : palette->panel_dark);
-    touch_ui_text(ui, x + TOUCH_UI_LAMP + 4.0f, name_y, input->host, palette->text_highlight, TouchText::normal);
-    if (touch_ui_button(ui, "##quick_close", x + inner - row, y, row, row, PIXEL_FONT_UTF8_ARROW_RIGHT, TouchButton::plain,
-                        TouchText::normal))
+    // It slides in from the right over the dimmed screen (a tap there closes it).
+    float left = 0.0f;
+    float menu_width = 0.0f;
+    if (touch_sidebar_begin(ui, "##quick_menu", &menu->sidebar, SDL_GetTicks(), &left, &menu_width))
     {
         picked = NavRequest::menu;
     }
-    y += row + MENU_GAP;
+    if (touch_sidebar_header(ui, left, menu_width, piccoletto_text(strings, Str::home_menu), false) == TouchSidebarTap::close)
+    {
+        picked = NavRequest::menu;
+    }
+
+    // The list under the header, scrolled by a finger's drag (landscape has
+    // only 195 retro pixels) and by the gamepad's focus.
+    float top = touch_sidebar_top(ui);
+    float list_height = height - top;
+    float x = left + MENU_MARGIN;
+    float inner = menu_width - 2.0f * MENU_MARGIN;
+    touch_ui_push_clip(ui, left, top, menu_width, list_height);
+    TouchFocus focus;
+    TouchUi list_ui = *ui;
+    list_ui.focus = &focus;
+    const TouchUi* list = &list_ui;
+    float y = top - menu->scroll;
+
+    y = host_line(list, x, y, input);
 
     // The other mode, the main action.
     bool in_remote_play = input->current == Screen::remote_play;
     if (input->other_mode)
     {
-        if (touch_ui_button(ui, "##quick_switch", x, y, inner, row, piccoletto_text(strings, in_remote_play ? Str::cap_gamepad : Str::cap_remote_play),
+        if (touch_ui_button(list, "##quick_switch", x, y, inner, ROW, piccoletto_text(strings, in_remote_play ? Str::cap_gamepad : Str::cap_remote_play),
                             TouchButton::primary, TouchText::normal))
         {
             picked = in_remote_play ? NavRequest::gamepad : NavRequest::remote_play;
         }
-        y += row + MENU_GAP;
+        y += ROW + ROW_GAP;
     }
 
     // REMOTE PLAY's picture: the shader (- / + step through the presets) and the pacing.
     if (in_remote_play)
     {
-        y = label(ui, x, y, piccoletto_text(strings, Str::quick_shader));
+        y += SECTION_GAP - ROW_GAP;
+        y = label(list, x, y, piccoletto_text(strings, Str::quick_shader));
         const char* shader = piccoletto_shader_label(strings, settings->shader_gl, settings->shader);
-        int32_t step = touch_ui_stepper(ui, "##quick_shader", shader, x, y, inner, row);
+        int32_t step = touch_ui_stepper(list, "##quick_shader", shader, x, y, inner, ROW);
         if (step != 0)
         {
             int32_t count = shader_preset_count(settings->shader_gl);
@@ -135,23 +149,23 @@ NavRequest quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const Localizatio
             change->changed = true;
             menu->settings_changed = true;
         }
-        y += row + MENU_GAP;
+        y += ROW + ROW_GAP;
 
-        y = label(ui, x, y, piccoletto_text(strings, Str::quick_pacing));
+        y = label(list, x, y, piccoletto_text(strings, Str::quick_pacing));
         const char* const PACINGS[] = {piccoletto_text(strings, Str::pacing_latency), piccoletto_text(strings, Str::pacing_balanced),
                                        piccoletto_text(strings, Str::pacing_smooth)};
-        int32_t pacing = touch_ui_choices(ui, "##quick_pacing", PACINGS, 3, static_cast<int32_t>(settings->pacing), x, y, inner,
-                                          row);
+        int32_t pacing = touch_ui_choices(list, "##quick_pacing", PACINGS, 3, static_cast<int32_t>(settings->pacing), x, y, inner,
+                                          ROW);
         if (pacing >= 0)
         {
             change->next.pacing = static_cast<StreamPacing>(pacing);
             change->changed = true;
             menu->settings_changed = true;
         }
-        y += row + MENU_GAP + 2.0f;
+        y += ROW + SECTION_GAP;
     }
 
-    // The rest: two columns in landscape (it has to fit 195 retro pixels), one in portrait.
+    // The rest: two columns in landscape (less to scroll on 195 retro pixels), one in portrait.
     const char* labels[6] = {};
     NavRequest actions[6] = {};
     int32_t count = 0;
@@ -189,38 +203,36 @@ NavRequest quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const Localizatio
     labels[count] = piccoletto_text(strings, Str::quick_rotate);
     actions[count++] = NavRequest::rotate;
     int32_t columns = landscape ? 2 : 1;
-    float column_width = (inner - static_cast<float>(columns - 1) * MENU_GAP) / static_cast<float>(columns);
+    float column_width = std::floor((inner - static_cast<float>(columns - 1) * ROW_GAP) / static_cast<float>(columns));
     for (int32_t i = 0; i < count; i++)
     {
         char id[32];
         std::snprintf(id, sizeof(id), "##quick_item%d", static_cast<int>(i));
-        float item_x = x + static_cast<float>(i % columns) * (column_width + MENU_GAP);
-        float item_y = y + static_cast<float>(i / columns) * (row + MENU_GAP);
-        if (touch_ui_button(ui, id, item_x, item_y, column_width, row, labels[i], TouchButton::normal, TouchText::normal))
+        float item_x = x + static_cast<float>(i % columns) * (column_width + ROW_GAP);
+        float item_y = y + static_cast<float>(i / columns) * (ROW + ROW_GAP);
+        if (item_row(list, id, labels[i], item_x, item_y, column_width))
         {
             picked = actions[i];
         }
     }
-    y += static_cast<float>((count + columns - 1) / columns) * (row + MENU_GAP);
-    if (touch_ui_button(ui, "##quick_leave", x, y, inner, row, piccoletto_text(strings, Str::quick_leave), TouchButton::ghost, TouchText::normal))
+    y += static_cast<float>((count + columns - 1) / columns) * (ROW + ROW_GAP);
+    if (touch_ui_button(list, "##quick_leave", x, y, inner, ROW, piccoletto_text(strings, Str::quick_leave), TouchButton::ghost, TouchText::normal))
     {
         picked = NavRequest::home;
     }
-    y += row + MENU_GAP;
+    y += ROW + ROW_GAP;
 
-    // How it opens and closes, at the bottom when there's room.
-    float hint_y = height - MENU_PADDING - touch_ui_text_height(ui, TouchText::normal);
+    // How it opens and closes, at the bottom when the list leaves room.
+    float hint_y = height - MENU_MARGIN - touch_ui_text_height(ui, TouchText::normal);
     if (hint_y > y)
     {
         touch_ui_text(ui, x + 1.0f, hint_y, piccoletto_text(strings, Str::quick_hint), palette->text_disabled, TouchText::normal);
     }
 
-    // Taps on the menu between buttons do nothing; outside it, they close it.
-    bool held = false;
-    touch_ui_area(ui, "##quick_menu", left, 0.0f, menu_width, height, &held, TouchNav::taps_only);
-    if (touch_ui_area(ui, "##quick_outside", 0.0f, 0.0f, width, height, &held, TouchNav::taps_only))
-    {
-        picked = NavRequest::menu;
-    }
+    float content = y + menu->scroll - top + MENU_MARGIN;
+    touch_ui_keep_focus_in_view(&focus, top, list_height, &menu->scroll);
+    touch_ui_drag_scroll(ui, &menu->drag, left, top, menu_width, list_height, content, &menu->scroll);
+    touch_ui_pop_clip();
+    touch_sidebar_end();
     return picked;
 }

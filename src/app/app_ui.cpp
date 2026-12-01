@@ -478,12 +478,18 @@ void draw_screen(App* app)
         home_sidebar_draw(&app->screens.home, &app->ui, &app->strings, shown, shown_count);
         touch_ui_end_screen();
     }
-    // ☰'s MENU above HOME (and above the hosts' sidebar).
-    if (app->screen == Screen::home && app->screens.home.menu_open)
+    // ☰'s MENU above HOME (and above the hosts' sidebar). It is opened from
+    // several places (☰, DEBUG's preview): it slides in from the first frame
+    // it is drawn.
+    bool home_menu_shown = app->screen == Screen::home && app->screens.home.menu_open;
+    if (home_menu_shown && !app->screens.home.menu_was_shown)
     {
-        touch_ui_begin_overlay(&app->ui, "##home_menu_window");
-        NavRequest picked = home_menu_draw(&app->screens.home, &app->ui, &app->strings);
-        touch_ui_end_screen();
+        touch_sidebar_open(&app->screens.home.menu_sidebar, SDL_GetTicks());
+    }
+    app->screens.home.menu_was_shown = home_menu_shown;
+    if (home_menu_shown)
+    {
+        NavRequest picked = home_menu_draw(&app->screens.home, &app->ui, &app->strings, SDL_GetTicks());
         action = picked != NavRequest::none ? picked : action;
     }
     // DEVICES over the pads (the game shows through, dimmed). A window under
@@ -499,10 +505,10 @@ void draw_screen(App* app)
         NavRequest board = ports_widget_draw_board(&app->screens.ports, &app->ui, &app->strings, SDL_GetTicks(), list, known);
         action = board != NavRequest::none ? board : action;
     }
-    // The quick menu in its own window above the screen: the screen behind takes no taps.
+    // The quick menu in its own window above the screen (touch_sidebar opens
+    // it): the screen behind takes no taps.
     if (app->overlays.menu_open)
     {
-        touch_ui_begin_overlay(&app->ui, "##quick_menu_window");
         QuickMenuState input;
         input.current = app->screen;
         input.host = selected_host(app);
@@ -526,7 +532,6 @@ void draw_screen(App* app)
         input.pause = hosts_pause(&app->hosts, &pause_causes);
         input.paused = (pause_causes & NET_PAUSE_USER) != 0;
         action = quick_menu_draw(&app->overlays.quick_menu, &app->ui, &app->strings, &input, &app->settings, &taps.settings);
-        touch_ui_end_screen();
     }
     // A preset too slow for this phone: KEEP / REVERT above everything (the
     // quick menu too: the preset may have been stepped to from it).

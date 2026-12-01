@@ -153,7 +153,7 @@ struct AppOptions
     std::string join_link;     // opened with a guest link (--join, or the browser's #join=)
     bool        landscape = false;
     bool        edit = false;
-    bool        open_devices = false;
+    PreviewOverlay overlay = PreviewOverlay::none;
 };
 
 // The testing options that are a screen with example data set that up in
@@ -165,7 +165,7 @@ static void parse_options(App* app, int argc, char** argv, AppOptions* options)
     std::string join_link;
     bool landscape = false;
     bool edit = false;
-    bool open_devices = false;
+    PreviewOverlay overlay = PreviewOverlay::none;
     for (int i = 1; i < argc; i++)
     {
         if (SDL_strcmp(argv[i], "--landscape") == 0)
@@ -179,7 +179,7 @@ static void parse_options(App* app, int argc, char** argv, AppOptions* options)
         else if (SDL_strcmp(argv[i], "--screen") == 0 && i + 1 < argc)
         {
             // A screen or card with example data, as DEBUG shows it (app_debug.cpp).
-            if (!debug_preview_setup(app, argv[i + 1], &first, &open_devices))
+            if (!debug_preview_setup(app, argv[i + 1], &first, &overlay))
             {
                 SDL_Log("--screen %s: no such preview", argv[i + 1]);
             }
@@ -226,7 +226,7 @@ static void parse_options(App* app, int argc, char** argv, AppOptions* options)
     options->join_link = join_link;
     options->landscape = landscape;
     options->edit = edit;
-    options->open_devices = open_devices;
+    options->overlay = overlay;
 }
 
 // Everything up to the first frame: the window, the font, the files, the
@@ -239,7 +239,6 @@ static bool app_startup(App* app, const AppOptions* options)
     std::string join_link = options->join_link;
     bool landscape = options->landscape;
     bool edit = options->edit;
-    bool open_devices = options->open_devices;
 
     // A phone-shaped window on the desktop, piccolo's phone window
     // (retroui's touch_ui_phone_window_size: 2 window pixels per retro pixel).
@@ -336,7 +335,7 @@ static bool app_startup(App* app, const AppOptions* options)
         open_link(app, join_link.c_str());
     }
     app->screens.touch_pad.editor.active = edit && (first == Screen::gamepad || first == Screen::remote_play);
-    app->overlays.devices_open = open_devices;
+    debug_preview_open_overlay(app, options->overlay);
     app->started = true;
     return true;
 }

@@ -10,9 +10,18 @@
 
 struct App;
 
+// What a preview opens over its screen.
+enum class PreviewOverlay
+{
+    none,
+    devices,      // DEVICES
+    quick_menu,   // the pads' quick menu
+};
+
 int32_t debug_preview_count();
 const char* debug_preview_label(int32_t index);
-bool debug_preview_setup(App* app, const char* name, Screen* screen, bool* open_devices);
+bool debug_preview_setup(App* app, const char* name, Screen* screen, PreviewOverlay* overlay);
+void debug_preview_open_overlay(App* app, PreviewOverlay overlay);
 void debug_preview_clear(App* app);
 void debug_preview_open(App* app, int32_t index);
 NavRequest draw_debug(App* app, int32_t* picked);
