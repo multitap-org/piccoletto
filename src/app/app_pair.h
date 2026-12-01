@@ -33,7 +33,14 @@ struct AppPair
     Pairing     pairing;        // PAIR A DEVICE's steps (net/pairing.h): what the screen and the page show
     std::string granted;        // done: what it lets this phone use, as shown
     int32_t     example = 0;    // --screen pair-typing / pair-code / pair-paired: 1 / 2 / 3
+    // A failed try's card (PAIRING FAILED / PAIRING TIMED OUT, and why), as
+    // piccolo's: shown PAIR_NOTICE_MS from notice_ms while PAIR is back on its list.
+    uint64_t    notice_ms = 0;  // 0 = none
+    Str         notice_title = Str::pair_failed;
+    Str         notice_reason = HOSTS_NO_TEXT;
 };
+
+constexpr uint64_t PAIR_NOTICE_MS = 2500;   // piccolo's NOTICE_CARD_MS
 
 // What `caps` lets this phone use, in PAIR's translated words ("GAMEPAD,
 // REMOTE PLAY"; "-" for nothing): PAIR and SETTINGS' PAIRED DEVICES.

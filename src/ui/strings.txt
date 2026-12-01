@@ -62,6 +62,7 @@ pair_close = CLOSE
 pair_share_text = PICCOLETTO PAIRING CODE: %.3s %.3s %.3s. TYPE IT ON THE PICCOLO IN PAIR... > PAIR A DEVICE > ENTER A CODE.
 pair_network_error = NETWORK ERROR
 pair_timed_out = PAIRING TIMED OUT
+pair_failed = PAIRING FAILED
 pair_too_many = TOO MANY WRONG PAIRING ATTEMPTS
 pair_remove_first = REMOVE THIS PHONE ON IT FIRST
 trust_unreadable = PAIRED LIST UNREADABLE: PAIRINGS AREN'T SAVED

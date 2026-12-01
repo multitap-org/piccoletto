@@ -85,6 +85,7 @@ static void enter_pair(App* app)
         app->pair.pairing.beacon = app->settings.beacon;   // BEACON SERVER (a link's beacon wins)
     }
     app->hosts.pair.status = PairStatus::idle;   // an old failure isn't this visit's
+    app->pair.notice_ms = 0;
 }
 
 // The modes talk to the selected host: connected while one is open, and

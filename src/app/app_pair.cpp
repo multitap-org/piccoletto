@@ -81,6 +81,10 @@ void pair_update(App* app)
     if (followed == PairingFollowed::failed)
     {
         pair_screen_reset(&app->pair.screen);
+        // The card says it for a moment (the list is back under it).
+        app->pair.notice_ms = SDL_GetTicks() > 0 ? SDL_GetTicks() : 1;
+        app->pair.notice_title = app->pair.pairing.timed_out ? Str::pair_timed_out : Str::pair_failed;
+        app->pair.notice_reason = app->pair.pairing.timed_out ? HOSTS_NO_TEXT : hosts_pair_failure_text(&app->hosts);
     }
     if (followed == PairingFollowed::code_wrong)
     {
@@ -123,13 +127,11 @@ void pair_view(App* app, PairScreenState* view, PairLists* lists)
         view->no_network = true;
         view->error = piccoletto_text(strings, Str::pair_network_error);
     }
-    else if (app->pair.pairing.timed_out)
+    // A failed try: its card, for a moment (no line that stays).
+    if (app->pair.notice_ms != 0 && SDL_GetTicks() - app->pair.notice_ms < PAIR_NOTICE_MS)
     {
-        view->error = piccoletto_text(strings, Str::pair_timed_out);
-    }
-    else if (hosts->pair.status == PairStatus::failed)
-    {
-        view->error = piccoletto_text(strings, hosts_pair_failure_text(hosts));
+        view->notice_title = piccoletto_text(strings, app->pair.notice_title);
+        view->notice_text = piccoletto_text(strings, app->pair.notice_reason);
     }
     view->host_name = app->pair.pairing.name.c_str();
     // On this network the device pops its code up first; ENTER A CODE types
@@ -215,6 +217,7 @@ NavRequest pair_tap(App* app, PairScreenPress tap, int32_t found_count)
         break;
     case PairScreenPress::pair:
         pairing_new_try(&app->pair.pairing, hosts);
+        app->pair.notice_ms = 0;   // the last try's card goes
         std::memset(app->pair.screen.typed, 0, sizeof(app->pair.screen.typed));
         if (app->pair.screen.selected >= 0 && app->pair.screen.selected < found_count)
         {
@@ -318,7 +321,7 @@ void pair_example(App* app, PairScreenState* view)
     case 4:
         app->pair.screen.mode = PairMode::device;
         view->step = PairDevicePhase::list;
-        view->error = piccoletto_text(strings, Str::pair_timed_out);
+        view->notice_title = piccoletto_text(strings, Str::pair_timed_out);
         break;
     case 5:
         app->pair.screen.mode = PairMode::code;

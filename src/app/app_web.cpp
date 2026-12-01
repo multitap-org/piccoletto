@@ -277,7 +277,13 @@ void publish_web_state(App* app)
         web_shell_string(web, "mode", app->pair.screen.mode == PairMode::code ? "code" : "device");
         web_shell_string(web, "step", STEPS[static_cast<int32_t>(view.step)]);
         web_shell_string(web, "code_step", CODE_STEPS[static_cast<int32_t>(view.code_step)]);
-        web_shell_string(web, "error", view.error);
+        // (The page has no card: a failed try's words are its error line while the card would show.)
+        const char* error = view.error;
+        if (error[0] == '\0')
+        {
+            error = view.notice_text[0] != '\0' ? view.notice_text : view.notice_title;
+        }
+        web_shell_string(web, "error", error);
         web_shell_string(web, "host", view.host_name);
         web_shell_bool(web, "internet", app->pair.pairing.internet);
         web_shell_bool(web, "code_ready", view.code_ready);

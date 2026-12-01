@@ -76,6 +76,8 @@ struct PairScreenState
     bool         busy_device = false;        // PAIR A DEVICE is past its list (GENERATE PAIRING CODE greyed)
     bool         busy_code = false;          // a code is up or being answered (PAIR A DEVICE greyed)
     const char*  error = "";                 // why the last try failed, translated ("" = none)
+    const char*  notice_title = "";          // a failed try's card: PAIRING FAILED / PAIRING TIMED OUT ("" = none)
+    const char*  notice_text = "";           // ... and why, when known
     bool         no_network = false;         // networking didn't start: NETWORK ERROR, PAIR / SEND CODE greyed, TRY AGAIN
     // typing
     const char*  host_name = "";             // "" = THE OTHER DEVICE (ENTER A CODE)

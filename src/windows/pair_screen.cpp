@@ -603,5 +603,13 @@ NavRequest pair_screen_draw(PairScreen* pair, const TouchUi* ui, const PairScree
     {
         draw_shown(ui, view, &at, tap);
     }
+    // A failed try's card over the list (piccolo's HUD card), for a moment.
+    if (view->notice_title[0] != '\0')
+    {
+        TouchCard card;
+        card.title = view->notice_title;
+        card.text = view->notice_text;
+        touch_card(ui, "##pair_notice", &card);
+    }
     return action;
 }
