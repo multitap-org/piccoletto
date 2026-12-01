@@ -274,7 +274,7 @@ void publish_web_state(App* app)
         pair_view(app, &view, &lists);
         // (NetPairStep's order; checking is the page's typing, with `checking`.)
         static const char* const STEPS[4] = {"list", "typing", "typing", "done"};
-        static const char* const CODE_STEPS[4] = {"starting", "showing", "chosen", "done"};
+        static const char* const CODE_STEPS[3] = {"starting", "showing", "done"};
         web_shell_string(web, "mode", app->pair.screen.mode == PairMode::code ? "code" : "device");
         web_shell_string(web, "step", STEPS[static_cast<int32_t>(view.step)]);
         web_shell_string(web, "code_step", CODE_STEPS[static_cast<int32_t>(view.code_step)]);

@@ -139,10 +139,6 @@ msgctxt "pair_button"
 msgid "PAIR"
 msgstr "VINCULAR"
 
-msgctxt "pair_typed_your_code"
-msgid "TYPED YOUR CODE."
-msgstr "ESCRIBIÓ TU CÓDIGO."
-
 msgctxt "pair_making_code"
 msgid "MAKING A CODE"
 msgstr "CREANDO UN CÓDIGO"

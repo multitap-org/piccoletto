@@ -16,8 +16,8 @@
 // ENTER A CODE)
 //   1. TYPE THIS CODE ON THE OTHER DEVICE, the code, WAITING FOR THE OTHER
 //      DEVICE · 5 MIN; SEND CODE (Android's share sheet), CANCEL.
-//   2. the device typed it: TYPED YOUR CODE, WAITING FOR <NAME> (it ticks last).
-//   3. paired: as PAIR A DEVICE's.
+//   2. the device typed it: paired at once, as PAIR A DEVICE's done; what it
+//      lets this phone use NOT KNOWN YET until it ticks (it ticks last).
 // A failure goes back to the start of the mode and says why. Portrait: one
 // column; landscape: what to read left, the pad / status and buttons right.
 
@@ -35,13 +35,12 @@ enum class PairMode
     code,     // GENERATE PAIRING CODE
 };
 
-// GENERATE PAIRING CODE's steps, as the app follows them (hosts' CodeStatus).
+// GENERATE PAIRING CODE's steps, as the app follows them (hosts' NetPairOffer).
 enum class PairCodeStep
 {
-    starting,   // nothing shown yet (or it failed: `error`)
+    starting,   // nothing shown yet (or it went, or failed: `error`)
     showing,
-    chosen,
-    done,
+    done,       // PAIRED WITH
 };
 
 enum class PairScreenPress
@@ -86,7 +85,7 @@ struct PairScreenState
     bool         wrong = false;              // the last code was wrong: the device shows a new one
     // GENERATE PAIRING CODE
     const char*  shown_code = "";            // ours
-    // done (both modes) and chosen
+    // done (both modes)
     const char*  done_name = "";
     const char*  done_kind = "";
     const char*  done_granted = "";          // "GAMEPAD, REMOTE PLAY" or "-", translated

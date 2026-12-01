@@ -118,21 +118,25 @@ bool hosts_link_beacon(const char* text, std::string* beacon)
 
 // --- GENERATE PAIRING CODE --------------------------------------------------
 
-// GENERATE PAIRING CODE's listener: what happened to the code shown. A
-// device that typed it is paired (saved by the listener in the shared device
-// file; `known` follows); what it lets us use comes once its user ticked
-// (its DONE), and the listener stops then. A device asking without our code
-// (a LAN request) is refused: piccoletto offers nothing to grant. A device
-// whose user never ticks (never presses DONE, stays connected) would keep
-// PAIR waiting until CANCEL: after NET_PAIR_WAIT_SECONDS it gives up. The
-// device stays paired; what it lets us use comes with the next connection.
+// GENERATE PAIRING CODE's listener: what happened to the code shown, through
+// multitap-net's NetPairOffer. A device that typed it is paired at once
+// (saved by the listener in the shared device file; `known` follows): PAIRED
+// WITH, what it lets us use NOT KNOWN YET until its user ticked (its DONE,
+// `granted`), as piccolo (N9). The listener stops then, or NET_PAIR_WAIT_SECONDS
+// after the pairing for a user who never ticks (the device stays paired; what
+// it lets us use comes with the next connection; one that leaves first is
+// over at once), or when the code went by
+// itself (timed out, guessed at too often). A device asking without our code
+// (a LAN request) is refused: piccoletto offers nothing to grant.
 void pairing_code_update(Hosts* hosts, double now)
 {
     if (!hosts->code.running)
     {
         return;
     }
-    bool done = false;
+    NetPairOffer* offer = &hosts->code.offer;
+    uint32_t news = 0;
+    bool left = false;   // the device paired closed before it said what it lets us use
     NetAccessEvent event;
     // The listener's thread adds to the queue under the service's lock, so
     // taking from it needs the lock too (net_service.h: "Locked"). One lock
@@ -140,83 +144,54 @@ void pairing_code_update(Hosts* hosts, double now)
     net_service_lock(&hosts->code.service);
     while (net_service_next(&hosts->code.service, &event))
     {
-        switch (event.type)
+        if (event.type == NetAccessEventType::pairing_requested)
         {
-        case NetAccessEventType::paired:
-            hosts->code.status = CodeStatus::chosen;
-            hosts->code.deadline = now + NET_PAIR_WAIT_SECONDS;
-            hosts->code.host = event.info.name;
-            hosts->code.granted_known = false;
-            hosts->code.notice = HOSTS_NO_TEXT;
-            hosts->code.kind = event.info.kind;
-            if (event.device >= 0 &&
-                static_cast<size_t>(event.device) < hosts->code.service.access.trust.devices.size())
-            {
-                std::memcpy(hosts->code.key, hosts->code.service.access.trust.devices[static_cast<size_t>(event.device)].key,
-                            NET_KEY_SIZE);
-            }
-            SDL_Log("Network: %s typed our code: paired", event.info.name);
-            break;
-        case NetAccessEventType::granted:
-            hosts->code.granted = event.caps;
-            hosts->code.granted_known = true;
-            if (hosts->code.status == CodeStatus::chosen)
-            {
-                hosts->code.status = CodeStatus::paired;
-                done = true;
-            }
-            SDL_Log("Network: it lets this phone use: %s", net_caps_name(event.caps).c_str());
-            break;
-        case NetAccessEventType::closed:
-            if (hosts->code.status == CodeStatus::chosen)
-            {
-                hosts->code.status = CodeStatus::paired;   // gone before it said: nothing granted yet
-                done = true;
-            }
-            break;
-        case NetAccessEventType::code_expired:
-            hosts->code.status = CodeStatus::failed;
-            hosts->code.error = Str::net_pair_timed_out;
-            done = true;
-            break;
-        case NetAccessEventType::code_ended:
+            net_access_refuse_pairing(&hosts->code.service.access, event.peer);
+            continue;
+        }
+        news |= net_pair_offer_take(offer, &event, now);
+        if (event.type == NetAccessEventType::closed && offer->done && !offer->done_there_known &&
+            event.peer == offer->done_peer)
+        {
+            left = true;
+        }
+        if (event.type == NetAccessEventType::paired && (news & NET_PAIR_NEWS_PAIRED) != 0)
+        {
+            SDL_Log("Network: %s typed our code: paired", offer->done_info.name);
+        }
+        else if (event.type == NetAccessEventType::granted && offer->done_there_known)
+        {
+            SDL_Log("Network: it lets this phone use: %s", net_caps_name(offer->done_there).c_str());
+        }
+        else if (event.type == NetAccessEventType::pairing_failed)
+        {
+            // A device ran out of tries at our code: it is closed, the code
+            // stays up for another (piccolo shows its card).
+            SDL_Log("Network: a device ran out of tries at our code");
+        }
+        else if (event.type == NetAccessEventType::code_ended)
+        {
             // Too many wrong guesses at the shown code in total (multitap-net
             // ends it at NET_PAIR_SHOWN_CODE_MAX_FAILURES, 10; one device's own
-            // tries run out after 5, pairing_failed below): it's gone; RETRY
-            // shows a new one.
-            hosts->code.status = CodeStatus::failed;
-            hosts->code.error = Str::net_refused_wrong_code;
-            done = true;
+            // tries run out after 5, pairing_failed above): it's gone; TRY
+            // AGAIN shows a new one.
             SDL_Log("Network: our code was ended after too many wrong guesses");
-            break;
-        case NetAccessEventType::pairing_failed:
-            // A device ran out of tries at our code: it is closed, the code
-            // stays up for another (piccolo shows its PAIRING FAILED card).
-            hosts->code.notice = Str::net_refused_wrong_code;
-            SDL_Log("Network: a device ran out of tries at our code");
-            break;
-        case NetAccessEventType::pairing_requested:
-            net_access_refuse_pairing(&hosts->code.service.access, event.peer);
-            break;
-        default:
-            break;
         }
     }
     net_service_unlock(&hosts->code.service);
-    // (The shown code can't time out any more: one code, one device, and it
-    // ended when the device typed it. This is the step after.)
-    if (hosts->code.status == CodeStatus::chosen && now >= hosts->code.deadline)
+    bool gone = (news & NET_PAIR_NEWS_CODE_GONE) != 0;
+    bool told = offer->done && offer->done_there_known;
+    bool never_told = offer->done && !offer->done_there_known && (left || now - offer->done_since >= NET_PAIR_WAIT_SECONDS);
+    if (never_told)
     {
-        // It is paired (the device typed our code); only what it lets us use
-        // isn't known yet: PAIRED WITH, NOT KNOWN YET (as piccolo on its side).
-        hosts->code.status = CodeStatus::paired;
-        done = true;
-        SDL_Log("Network: %s never said what it lets this phone use: paired, that comes with a connection", hosts->code.host.c_str());
+        SDL_Log("Network: %s never said what it lets this phone use: paired, that comes with a connection",
+                offer->done_info.name);
     }
-    if (done)
+    if (gone || told || never_told)
     {
         net_service_stop(&hosts->code.service);
         hosts->code.running = false;
+        net_pair_offer_network_stopped(offer);   // (PAIRED WITH and the notice stay)
     }
 }
 
@@ -225,27 +200,23 @@ void pairing_end_shown(Hosts* hosts)
     if (hosts->code.running)
     {
         net_service_lock(&hosts->code.service);
-        net_access_end_code(&hosts->code.service.access);
+        net_pair_offer_end_shown(&hosts->code.offer, &hosts->code.service.access);
         net_service_unlock(&hosts->code.service);
         net_service_stop(&hosts->code.service);
         hosts->code.running = false;
     }
-    std::memset(hosts->code.digits, 0, sizeof(hosts->code.digits));
-    hosts->code.status = CodeStatus::idle;
+    hosts->code.offer = NetPairOffer{};
+    hosts->code.failed = false;
 }
 
-bool hosts_show_code(Hosts* hosts, const char* beacon)
+bool hosts_show_code(Hosts* hosts, const char* beacon, double now)
 {
     if (!hosts->ok)
     {
         return false;
     }
     pairing_end_shown(hosts);
-    hosts->code.status = CodeStatus::failed;
-    hosts->code.error = Str::pair_network_error;
-    hosts->code.host.clear();
-    hosts->code.granted = 0;
-    std::memset(hosts->code.key, 0, sizeof(hosts->code.key));
+    hosts->code.failed = true;   // until it is up
     NetKeypair identity;
     if (!net_identity_load_or_create(hosts->identity_path.c_str(), &identity))
     {
@@ -265,18 +236,43 @@ bool hosts_show_code(Hosts* hosts, const char* beacon)
     const char* server = beacon != nullptr && beacon[0] != '\0' ? beacon : NET_BEACON_DEFAULT_SERVER;
     net_service_set_beacon(&hosts->code.service, server);
     net_service_lock(&hosts->code.service);
-    bool shown = net_access_show_code(&hosts->code.service.access, 0, hosts->code.digits);
+    bool shown = net_pair_offer_show(&hosts->code.offer, &hosts->code.service.access, now);
     net_service_unlock(&hosts->code.service);
     if (!shown)
     {
         pairing_end_shown(hosts);
-        hosts->code.status = CodeStatus::failed;
+        hosts->code.failed = true;
         return false;
     }
-    hosts->code.status = CodeStatus::showing;
-    hosts->code.error = HOSTS_NO_TEXT;
+    hosts->code.failed = false;
     SDL_Log("Network: showing a pairing code on %s", server);
     return true;
+}
+
+// What GENERATE PAIRING CODE says went wrong: the code went by itself (timed
+// out, guessed at too often), a device ran out of tries at it (the code
+// stays), or nothing (HOSTS_NO_TEXT).
+Str pairing_code_notice_text(const Hosts* hosts)
+{
+    return hosts_key_text(net_pair_offer_notice_key(&hosts->code.offer));
+}
+
+// Where the device that typed our code is in hosts.known.list now, by its key;
+// -1 when none did or it is gone.
+int32_t pairing_code_host_index(const Hosts* hosts)
+{
+    if (!hosts->code.offer.done)
+    {
+        return -1;
+    }
+    for (size_t i = 0; i < hosts->known.list.size(); i++)
+    {
+        if (std::memcmp(hosts->known.list[i].key, hosts->code.offer.done_key, NET_KEY_SIZE) == 0)
+        {
+            return static_cast<int32_t>(i);
+        }
+    }
+    return -1;
 }
 
 // --- PAIR A DEVICE's steps --------------------------------------------------

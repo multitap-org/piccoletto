@@ -34,7 +34,7 @@ constexpr double   SPEED_MAX_LOSS   = 0.02;
 constexpr double   SPEED_REPORT_WAIT_SECONDS = 4.0;
 // How long a pairing step waits is multitap-net's NET_PAIR_WAIT_SECONDS
 // (net_pairing.h, as piccolo's): PAIR A DEVICE's typing / checking, and
-// GENERATE PAIRING CODE once a device typed it, for its user to tick what it
-// grants.
+// GENERATE PAIRING CODE's listener once a device typed the code, for its
+// user to tick what it grants.
 // The ping is read this often (Andrés: every 5 s, on both sides).
 constexpr double   STATS_SECONDS = 5.0;

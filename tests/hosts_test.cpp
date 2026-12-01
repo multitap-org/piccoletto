@@ -726,8 +726,9 @@ static void speed_test_interrupted(Pump* pump, const std::string& phone_dir)
 }
 
 // The phone shows its code; a piccolo elsewhere types it and its user then
-// does nothing: the phone stays `chosen` until its deadline, then fails with
-// a reason and stops its listener. (The deadline is minutes: moved to now.)
+// does nothing: the phone says PAIRED WITH at once, NOT KNOWN YET (n9), and
+// keeps its listener for what it grants until NET_PAIR_WAIT_SECONDS after the
+// pairing, then stops it. (The wait is minutes: the pairing is moved back.)
 static void code_typed_never_ticked(Pump* pump, const std::string& root, const char* beacon_name,
                                     const NetAddress* beacon_address)
 {
@@ -739,11 +740,11 @@ static void code_typed_never_ticked(Pump* pump, const std::string& root, const c
     NetDeviceInfo info = device_info("BOB'S DECK", NetAppKind::piccolo, NET_CAPS_ALL, NET_CAP_SHARE | NET_CAP_SETTINGS);
     NetClient* other = new NetClient{};
     check(net_client_create(other, &identity, &info, (dir + "/devices.cfg").c_str()), "never ticks: its client");
-    check(hosts_show_code(hosts, beacon_name) && hosts->code.status == CodeStatus::showing, "never ticks: the phone shows a code");
+    check(hosts_show_code(hosts, beacon_name, now_seconds()) && hosts->code.offer.shown, "never ticks: the phone shows a code");
     pump_for(pump, 0.5);   // its listener registers with the beacon
-    check(net_client_pair_beacon(other, beacon_address, 1, hosts->code.digits), "never ticks: the piccolo types it");
+    check(net_client_pair_beacon(other, beacon_address, 1, hosts->code.offer.shown_code), "never ticks: the piccolo types it");
     double end = now_seconds() + 10.0;
-    while (now_seconds() < end && hosts->code.status != CodeStatus::chosen)
+    while (now_seconds() < end && !hosts->code.offer.done)
     {
         pump_once(pump);
         NetClientEvent event;
@@ -751,8 +752,10 @@ static void code_typed_never_ticked(Pump* pump, const std::string& root, const c
         {
         }
     }
-    check(hosts->code.status == CodeStatus::chosen && hosts->code.running, "never ticks: typed, waiting for what it grants");
-    check(hosts->code.deadline > now_seconds() + NET_PAIR_WAIT_SECONDS - 60.0, "never ticks: minutes to tick");
+    check(hosts->code.offer.done && !hosts->code.offer.done_there_known && std::strcmp(hosts->code.offer.done_info.name, "BOB'S DECK") == 0 &&
+              hosts->code.running,
+          "never ticks: typed, PAIRED WITH at once, NOT KNOWN YET, waiting for what it grants");
+    check(hosts->code.offer.done_since > now_seconds() - 60.0, "never ticks: minutes to tick");
     for (int32_t i = 0; i < 20; i++)
     {
         pump_once(pump);
@@ -761,11 +764,11 @@ static void code_typed_never_ticked(Pump* pump, const std::string& root, const c
         {
         }
     }
-    check(hosts->code.status == CodeStatus::chosen, "never ticks: still waiting before the deadline");
-    hosts->code.deadline = now_seconds() - 1.0;
+    check(hosts->code.running && hosts->code.offer.done, "never ticks: still waiting before the wait is over");
+    hosts->code.offer.done_since = now_seconds() - NET_PAIR_WAIT_SECONDS - 1.0;
     pump_once(pump);
-    check(hosts->code.status == CodeStatus::paired && !hosts->code.granted_known,
-          "never ticks: past the deadline it is shown paired, what it grants not known yet (n9)");
+    check(hosts->code.offer.done && !hosts->code.offer.done_there_known,
+          "never ticks: past the wait it is still shown paired, what it grants not known yet (n9)");
     check(!hosts->code.running, "never ticks: the listener stopped");
     pairing_end_shown(hosts);
     net_client_destroy(other);
@@ -1440,14 +1443,14 @@ int main(int argc, char** argv)
     NetClient* other = new NetClient{};
     check(net_client_create(other, &other_identity, &other_info, (other_dir + "/devices.cfg").c_str()),
           "the other piccolo's client");
-    check(hosts_show_code(hosts, beacon_name) && hosts->code.status == CodeStatus::showing &&
-              net_pair_code_valid(hosts->code.digits),
+    check(hosts_show_code(hosts, beacon_name, now_seconds()) && hosts->code.offer.shown &&
+              net_pair_code_valid(hosts->code.offer.shown_code) && pairing_code_notice_text(hosts) == HOSTS_NO_TEXT,
           "the phone shows a code");
     pump_for(&pump, 0.5);   // its listener registers with the beacon
-    check(net_client_pair_beacon(other, &beacon_address, 1, hosts->code.digits), "the piccolo types it");
+    check(net_client_pair_beacon(other, &beacon_address, 1, hosts->code.offer.shown_code), "the piccolo types it");
     bool other_ready = false;
     end = now_seconds() + 10.0;
-    while (now_seconds() < end && hosts->code.status != CodeStatus::paired)
+    while (now_seconds() < end && !(hosts->code.offer.done && hosts->code.offer.done_there_known))
     {
         pump_once(&pump);
         NetClientEvent event;
@@ -1461,9 +1464,9 @@ int main(int argc, char** argv)
         }
     }
     check(other_ready, "paired on the piccolo's side");
-    check(hosts->code.status == CodeStatus::paired && hosts->code.host == "ANA'S DECK" &&
-              hosts->code.granted == NET_CAP_STREAM,
-          "paired here, with what it granted: REMOTE PLAY");
+    check(hosts->code.offer.done && std::strcmp(hosts->code.offer.done_info.name, "ANA'S DECK") == 0 &&
+              hosts->code.offer.done_there == NET_CAP_STREAM && !hosts->code.offer.shown,
+          "paired here, with what it granted: REMOTE PLAY; the code is gone");
     check(!hosts->code.running, "the listener stopped");
     pump_for(&pump, 0.1);
     bool listed = false;
@@ -1472,7 +1475,11 @@ int main(int argc, char** argv)
         listed = listed || (hosts->known.list[i].name == "ANA'S DECK" && hosts->known.list[i].granted == NET_CAP_STREAM);
     }
     check(listed, "the piccolo is in the list, with REMOTE PLAY");
+    int32_t typed_by = pairing_code_host_index(hosts);
+    check(typed_by >= 0 && hosts->known.list[static_cast<size_t>(typed_by)].name == "ANA'S DECK",
+          "DONE finds it in the list by its key");
     pairing_end_shown(hosts);
+    check(!hosts->code.offer.done && !hosts->code.failed, "DONE: PAIR's code side starts over");
     net_client_destroy(other);
     delete other;
     net_keypair_wipe(&other_identity);

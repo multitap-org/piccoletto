@@ -502,19 +502,6 @@ static void draw_shown(const TouchUi* ui, const PairScreenState* view, const Pai
         }
         return;
     }
-    if (view->code_step == PairCodeStep::chosen)
-    {
-        float end = draw_device_card(ui, view->done_name, view->done_kind, false, at->left_x, at->y, column) + 12.0f;
-        end = text_wrapped(ui, at->left_x + 4.0f, end, column - 4.0f, piccoletto_text(view->strings, Str::pair_typed_your_code),
-                             ui->palette.text) + 6.0f;
-        draw_waiting_for(ui, view->strings, status_x, at->landscape ? at->y : end, view->done_name, column);
-        if (draw_buttons(ui, nullptr, false, piccoletto_text(view->strings, Str::common_cancel), at->right_x, at->bottom, column,
-                         at->landscape) == 2)
-        {
-            *tap = PairScreenPress::cancel;
-        }
-        return;
-    }
     if (view->code_step == PairCodeStep::starting && view->no_network)
     {
         // NETWORK ERROR, SEND CODE greyed (no code), TRY AGAIN.

@@ -10,8 +10,10 @@
 // (NetPairLinkCalls); hosts_update gives the try that connection's events and
 // times it out (5 minutes from the press). What stays piccoletto's is around
 // it: the pick (held by address), the beacon, and what the app must act on
-// (pairing_follow). The screen (pair_screen.h) and the browser's page only
-// show it. (pairing.cpp; each function's comment is at its definition.)
+// (pairing_follow). GENERATE PAIRING CODE's steps are multitap-net's
+// NetPairOffer (hosts.code), on a listener of the phone's own. The screen
+// (pair_screen.h) and the browser's page only show them.
+// (pairing.cpp; each function's comment is at its definition.)
 
 #include <cstdint>
 #include <string>
@@ -68,5 +70,7 @@ void pairing_back_to_list(Hosts* hosts);
 void pairing_take_event(Hosts* hosts, const NetClientEvent* event, double now);
 void pairing_expire(Hosts* hosts, double now);
 
-// GENERATE PAIRING CODE
+// GENERATE PAIRING CODE (hosts_show_code, pairing_end_shown: hosts.h)
 void pairing_code_update(Hosts* hosts, double now);
+Str pairing_code_notice_text(const Hosts* hosts);
+int32_t pairing_code_host_index(const Hosts* hosts);

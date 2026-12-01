@@ -53,7 +53,6 @@ pair_type_shown_on = TYPE THE CODE SHOWN ON %s
 pair_waiting_for = WAITING FOR %s
 pair_waiting_minutes = WAITING FOR THE OTHER DEVICE · 5 MIN
 pair_button = PAIR
-pair_typed_your_code = TYPED YOUR CODE.
 pair_making_code = MAKING A CODE
 pair_try_again = TRY AGAIN
 pair_type_this_code = TYPE THIS CODE ON THE OTHER DEVICE

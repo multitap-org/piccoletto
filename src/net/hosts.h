@@ -15,7 +15,7 @@
 // beacon (hosts_show_code, a short-lived listener: frontends-common's
 // net_service) for a piccolo to type in its ENTER A CODE; that piccolo ticks
 // last. piccoletto offers nothing, so it never grants: it only shows what it
-// was given.
+// was given. Its steps are multitap-net's NetPairOffer, in `code`.
 // The connection runs on its own thread (net_client_service.h: polled every
 // millisecond; remote play's stream decoded there, its audio played there);
 // the app's loop drains what it reported (hosts_update), never blocks. Every
@@ -133,16 +133,6 @@ struct HostsSpeedTest
     uint32_t          up_kbps = 0;
 };
 
-// GENERATE PAIRING CODE (hosts_show_code).
-enum class CodeStatus
-{
-    idle,
-    showing,   // `digits` is up, waiting for a device to type it
-    chosen,    // a device typed it: paired, waiting for what it grants (`host`) until `deadline`
-    paired,    // `granted` is what it lets us use
-    failed,    // `error` says why (timed out, too many wrong codes, no network)
-};
-
 enum class LinkStatus
 {
     idle,
@@ -193,19 +183,13 @@ struct HostsPair
     bool                   ended = false;       // back to the list with try_.notice (the pick and the typed code go)
 };
 
-// GENERATE PAIRING CODE: a listener of our own while the code is up (pairing.cpp).
+// GENERATE PAIRING CODE: multitap-net's NetPairOffer (the shown code, PAIRED
+// WITH, why a code went) on a listener of our own while it is needed
+// (pairing.cpp). shown_grants stays 0: piccoletto grants nothing.
 struct HostsCode
 {
-    CodeStatus             status = CodeStatus::idle;
-    char                   digits[NET_PAIR_CODE_DIGITS + 1] = {};
-    std::string            host;                // the device that typed it
-    uint8_t                key[NET_KEY_SIZE] = {};   // ... its key (to find it in the known list)
-    NetAppKind             kind = NetAppKind::piccolo;
-    NetCaps                granted = 0;
-    bool                   granted_known = false;   // paired: it said what it lets us use (else NOT KNOWN YET)
-    Str                    error = HOSTS_NO_TEXT;
-    Str                    notice = HOSTS_NO_TEXT;   // showing: a device that gave up on it (the code stays up)
-    double                 deadline = 0.0;      // chosen: shown as paired, what it grants not known, at this time
+    NetPairOffer           offer;
+    bool                   failed = false;      // the last code couldn't be shown (no identity, no listener): NETWORK ERROR
     bool                   running = false;     // `service` runs
     NetService             service;
 };
@@ -307,10 +291,11 @@ int32_t hosts_unpaired_count(const Hosts* hosts);
 const NetFoundDevice* hosts_unpaired(const Hosts* hosts, int32_t index);
 
 // GENERATE PAIRING CODE: shows a new code on `beacon` ("" = the default) for
-// 5 minutes (hosts->code.status, hosts->code.digits). False if it can't (networking
-// is off, no identity, no listener: hosts->code.error then says NO NETWORK).
-// pairing_end_shown takes it down (CANCEL, leaving PAIR, DONE).
-bool hosts_show_code(Hosts* hosts, const char* beacon);
+// 5 minutes (hosts->code.offer; `now`: hosts_update's clock). False if it
+// can't (networking is off, no identity, no listener: hosts->code.failed, NO
+// NETWORK). pairing_end_shown takes it down and forgets it (CANCEL, leaving
+// PAIR, DONE).
+bool hosts_show_code(Hosts* hosts, const char* beacon, double now);
 void pairing_end_shown(Hosts* hosts);
 // A link that names a host and its beacon (net_pair_link.h; the Android
 // intent, the browser's '#'): it no longer pairs by itself (since 2026-11-22

@@ -113,7 +113,7 @@ function piccoletto_waiting() {
   const p = s.pair;
   const pairing = s.screen === 'pair' &&
                   ((p.mode === 'device' && p.step === 'typing' && (!p.code_ready || p.checking)) ||
-                   (p.mode === 'code' && (p.code_step === 'showing' || p.code_step === 'chosen' || p.code_step === 'starting')));
+                   (p.mode === 'code' && (p.code_step === 'showing' || p.code_step === 'starting')));
   return pairing || (s.guest.on && s.link.state === 'connecting');
 }
 
@@ -394,7 +394,7 @@ function piccoletto_pane_pair(s) {
   }
   const p = s.pair;
   const busy_device = p.mode === 'device' && p.step === 'typing';
-  const busy_code = p.mode === 'code' && (p.code_step === 'showing' || p.code_step === 'chosen');
+  const busy_code = p.mode === 'code' && p.code_step === 'showing';
   let rows = '<li class="block"><span style="display:flex;gap:6px">' +
              '<button class="btn wide' + (p.mode === 'device' ? ' primary' : '') + '" data-act="pair_mode_device"' +
              (busy_code ? ' disabled' : '') + '>Pair a device</button>' +
@@ -438,13 +438,6 @@ function piccoletto_pane_pair(s) {
   }
   if (p.code_step === 'done') {
     return rows + piccoletto_pair_done(p);
-  }
-  if (p.code_step === 'chosen') {
-    return rows + '<li><span class="lamp on"></span><span class="name">' + piccoletto_esc(p.done_name) + '</span>' +
-           '<span class="size">' + piccoletto_esc(p.done_kind) + '</span></li>' +
-           '<li class="block"><span class="hint">Typed your code.</span></li>' +
-           '<li>' + piccoletto_wait_lights() + '<span class="name">Waiting for ' + piccoletto_esc(p.done_name) + '</span></li>' +
-           '<li class="block"><button class="btn" data-act="pair_cancel">Cancel</button></li>';
   }
   if (p.code_step === 'starting') {
     if (p.error !== '') {

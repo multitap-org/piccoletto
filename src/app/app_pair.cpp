@@ -1,4 +1,4 @@
-// PAIR's glue: what its screen shows (from hosts.pair's try and hosts.code.status), what
+// PAIR's glue: what its screen shows (from hosts.pair's try and hosts.code's offer), what
 // its taps do, the example steps for testing, SEND CODE.
 
 #include "app_pair.h"
@@ -124,7 +124,6 @@ void pair_view(App* app, PairScreenState* view, PairLists* lists)
     view->found_paired = lists->paired;
     view->found_count = lists->count;
     view->busy_device = attempt->step == NetPairStep::typing || attempt->step == NetPairStep::checking;
-    view->busy_code = hosts->code.status == CodeStatus::showing || hosts->code.status == CodeStatus::chosen;
     if (!hosts->ok)
     {
         // NETWORK ERROR on both tabs, their actions greyed; TRY AGAIN starts
@@ -156,41 +155,40 @@ void pair_view(App* app, PairScreenState* view, PairLists* lists)
         view->done_kind = net_app_kind_label(host->kind);
         view->done_granted = app->pair.granted.c_str();
     }
-    // GENERATE PAIRING CODE.
-    switch (hosts->code.status)
+    // GENERATE PAIRING CODE: PAIRED WITH at once once a device typed it, what
+    // it lets this phone use NOT KNOWN YET until it says (piccolo's way, N9).
+    const NetPairOffer* offer = &hosts->code.offer;
+    view->busy_code = offer->shown;
+    if (offer->done)
     {
-    case CodeStatus::idle:
-        view->code_step = PairCodeStep::starting;
-        break;
-    case CodeStatus::failed:
-        view->code_step = PairCodeStep::starting;
-        view->error = piccoletto_text(strings, hosts->code.error);
-        break;
-    case CodeStatus::showing:
-        view->code_step = PairCodeStep::showing;
-        view->shown_code = hosts->code.digits;
-        view->error = piccoletto_text(strings, hosts->code.notice);   // a device that gave up on it (the code stays)
-        break;
-    case CodeStatus::chosen:
-    case CodeStatus::paired:
-        view->code_step = hosts->code.status == CodeStatus::chosen ? PairCodeStep::chosen : PairCodeStep::done;
-        if (hosts->code.status == CodeStatus::paired && !hosts->code.granted_known)
+        view->code_step = PairCodeStep::done;
+        if (offer->done_there_known)
         {
-            app->pair.granted = piccoletto_text(strings, Str::caps_not_known);   // it paired, then never said (no DONE there)
+            caps_label(strings, offer->done_there, &app->pair.granted);
         }
         else
         {
-            caps_label(strings, hosts->code.granted, &app->pair.granted);
+            app->pair.granted = piccoletto_text(strings, Str::caps_not_known);
         }
-        view->done_name = hosts->code.host.c_str();
-        view->done_kind = net_app_kind_label(hosts->code.kind);
+        view->done_name = offer->done_info.name;
+        view->done_kind = net_app_kind_label(offer->done_info.kind);
         view->done_granted = app->pair.granted.c_str();
-        break;
     }
-    if (app->pair.screen.mode == PairMode::code && hosts->code.status != CodeStatus::failed &&
-        hosts->code.status != CodeStatus::showing && hosts->ok)
+    else if (offer->shown)
     {
-        view->error = "";
+        view->code_step = PairCodeStep::showing;
+        view->shown_code = offer->shown_code;
+    }
+    else
+    {
+        view->code_step = PairCodeStep::starting;
+    }
+    // Why the code went (TRY AGAIN shows another), or a device that gave up
+    // on it while it stays; NETWORK ERROR when it couldn't be shown.
+    if (hosts->ok && app->pair.screen.mode == PairMode::code && !offer->done)
+    {
+        view->error = hosts->code.failed ? piccoletto_text(strings, Str::pair_network_error)
+                                         : piccoletto_text(strings, pairing_code_notice_text(hosts));
     }
 }
 
@@ -215,7 +213,7 @@ NavRequest pair_tap(App* app, PairScreenPress tap, int32_t found_count)
         if (app->pair.screen.mode == PairMode::code)
         {
             pair_device_reset(app);
-            hosts_show_code(hosts, app->pair.pairing.beacon.c_str());
+            hosts_show_code(hosts, app->pair.pairing.beacon.c_str(), now_seconds());
         }
         else
         {
@@ -249,7 +247,7 @@ NavRequest pair_tap(App* app, PairScreenPress tap, int32_t found_count)
         pair_device_reset(app);   // typing a code: back to the list
         break;
     case PairScreenPress::send_code:
-        send_code(&app->strings, hosts->code.digits);
+        send_code(&app->strings, hosts->code.offer.shown_code);
         break;
     case PairScreenPress::retry:
         // TRY AGAIN: networking first if it isn't running, then (GENERATE
@@ -257,7 +255,7 @@ NavRequest pair_tap(App* app, PairScreenPress tap, int32_t found_count)
         networking_start(app);
         if (hosts->ok && app->pair.screen.mode == PairMode::code)
         {
-            hosts_show_code(hosts, app->pair.pairing.beacon.c_str());
+            hosts_show_code(hosts, app->pair.pairing.beacon.c_str(), now_seconds());
         }
         break;
     case PairScreenPress::done:
@@ -266,13 +264,7 @@ NavRequest pair_tap(App* app, PairScreenPress tap, int32_t found_count)
         if (app->pair.screen.mode == PairMode::code)
         {
             // The device that typed our code, by its key (the list may have moved).
-            for (size_t i = 0; i < hosts->known.list.size(); i++)
-            {
-                if (std::memcmp(hosts->known.list[i].key, hosts->code.key, NET_KEY_SIZE) == 0)
-                {
-                    index = static_cast<int32_t>(i);
-                }
-            }
+            index = pairing_code_host_index(hosts);
             pairing_end_shown(hosts);
         }
         if (index >= 0)
