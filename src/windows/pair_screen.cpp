@@ -424,6 +424,14 @@ static void draw_device(PairScreen* pair, const TouchUi* ui, const PairScreenSta
         }
         return;
     }
+    if (view->step == PairDevicePhase::list && view->no_network)
+    {
+        // As piccolo's: only why (dim), PAIR greyed.
+        text_wrapped(ui, at->left_x + 4.0f, at->y, column - 4.0f, view->error, ui->palette.text_disabled);
+        draw_buttons(ui, piccoletto_text(view->strings, Str::pair_button), false, nullptr, at->right_x, at->bottom, column,
+                     at->landscape);
+        return;
+    }
     if (view->step == PairDevicePhase::list)
     {
         float end = draw_list(pair, ui, view, at->left_x, at->y, column);

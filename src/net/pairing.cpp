@@ -234,7 +234,7 @@ bool hosts_show_code(Hosts* hosts, const char* beacon)
     }
     pairing_end_shown(hosts);
     hosts->code.status = CodeStatus::failed;
-    hosts->code.error = Str::pair_no_network;
+    hosts->code.error = Str::pair_networking_off;
     hosts->code.host.clear();
     hosts->code.granted = 0;
     std::memset(hosts->code.key, 0, sizeof(hosts->code.key));

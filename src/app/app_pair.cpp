@@ -106,7 +106,11 @@ void pair_view(App* app, PairScreenState* view, PairLists* lists)
     view->busy_code = hosts->code.status == CodeStatus::showing || hosts->code.status == CodeStatus::chosen;
     if (!hosts->ok)
     {
-        view->error = piccoletto_text(strings, Str::pair_no_network);
+        // piccolo's words: PAIR A DEVICE's list can't be used (PAIR greyed);
+        // GENERATE PAIRING CODE keeps TRY AGAIN (a phone's network comes back).
+        view->no_network = true;
+        view->error = piccoletto_text(strings, app->pair.screen.mode == PairMode::code ? Str::pair_networking_off
+                                                                                      : Str::pair_network_off);
     }
     else if (app->pair.pairing.timed_out)
     {

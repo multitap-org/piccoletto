@@ -167,9 +167,13 @@ msgctxt "pair_share_text"
 msgid "PICCOLETTO PAIRING CODE: %.3s %.3s %.3s. TYPE IT ON THE PICCOLO IN PAIR... > PAIR A DEVICE > ENTER A CODE."
 msgstr "CÓDIGO PARA VINCULAR PICCOLETTO: %.3s %.3s %.3s. ESCRÍBELO EN EL PICCOLO EN VINCULAR... > VINCULAR UN DISPOSITIVO > ESCRIBIR UN CÓDIGO."
 
-msgctxt "pair_no_network"
-msgid "NO NETWORK"
-msgstr "SIN RED"
+msgctxt "pair_network_off"
+msgid "THE NETWORK COULDN'T START (SEE THE LOG)."
+msgstr "LA RED NO PUDO ARRANCAR (MIRA EL REGISTRO)."
+
+msgctxt "pair_networking_off"
+msgid "NETWORKING IS OFF"
+msgstr "LA RED ESTÁ APAGADA"
 
 msgctxt "pair_timed_out"
 msgid "PAIRING TIMED OUT"
