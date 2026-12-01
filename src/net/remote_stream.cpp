@@ -259,14 +259,10 @@ bool remote_stream_message(Hosts* hosts, const NetClientEvent* event)
     return false;
 }
 
-// A connection is ready: nothing is known of its game yet, and the stream
-// wanted (REMOTE PLAY is open) is asked for.
+// A connection is ready (hosts_forget_state emptied what the last one said):
+// the stream wanted (REMOTE PLAY is open) is asked for.
 void remote_stream_link_ready(Hosts* hosts)
 {
-    hosts->stream.game_known = false;
-    hosts->stream.headless_on = false;
-    hosts->stream.headless_yours = false;
-    hosts->stream.pause_offered = false;
     if (hosts->stream.flags != 0)
     {
         bool asked = net_client_service_set_stream(&hosts->net, hosts->stream.flags);
@@ -274,13 +270,4 @@ void remote_stream_link_ready(Hosts* hosts)
         hosts->stream.has_tuning_result = false;
         remote_stream_send_tuning(hosts);
     }
-}
-
-// The connection closed: what its host said is gone.
-void remote_stream_link_closed(Hosts* hosts)
-{
-    hosts->stream.game_known = false;
-    hosts->stream.pause_offered = false;
-    hosts->stream.headless_on = false;
-    hosts->stream.headless_yours = false;
 }

@@ -123,14 +123,10 @@ bool host_ports_message(Hosts* hosts, const NetClientEvent* event)
     return false;
 }
 
-// A connection is ready: nothing is known of its ports yet; DEVICES, if it
-// is open, is asked for again.
+// A connection is ready (hosts_forget_state emptied what the last one said):
+// DEVICES, if it is open, is asked for again.
 void host_ports_link_ready(Hosts* hosts)
 {
-    hosts->ports.pad_sender = NetRetroPadSender{};
-    hosts->ports.pad_port = -1;
-    hosts->ports.controllers_known = false;
-    host_ports_forget_devices(hosts);
     host_ports_request(hosts);
 }
 

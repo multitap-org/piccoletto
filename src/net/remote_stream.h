@@ -12,4 +12,3 @@ void remote_stream_send_tuning(Hosts* hosts);
 // The host's messages, the connection coming and going
 bool remote_stream_message(Hosts* hosts, const NetClientEvent* event);
 void remote_stream_link_ready(Hosts* hosts);
-void remote_stream_link_closed(Hosts* hosts);

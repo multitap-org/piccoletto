@@ -26,12 +26,9 @@ void hosts_disconnect(Hosts* hosts)
         net_client_service_unlock(&hosts->net);
     }
     speed_test_stop(hosts);
-    hosts->link.has_stats = false;
+    hosts_forget_state(hosts);
     hosts->link.connect_pending = false;
-    hosts->stream.pause_offered = false;
     hosts->ports.devices_wanted = false;   // the next mode asks again if it shows DEVICES
-    hosts->ports.devices_known = false;
-    hosts->ports.devices.clear();
     hosts->measure_wanted = false;
     hosts->measure_only = false;
     hosts->link.status = LinkStatus::idle;
@@ -308,6 +305,7 @@ static void forget_reached(Hosts* hosts, const NetClientEvent* event)
 static void session_start(Hosts* hosts)
 {
     hosts->link.next_stats = 0.0;   // the first ping right away
+    hosts_forget_state(hosts);
     host_ports_link_ready(hosts);
     remote_stream_link_ready(hosts);
     if (hosts->link.linked == HOSTS_GUEST)
@@ -474,8 +472,7 @@ void host_link_refused(Hosts* hosts, const NetClientEvent* event)
 void host_link_closed(Hosts* hosts, const NetClientEvent* event)
 {
     speed_test_stop(hosts);
-    remote_stream_link_closed(hosts);
-    host_ports_forget_devices(hosts);
+    hosts_forget_state(hosts);
     if (hosts->link.status == LinkStatus::ready)
     {
         hosts->link.status = LinkStatus::failed;

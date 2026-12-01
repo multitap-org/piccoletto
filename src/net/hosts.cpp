@@ -127,6 +127,28 @@ const KnownHost* hosts_host(const Hosts* hosts, int32_t index)
     return &hosts->known.list[static_cast<size_t>(index)];
 }
 
+// --- What the host told us -------------------------------------------------
+
+// Everything the connected host told about itself goes (its game, pause,
+// headless, stream tuning, where our pad plays, its ports, the link's
+// counts): a connection ready, closed or left starts from nothing. One place,
+// as piccolo's net_peer_forget, so a new field isn't forgotten in one of them.
+void hosts_forget_state(Hosts* hosts)
+{
+    hosts->link.has_stats = false;
+    hosts->stream.game_known = false;
+    hosts->stream.pause_offered = false;
+    hosts->stream.pause_causes = 0;
+    hosts->stream.headless_on = false;
+    hosts->stream.headless_yours = false;
+    hosts->stream.has_tuning_result = false;
+    hosts->ports.pad_sender = NetRetroPadSender{};
+    hosts->ports.pad_port = -1;
+    hosts->ports.controllers_known = false;
+    hosts->ports.devices_known = false;
+    hosts->ports.devices.clear();
+}
+
 // --- What the connection reported -------------------------------------------
 
 // A message from the host (control; a speed test's data on the input channel

@@ -19,6 +19,9 @@
 #include "net_signal.h"
 #include "retropad.h"
 
+// hosts.cpp: what the connected host told us goes (ready, closed, left).
+void hosts_forget_state(Hosts* hosts);
+
 // Discovery: a broadcast (and a unicast to every paired host's last address,
 // for networks that drop broadcasts) this often; a host that stops answering
 // is gone after a few missed rounds.
