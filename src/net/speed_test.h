@@ -7,7 +7,7 @@
 #include "hosts_parts.h"
 
 // The test's steps
-void speed_start(Hosts* hosts);
-void speed_report(Hosts* hosts, const NetSpeedReport* report);
-void speed_update(Hosts* hosts);
-void speed_stop(Hosts* hosts);
+void speed_test_start(Hosts* hosts);
+void speed_test_report(Hosts* hosts, const NetSpeedReport* report);
+void speed_test_update(Hosts* hosts);
+void speed_test_stop(Hosts* hosts);

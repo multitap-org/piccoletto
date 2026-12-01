@@ -47,7 +47,7 @@ static void speed_end(Hosts* hosts, bool complete, bool counts)
         host->up_kbps = speed->up_kbps;
         SDL_Log("Network: speed to %s: %.1f Mbit/s down, %.1f up", host->name.c_str(), host->down_kbps / 1000.0,
                 host->up_kbps / 1000.0);
-        write_info(hosts, host);
+        known_hosts_write_info(hosts, host);
         return;
     }
     host->down_kbps = 0;
@@ -56,7 +56,7 @@ static void speed_end(Hosts* hosts, bool complete, bool counts)
 }
 
 // The connection is going (left, closed): a test running ends without data.
-void speed_stop(Hosts* hosts)
+void speed_test_stop(Hosts* hosts)
 {
     speed_end(hosts, false, false);
 }
@@ -107,7 +107,7 @@ static void speed_next(Hosts* hosts)
     speed->asked_at = net_seconds();
 }
 
-void speed_start(Hosts* hosts)
+void speed_test_start(Hosts* hosts)
 {
     hosts->speed = HostsSpeedTest{};
     if (hosts->linked < 0 || hosts->linked >= static_cast<int32_t>(hosts->known.size()))
@@ -121,7 +121,7 @@ void speed_start(Hosts* hosts)
 
 // A report: what got through at this rate; the next rate, or the next
 // direction once the loss is too high.
-void speed_report(Hosts* hosts, const NetSpeedReport* report)
+void speed_test_report(Hosts* hosts, const NetSpeedReport* report)
 {
     HostsSpeedTest* speed = &hosts->speed;
     if (!speed->running || !speed->waiting || report->direction != speed->direction)
@@ -183,7 +183,7 @@ void speed_report(Hosts* hosts, const NetSpeedReport* report)
 }
 
 // Once a frame while a test runs: our packets going up, a report that never comes.
-void speed_update(Hosts* hosts)
+void speed_test_update(Hosts* hosts)
 {
     HostsSpeedTest* speed = &hosts->speed;
     if (!speed->running)
@@ -232,7 +232,7 @@ static bool measure_locked(Hosts* hosts, int32_t index)
     {
         if (!hosts->speed.running)
         {
-            speed_start(hosts);
+            speed_test_start(hosts);
         }
         return true;
     }
@@ -241,7 +241,7 @@ static bool measure_locked(Hosts* hosts, int32_t index)
     {
         return false;
     }
-    if (!connect_locked(hosts, index))
+    if (!host_link_connect_locked(hosts, index))
     {
         return false;
     }

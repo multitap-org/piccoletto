@@ -75,5 +75,5 @@ void pairing_start_with_code(Pairing* pairing);
 void pairing_submit_code(Pairing* pairing, Hosts* hosts, const char* typed);
 
 // GENERATE PAIRING CODE
-void code_update(Hosts* hosts, double now);
+void pairing_code_update(Hosts* hosts, double now);
 void hosts_end_code(Hosts* hosts);

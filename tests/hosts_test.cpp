@@ -600,7 +600,7 @@ static void ghost_host(Pump* pump, const std::string& phone_dir, const NetAccess
     std::memset(ghost.key, 0xEE, NET_KEY_SIZE);
     ghost.name = "GHOST";
     check(net_address_from_text("2001:db8:1234:5678:9abc:def0:1234:5678", 50123, &ghost.address), "ghost: its address");
-    write_info(hosts, &ghost);
+    known_hosts_write_info(hosts, &ghost);
     std::string trust_path = phone_dir + "/net_devices.cfg";
     NetTrust trust;
     net_trust_file_lock();
@@ -877,11 +877,11 @@ int main(int argc, char** argv)
         hosts->paired_index = 1;
         hosts->linked = 3;
         hosts->resolve.index = HOSTS_GUEST;
-        known_removed(hosts, 1);
+        known_hosts_removed(hosts, 1);
         check(hosts->pending_unpair == 1 && hosts->linked == 2, "forget: hosts after the one that left move up");
         check(hosts->paired_index == -1, "forget: the one that left is held no more");
         check(hosts->resolve.index == HOSTS_GUEST, "forget: the guest link's host isn't in the list");
-        known_removed(hosts, 2);
+        known_hosts_removed(hosts, 2);
         check(hosts->linked == -1 && hosts->link == LinkStatus::idle && hosts->pending_unpair == 1,
               "forget: a connection to the host that left is closed, hosts before it stay");
         hosts->pending_unpair = -1;

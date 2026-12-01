@@ -12,7 +12,7 @@ static int32_t known_at(const Hosts* hosts, NetAddress address)
     int32_t index = -1;
     for (size_t i = 0; i < hosts->known.size(); i++)
     {
-        if (same_address(hosts->known[i].address, address))
+        if (known_hosts_same_address(hosts->known[i].address, address))
         {
             index = static_cast<int32_t>(i);
         }
@@ -24,7 +24,7 @@ static int32_t known_at(const Hosts* hosts, NetAddress address)
 // (rebuilt: a pairing, FORGET, a host unpairing us; or a host's address
 // learnt): a paired host still answering stays paired and online now, not
 // unpaired and offline (and offered for pairing) until its next reply.
-void found_match_known(Hosts* hosts)
+void discovery_match_known(Hosts* hosts)
 {
     for (int32_t i = 0; i < hosts->found_count; i++)
     {
@@ -47,7 +47,7 @@ static void on_discovered(Hosts* hosts, const NetEvent* event, double now)
     FoundHost* found = nullptr;
     for (int32_t i = 0; i < hosts->found_count; i++)
     {
-        if (same_address(hosts->found[i].address, address))
+        if (known_hosts_same_address(hosts->found[i].address, address))
         {
             found = &hosts->found[i];
         }
@@ -72,7 +72,7 @@ static void on_discovered(Hosts* hosts, const NetEvent* event, double now)
     found->known = known_at(hosts, address);
 }
 
-void discover(Hosts* hosts, double now)
+void discovery_send(Hosts* hosts, double now)
 {
     if (!hosts->lan)
     {

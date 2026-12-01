@@ -25,7 +25,7 @@ static void start_pairing(Hosts* hosts)
 
 static bool pair_locked(Hosts* hosts, NetAddress address)
 {
-    if (!hosts->ok || client_busy(hosts))
+    if (!hosts->ok || host_link_busy(hosts))
     {
         return false;
     }
@@ -67,7 +67,7 @@ static bool pair_internet_locked(Hosts* hosts, const char* code, const char* bea
         return false;
     }
     std::string name = beacon != nullptr ? beacon : "";
-    use_beacon(hosts, name);
+    beacon_lookup_use(hosts, name);
     if (hosts->lan)
     {
         // Its addresses first (hosts_update pairs once they're found);
@@ -77,7 +77,7 @@ static bool pair_internet_locked(Hosts* hosts, const char* code, const char* bea
             hosts->resolve.queued = true;
             hosts->resolve.queued_beacon = name;
         }
-        else if (!resolve_start(hosts, name))
+        else if (!beacon_lookup_start(hosts, name))
         {
             return false;
         }
@@ -136,7 +136,7 @@ bool hosts_link_beacon(const char* text, std::string* beacon)
 // whose user never ticks (never presses DONE, stays connected) would keep
 // PAIR waiting until CANCEL: after CODE_CHOSEN_SECONDS it gives up. The
 // device stays paired; what it lets us use comes with the next connection.
-void code_update(Hosts* hosts, double now)
+void pairing_code_update(Hosts* hosts, double now)
 {
     if (!hosts->code_running)
     {
@@ -342,7 +342,7 @@ int32_t pairing_pick_row(const Hosts* hosts, const PairPick* pick)
     {
         for (int32_t i = 0; i < count; i++)
         {
-            if (same_address(hosts_unpaired(hosts, i)->address, pick->address))
+            if (known_hosts_same_address(hosts_unpaired(hosts, i)->address, pick->address))
             {
                 return i;
             }

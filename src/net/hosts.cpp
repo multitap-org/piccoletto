@@ -67,7 +67,7 @@ bool hosts_create(Hosts* hosts, const char* settings_dir, const NetDeviceInfo* i
         SDL_Log("Network: no LAN here: hosts are met across the internet (pair links)");
     }
     net_client_service_lock(&hosts->net);
-    rebuild_known(hosts);
+    known_hosts_rebuild(hosts);
     net_client_service_unlock(&hosts->net);
     hosts->ok = true;
     char fingerprint[64];
@@ -139,7 +139,7 @@ static void on_message(Hosts* hosts, const NetClientEvent* event)
     NetSpeedReport report;
     if (event->size > 0 && event->data[0] == NET_SPEED_REPORT && net_speed_read_report(event->data, event->size, &report))
     {
-        speed_report(hosts, &report);
+        speed_test_report(hosts, &report);
         return;
     }
     // What the host applies of our stream_tuning (again whenever it changes).
@@ -272,8 +272,8 @@ static bool stale_event(const Hosts* hosts)
 
 static void update_locked(Hosts* hosts, double now)
 {
-    discover(hosts, now);
-    resolve_done(hosts);
+    discovery_send(hosts, now);
+    beacon_lookup_done(hosts);
     NetClientEvent event;
     while (net_client_service_next(&hosts->net, &event))
     {
@@ -308,13 +308,13 @@ static void update_locked(Hosts* hosts, double now)
                     {
                         SDL_Log("Network: another paired device answered there; forgotten here only");
                         net_client_close(&hosts->net.client);
-                        forget_here(hosts, index);
+                        known_hosts_forget_here(hosts, index);
                         break;
                     }
                     net_client_unpair(&hosts->net.client, static_cast<uint32_t>(event.device));
-                    forget_info(hosts, key);
-                    rebuild_known(hosts);
-                    known_removed(hosts, index);
+                    known_hosts_forget_info(hosts, key);
+                    known_hosts_rebuild(hosts);
+                    known_hosts_removed(hosts, index);
                     SDL_Log("Network: unpaired on both sides");
                 }
                 break;
@@ -328,7 +328,7 @@ static void update_locked(Hosts* hosts, double now)
                 net_client_close(&hosts->net.client);
                 break;
             }
-            on_ready(hosts, &event, hosts->connecting_to);
+            host_link_on_ready(hosts, &event, hosts->connecting_to);
             if (hosts->link == LinkStatus::ready)
             {
                 hosts->next_stats = 0.0;   // the first ping right away
@@ -341,13 +341,13 @@ static void update_locked(Hosts* hosts, double now)
                 hosts->headless_on = false;
                 hosts->headless_yours = false;
                 hosts->pause_offered = false;
-                send_devices_request(hosts);
+                host_ports_request(hosts);
                 if (hosts->stream_flags != 0)
                 {
                     bool asked = net_client_service_set_stream(&hosts->net, hosts->stream_flags);
                     SDL_Log("Network: remote play %s", asked ? "asked for" : "NOT asked for (not ready)");
                     hosts->has_tuning_result = false;
-                    send_tuning(hosts);
+                    remote_stream_send_tuning(hosts);
                 }
                 if (hosts->linked == HOSTS_GUEST)
                 {
@@ -363,7 +363,7 @@ static void update_locked(Hosts* hosts, double now)
                 // Any paired level may run it (Andrés, 2026-11-20).
                 if (!host->measured || hosts->measure_wanted)
                 {
-                    speed_start(hosts);
+                    speed_test_start(hosts);
                 }
                 hosts->measure_wanted = false;
             }
@@ -374,15 +374,15 @@ static void update_locked(Hosts* hosts, double now)
             SDL_Log("Network: the host unpaired this phone");
             if (hosts->linked >= 0 && hosts->linked < static_cast<int32_t>(hosts->known.size()))
             {
-                forget_info(hosts, hosts->known[static_cast<size_t>(hosts->linked)].key);
+                known_hosts_forget_info(hosts, hosts->known[static_cast<size_t>(hosts->linked)].key);
             }
             int32_t gone = hosts->linked;
-            rebuild_known(hosts);
+            known_hosts_rebuild(hosts);
             hosts->link = LinkStatus::failed;
             hosts->linked = -1;
             if (gone >= 0)
             {
-                known_removed(hosts, gone);   // (its connection is already over)
+                known_hosts_removed(hosts, gone);   // (its connection is already over)
             }
             hosts->refusal = NetClientRefusal::not_paired;
             break;
@@ -406,7 +406,7 @@ static void update_locked(Hosts* hosts, double now)
                 // SETTINGS granted with DEVICES wanted: ask now; taken away: the list goes.
                 if ((event.caps & NET_CAP_SETTINGS) != 0)
                 {
-                    send_devices_request(hosts);
+                    host_ports_request(hosts);
                 }
                 else
                 {
@@ -432,7 +432,7 @@ static void update_locked(Hosts* hosts, double now)
                 hosts->pending_unpair = -1;
                 if (index < static_cast<int32_t>(hosts->known.size()))
                 {
-                    forget_here(hosts, index);
+                    known_hosts_forget_here(hosts, index);
                 }
                 break;
             }
@@ -489,7 +489,7 @@ static void update_locked(Hosts* hosts, double now)
             SDL_Log("Network: %s shows a code%s", event.host.name, event.retry ? " (the last one was wrong)" : "");
             break;
         case NetClientEventType::closed:
-            speed_stop(hosts);
+            speed_test_stop(hosts);
             hosts->game_known = false;
             hosts->pause_offered = false;
             hosts->devices_known = false;
@@ -519,14 +519,14 @@ static void update_locked(Hosts* hosts, double now)
     // or less rebuilds the list, when nothing holds an index into it.
     if (hosts->known_generation != hosts->net.client.trust_generation && hosts->pending_unpair < 0)
     {
-        refresh_known(hosts, !client_busy(hosts));
+        known_hosts_refresh(hosts, !host_link_busy(hosts));
     }
-    if (hosts->connect_pending && !client_busy(hosts))
+    if (hosts->connect_pending && !host_link_busy(hosts))
     {
         hosts->connect_pending = false;
         bool valid = hosts->linked == HOSTS_GUEST ||
                      (hosts->linked >= 0 && hosts->linked < static_cast<int32_t>(hosts->known.size()));
-        if (!valid || !start_connect(hosts, hosts->linked))
+        if (!valid || !host_link_start(hosts, hosts->linked))
         {
             hosts->link = LinkStatus::failed;
             hosts->refusal = NetClientRefusal::connection;
@@ -541,7 +541,7 @@ static void update_locked(Hosts* hosts, double now)
         hosts->next_stats = now + STATS_SECONDS;
         hosts->has_stats = net_client_stats(&hosts->net.client, &hosts->stats);
     }
-    speed_update(hosts);
+    speed_test_update(hosts);
 }
 
 void hosts_update(Hosts* hosts, double now)
@@ -553,5 +553,5 @@ void hosts_update(Hosts* hosts, double now)
     net_client_service_lock(&hosts->net);
     update_locked(hosts, now);
     net_client_service_unlock(&hosts->net);
-    code_update(hosts, now);
+    pairing_code_update(hosts, now);
 }

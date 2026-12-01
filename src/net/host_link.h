@@ -11,9 +11,9 @@
 void hosts_disconnect(Hosts* hosts);
 
 // Connecting
-bool client_busy(const Hosts* hosts);
-bool start_connect(Hosts* hosts, int32_t index);
-bool connect_locked(Hosts* hosts, int32_t index);
+bool host_link_busy(const Hosts* hosts);
+bool host_link_start(Hosts* hosts, int32_t index);
+bool host_link_connect_locked(Hosts* hosts, int32_t index);
 
 // Ready
-void on_ready(Hosts* hosts, const NetClientEvent* event, NetAddress address);
+void host_link_on_ready(Hosts* hosts, const NetClientEvent* event, NetAddress address);

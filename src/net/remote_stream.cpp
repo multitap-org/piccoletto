@@ -6,7 +6,7 @@
 // --- Tuning -----------------------------------------------------------------
 
 // stream_tuning to the host, while streaming (under the lock).
-void send_tuning(Hosts* hosts)
+void remote_stream_send_tuning(Hosts* hosts)
 {
     if (!hosts->tuning_wanted || hosts->stream_flags == 0 || hosts->link != LinkStatus::ready)
     {
@@ -31,7 +31,7 @@ void hosts_set_stream_tuning(Hosts* hosts, const NetStreamTuning* tuning)
     hosts->tuning = *tuning;
     hosts->tuning_wanted = true;
     net_client_service_lock(&hosts->net);
-    send_tuning(hosts);
+    remote_stream_send_tuning(hosts);
     net_client_service_unlock(&hosts->net);
 }
 
@@ -55,7 +55,7 @@ void hosts_stream_start(Hosts* hosts)
         net_client_service_lock(&hosts->net);
         bool asked = net_client_service_set_stream(&hosts->net, hosts->stream_flags);
         hosts->has_tuning_result = false;
-        send_tuning(hosts);
+        remote_stream_send_tuning(hosts);
         net_client_service_unlock(&hosts->net);
         SDL_Log("Network: remote play %s", asked ? "asked for" : "NOT asked for (not ready)");
     }

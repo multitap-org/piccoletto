@@ -43,7 +43,7 @@ int32_t hosts_pad_port(const Hosts* hosts)
 
 // The host's devices list (under the lock): devices_request with SETTINGS
 // granted (DEVICES moves them), devices_watch without (the ports' tabs, read only).
-void send_devices_request(Hosts* hosts)
+void host_ports_request(Hosts* hosts)
 {
     if (!hosts->devices_wanted || hosts->link != LinkStatus::ready || hosts->linked < 0 ||
         hosts->linked >= static_cast<int32_t>(hosts->known.size()))
@@ -66,7 +66,7 @@ void hosts_request_devices(Hosts* hosts)
     if (hosts->ok)
     {
         net_client_service_lock(&hosts->net);
-        send_devices_request(hosts);
+        host_ports_request(hosts);
         net_client_service_unlock(&hosts->net);
     }
 }

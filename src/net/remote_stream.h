@@ -7,4 +7,4 @@
 #include "hosts_parts.h"
 
 // Tuning
-void send_tuning(Hosts* hosts);
+void remote_stream_send_tuning(Hosts* hosts);

@@ -22,7 +22,7 @@ void hosts_disconnect(Hosts* hosts)
         hosts->resolve.queued = false;     // ... and an ENTER A CODE waiting for it with it
         net_client_service_unlock(&hosts->net);
     }
-    speed_stop(hosts);
+    speed_test_stop(hosts);
     hosts->has_stats = false;
     hosts->connect_pending = false;
     hosts->pause_offered = false;
@@ -46,7 +46,7 @@ void hosts_cancel(Hosts* hosts)
 
 // The connection is in use: running, or a beacon lookup hasn't ended (even
 // one nobody wants any more: the next connection waits for it).
-bool client_busy(const Hosts* hosts)
+bool host_link_busy(const Hosts* hosts)
 {
     return hosts->net.client.state != NetClientState::idle || hosts->resolve.thread != nullptr;
 }
@@ -56,7 +56,7 @@ bool client_busy(const Hosts* hosts)
 // internet, unless that try just got no answer), else through its beacon
 // (the default one for hosts paired on the LAN): its addresses looked up first (UDP
 // hole punching, then WebRTC); in a browser WebRTC through the signaling.
-bool start_connect(Hosts* hosts, int32_t index)
+bool host_link_start(Hosts* hosts, int32_t index)
 {
     hosts->guest_ended = false;
     if (index == HOSTS_GUEST)
@@ -67,10 +67,10 @@ bool start_connect(Hosts* hosts, int32_t index)
             return false;
         }
         hosts->connecting_to = NetAddress{};
-        use_beacon(hosts, hosts->guest_beacon);
+        beacon_lookup_use(hosts, hosts->guest_beacon);
         if (hosts->lan)
         {
-            if (!resolve_start(hosts, hosts->guest_beacon))
+            if (!beacon_lookup_start(hosts, hosts->guest_beacon))
             {
                 return false;
             }
@@ -87,10 +87,10 @@ bool start_connect(Hosts* hosts, int32_t index)
         return net_client_connect(&hosts->net.client, host->address, false);
     }
     hosts->connecting_to = NetAddress{};
-    use_beacon(hosts, host->beacon);
+    beacon_lookup_use(hosts, host->beacon);
     if (hosts->lan)
     {
-        if (!resolve_start(hosts, host->beacon))
+        if (!beacon_lookup_start(hosts, host->beacon))
         {
             return false;
         }
@@ -101,7 +101,7 @@ bool start_connect(Hosts* hosts, int32_t index)
     return net_client_connect_beacon(&hosts->net.client, nullptr, 0, static_cast<uint32_t>(index));
 }
 
-bool connect_locked(Hosts* hosts, int32_t index)
+bool host_link_connect_locked(Hosts* hosts, int32_t index)
 {
     hosts->measure_only = false;   // a mode wants the connection: it stays
     bool guest = index == HOSTS_GUEST && hosts->has_guest;
@@ -124,8 +124,8 @@ bool connect_locked(Hosts* hosts, int32_t index)
     hosts->lan_failed = false;
     // The last connection may still be closing (HOME, then a mode right
     // away): then hosts_update connects once it's gone.
-    hosts->connect_pending = client_busy(hosts);
-    if (!hosts->connect_pending && !start_connect(hosts, index))
+    hosts->connect_pending = host_link_busy(hosts);
+    if (!hosts->connect_pending && !host_link_start(hosts, index))
     {
         hosts->link = LinkStatus::failed;
         hosts->refusal = NetClientRefusal::connection;
@@ -137,14 +137,14 @@ bool connect_locked(Hosts* hosts, int32_t index)
 bool hosts_connect(Hosts* hosts, int32_t index)
 {
     net_client_service_lock(&hosts->net);
-    bool started = connect_locked(hosts, index);
+    bool started = host_link_connect_locked(hosts, index);
     net_client_service_unlock(&hosts->net);
     return started;
 }
 
 // --- Ready ------------------------------------------------------------------
 
-void on_ready(Hosts* hosts, const NetClientEvent* event, NetAddress address)
+void host_link_on_ready(Hosts* hosts, const NetClientEvent* event, NetAddress address)
 {
     if (event->guest)
     {
@@ -158,7 +158,7 @@ void on_ready(Hosts* hosts, const NetClientEvent* event, NetAddress address)
     }
     if (event->newly_paired)
     {
-        rebuild_known(hosts);
+        known_hosts_rebuild(hosts);
     }
     if (event->device < 0 || event->device >= static_cast<int32_t>(hosts->known.size()))
     {
@@ -178,8 +178,8 @@ void on_ready(Hosts* hosts, const NetClientEvent* event, NetAddress address)
     }
     host->granted = event->caps;
     host->kind = event->host.kind;
-    write_info(hosts, host);
-    found_match_known(hosts);   // (a host just paired on the LAN: answering at the address learnt now)
+    known_hosts_write_info(hosts, host);
+    discovery_match_known(hosts);   // (a host just paired on the LAN: answering at the address learnt now)
     // Pairing with a host that already knows us (and we it): it welcomes us
     // without asking for the code. Paired all the same.
     if (event->newly_paired || hosts->pair == PairStatus::busy)
@@ -216,9 +216,9 @@ static void forget_locked(Hosts* hosts, int32_t index)
         net_client_unpair(&hosts->net.client, static_cast<uint32_t>(index));
         hosts->link = LinkStatus::idle;
         hosts->linked = -1;
-        forget_info(hosts, key);
-        rebuild_known(hosts);
-        known_removed(hosts, index);
+        known_hosts_forget_info(hosts, key);
+        known_hosts_rebuild(hosts);
+        known_hosts_removed(hosts, index);
         return;
     }
     // Reachable: connect to tell it (hosts_update finishes it); else only here.
@@ -230,7 +230,7 @@ static void forget_locked(Hosts* hosts, int32_t index)
         hosts->connecting_to = host->address;
         return;
     }
-    forget_here(hosts, index);
+    known_hosts_forget_here(hosts, index);
 }
 
 void hosts_forget(Hosts* hosts, int32_t index)

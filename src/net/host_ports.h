@@ -7,4 +7,4 @@
 #include "hosts_parts.h"
 
 // DEVICES
-void send_devices_request(Hosts* hosts);
+void host_ports_request(Hosts* hosts);

@@ -16,7 +16,7 @@ static std::string key_section(const uint8_t* key)
     return std::string("host:") + hex;
 }
 
-bool same_address(NetAddress a, NetAddress b)
+bool known_hosts_same_address(NetAddress a, NetAddress b)
 {
     return net_address_equal(a, b);   // (IPv4 or IPv6)
 }
@@ -46,7 +46,7 @@ static void read_info(const Hosts* hosts, KnownHost* host)
     host->up_kbps = up != nullptr ? static_cast<uint32_t>(std::strtoul(up, nullptr, 10)) : 0;
 }
 
-void write_info(Hosts* hosts, const KnownHost* host)
+void known_hosts_write_info(Hosts* hosts, const KnownHost* host)
 {
     std::string section = key_section(host->key);
     if (host->address.port != 0)
@@ -83,7 +83,7 @@ void write_info(Hosts* hosts, const KnownHost* host)
 
 // Drops a host from what hosts.cfg keeps (after the client's trust list lost
 // it: net_client_unpair, or the host unpaired us).
-void forget_info(Hosts* hosts, const uint8_t* key)
+void known_hosts_forget_info(Hosts* hosts, const uint8_t* key)
 {
     std::string section = key_section(key);
     const char* const KEYS[] = {"address", "port", "access", "down_kbps", "up_kbps"};
@@ -102,7 +102,7 @@ bool hosts_over_internet(const Hosts* hosts, const KnownHost* host)
 }
 
 // The known list from the client's trusted hosts (after loading, pairing, forgetting).
-void rebuild_known(Hosts* hosts)
+void known_hosts_rebuild(Hosts* hosts)
 {
     hosts->known.clear();
     for (size_t i = 0; i < hosts->net.client.trust.devices.size(); i++)
@@ -125,14 +125,14 @@ void rebuild_known(Hosts* hosts)
         hosts->known.push_back(host);
     }
     hosts->known_generation = hosts->net.client.trust_generation;
-    found_match_known(hosts);
+    discovery_match_known(hosts);
 }
 
 // After the device file changed: the same devices in the same order get
 // their names and grants refreshed in place (what only this run knows, as
 // `measured` and `online`, stays); otherwise the list is built again (when
 // `may_rebuild`: nothing holds an index into it).
-void refresh_known(Hosts* hosts, bool may_rebuild)
+void known_hosts_refresh(Hosts* hosts, bool may_rebuild)
 {
     const std::vector<NetTrustedDevice>* devices = &hosts->net.client.trust.devices;
     bool same = devices->size() == hosts->known.size();
@@ -146,7 +146,7 @@ void refresh_known(Hosts* hosts, bool may_rebuild)
     }
     if (!same)
     {
-        rebuild_known(hosts);
+        known_hosts_rebuild(hosts);
         return;
     }
     for (size_t i = 0; i < devices->size(); i++)
@@ -180,7 +180,7 @@ static int32_t place_after_removal(int32_t held, int32_t removed)
 // connection to the host that left is closed; a FORGET waiting to tell
 // another host, a lookup or a connection running to another, and a speed
 // test's host stay on their own host.
-void known_removed(Hosts* hosts, int32_t removed)
+void known_hosts_removed(Hosts* hosts, int32_t removed)
 {
     if (hosts->linked == removed)
     {
@@ -192,12 +192,12 @@ void known_removed(Hosts* hosts, int32_t removed)
     hosts->paired_index = place_after_removal(hosts->paired_index, removed);
 }
 
-void forget_here(Hosts* hosts, int32_t index)
+void known_hosts_forget_here(Hosts* hosts, int32_t index)
 {
     uint8_t key[NET_KEY_SIZE];
     std::memcpy(key, hosts->known[static_cast<size_t>(index)].key, NET_KEY_SIZE);
     net_client_unpair(&hosts->net.client, static_cast<uint32_t>(index));   // not connected: only our list
-    forget_info(hosts, key);
-    rebuild_known(hosts);
-    known_removed(hosts, index);
+    known_hosts_forget_info(hosts, key);
+    known_hosts_rebuild(hosts);
+    known_hosts_removed(hosts, index);
 }
