@@ -256,8 +256,8 @@ msgid "LANGUAGE"
 msgstr "IDIOMA"
 
 msgctxt "value_language_auto"
-msgid "AUTOMATIC"
-msgstr "AUTOMÁTICO"
+msgid "AUTO"
+msgstr "AUTO"
 
 msgctxt "settings_vibrate"
 msgid "VIBRATE ON PRESS"
