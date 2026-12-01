@@ -15,17 +15,17 @@ static void apply_pacing(App* app)
 {
     bool playing = app->screen == Screen::remote_play;
     StreamPacing pacing = playing ? app->settings.pacing : StreamPacing::balanced;
-    uint32_t queue = pacing == StreamPacing::smooth ? 3 : 1;
-    uint32_t in_flight = pacing == StreamPacing::latency ? 1 : FRAMES_IN_FLIGHT;
-    bool start_late = pacing == StreamPacing::latency;
-    hosts_set_frame_queue(&app->hosts, queue);
+    StreamPacingPlan plan = stream_pacing_plan(pacing, FRAMES_IN_FLIGHT);
+    uint32_t in_flight = plan.in_flight;
+    bool start_late = plan.start_late;
+    hosts_set_frame_queue(&app->hosts, plan.queue);
     // And on the host, for this stream only (stream_tuning; piccolo's
     // settings aren't touched): SMOOTH keeps the host's own frame delay,
     // BALANCED and LATENCY ask for its AUTO search (run-ahead later).
     if (playing)
     {
         NetStreamTuning tuning;
-        tuning.delay = pacing == StreamPacing::smooth ? NetStreamDelay::host : NetStreamDelay::automatic;
+        tuning.delay = plan.host_delay ? NetStreamDelay::host : NetStreamDelay::automatic;
         hosts_set_stream_tuning(&app->hosts, &tuning);
     }
     if (app_shell_frames_in_flight(&app->shell) != in_flight || app_shell_wait_for_present(&app->shell) != start_late)

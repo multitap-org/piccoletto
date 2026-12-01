@@ -60,6 +60,15 @@ int main()
     platform_host_name(tiny, sizeof(tiny));
     check(std::strlen(tiny) <= 3, "platform: a small buffer is ended");
 
+    // The pacing: LATENCY is one frame in flight and a late start, SMOOTH a
+    // queue of three and the host's own delay, BALANCED neither.
+    StreamPacingPlan latency = stream_pacing_plan(StreamPacing::latency, 2);
+    check(latency.queue == 1 && latency.in_flight == 1 && latency.start_late && !latency.host_delay, "pacing: latency");
+    StreamPacingPlan balanced = stream_pacing_plan(StreamPacing::balanced, 2);
+    check(balanced.queue == 1 && balanced.in_flight == 2 && !balanced.start_late && !balanced.host_delay, "pacing: balanced");
+    StreamPacingPlan smooth = stream_pacing_plan(StreamPacing::smooth, 2);
+    check(smooth.queue == 3 && smooth.in_flight == 2 && !smooth.start_late && smooth.host_delay, "pacing: smooth");
+
     std::printf("%s\n", g_failures == 0 ? "settings: all passed" : "settings: FAILED");
     return g_failures == 0 ? 0 : 1;
 }

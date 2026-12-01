@@ -159,3 +159,13 @@ void piccoletto_settings_save(const PiccolettoSettings* settings, SettingsFile* 
     settings_file_set(file, "", "remote_play_pacing", PACING_KEYS[static_cast<int32_t>(settings->pacing)]);
     settings_file_set(file, "", shader_key(settings->shader_gl), shader_preset(settings->shader_gl, settings->shader)->key);
 }
+
+StreamPacingPlan stream_pacing_plan(StreamPacing pacing, uint32_t usual_in_flight)
+{
+    StreamPacingPlan plan;
+    plan.queue = pacing == StreamPacing::smooth ? 3 : 1;
+    plan.in_flight = pacing == StreamPacing::latency ? 1 : usual_in_flight;
+    plan.start_late = pacing == StreamPacing::latency;
+    plan.host_delay = pacing == StreamPacing::smooth;
+    return plan;
+}

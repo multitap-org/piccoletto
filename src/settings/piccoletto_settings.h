@@ -59,6 +59,18 @@ void piccoletto_settings_set_name(PiccolettoSettings* settings, const char* name
 // then to fit `capacity` (the suffix stays). "" when `host_name` is.
 void piccoletto_default_name(const char* host_name, char* out, size_t capacity);
 
+// What a pacing sets while REMOTE PLAY is open (app_stream.cpp applies it).
+struct StreamPacingPlan
+{
+    uint32_t queue = 1;            // pictures kept waiting for their frame (1 = always the newest)
+    uint32_t in_flight = 2;        // frames the renderer has in flight
+    bool     start_late = false;   // the next frame starts when the last one was shown
+    bool     host_delay = false;   // the host keeps its own frame delay (else its AUTO search)
+};
+
+// `usual_in_flight`: the renderer's own (FRAMES_IN_FLIGHT).
+StreamPacingPlan stream_pacing_plan(StreamPacing pacing, uint32_t usual_in_flight);
+
 void piccoletto_settings_load(PiccolettoSettings* settings, const SettingsFile* file);
 void piccoletto_settings_save(const PiccolettoSettings* settings, SettingsFile* file);
 

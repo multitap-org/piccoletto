@@ -318,6 +318,17 @@ if(MULTITAP_BUILD_TESTS AND NOT EMSCRIPTEN AND CMAKE_SYSTEM_NAME STREQUAL "Linux
     add_test(NAME piccoletto_settings COMMAND piccoletto_settings_test)
 endif()
 
+# The page's bridge: the state written as JSON, the commands' queue, and the
+# command and screen numbers the page's script has against the program's.
+if(MULTITAP_BUILD_TESTS AND NOT EMSCRIPTEN)
+    add_executable(piccoletto_web_shell_test tests/web_shell_test.cpp src/ui/web_shell.cpp)
+    target_include_directories(piccoletto_web_shell_test PRIVATE ${PICCOLETTO_SOURCE_FOLDERS})
+    multitap_set_project_flags(piccoletto_web_shell_test)
+    add_test(NAME piccoletto_web_shell COMMAND piccoletto_web_shell_test
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/web_shell.h" "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/screens.h"
+        "${CMAKE_CURRENT_SOURCE_DIR}/web/page/piccoletto-shell.js")
+endif()
+
 # Linux only: it runs a beacon in the process (beacon_core), and
 # multitap-net builds the beacon's server code only there (like its own
 # net_beacon test).
