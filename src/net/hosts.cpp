@@ -32,18 +32,19 @@ bool hosts_create(Hosts* hosts, const char* settings_folder, const NetDeviceInfo
         return false;
     }
     // This phone's key and the paired list, as piccolo opens its own
-    // (multitap-net's net_open_identity: the identity made the first time,
+    // (multitap-net's net_open_identity_load: the identity made the first time,
     // the hosts' old list from before 2026-11-25 merged once, never into a
     // list that is there but unreadable).
     hosts->identity_path = dir + "/" + NET_IDENTITY_FILE;
     hosts->identity_unreadable = false;
     NetKeypair identity;
-    if (!net_open_identity(settings_folder, &identity, &hosts->trust_path))
+    NetIdentityLoad load = net_open_identity_load(settings_folder, &identity, &hosts->trust_path);
+    if (load != NetIdentityLoad::loaded && load != NetIdentityLoad::created)
     {
-        // Why: a key that is there but unreadable (never made anew: that
-        // would undo every pairing) is told to the user (the SETTINGS COULD
-        // NOT BE READ card); asking again writes nothing over it.
-        hosts->identity_unreadable = net_identity_open_file(hosts->identity_path.c_str(), &identity) == NetIdentityLoad::unreadable;
+        // A key that is there but unreadable (never made anew: that would
+        // undo every pairing) is told to the user (the SETTINGS COULD NOT BE
+        // READ card).
+        hosts->identity_unreadable = load == NetIdentityLoad::unreadable;
         net_keypair_wipe(&identity);
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Network: %s in %s; pairing and playing are off",
                      hosts->identity_unreadable ? "net_identity.cfg is there but can't be read" : "no identity", settings_folder);
