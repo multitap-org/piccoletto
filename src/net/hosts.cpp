@@ -35,14 +35,21 @@ bool hosts_create(Hosts* hosts, const char* settings_folder, const NetDeviceInfo
     // (multitap-net's net_open_identity: the identity made the first time,
     // the hosts' old list from before 2026-11-25 merged once, never into a
     // list that is there but unreadable).
+    hosts->identity_path = dir + "/" + NET_IDENTITY_FILE;
+    hosts->identity_unreadable = false;
     NetKeypair identity;
     if (!net_open_identity(settings_folder, &identity, &hosts->trust_path))
     {
-        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Network: no identity in %s; pairing and playing are off", settings_folder);
+        // Why: a key that is there but unreadable (never made anew: that
+        // would undo every pairing) is told to the user (the SETTINGS COULD
+        // NOT BE READ card); asking again writes nothing over it.
+        hosts->identity_unreadable = net_identity_open_file(hosts->identity_path.c_str(), &identity) == NetIdentityLoad::unreadable;
+        net_keypair_wipe(&identity);
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Network: %s in %s; pairing and playing are off",
+                     hosts->identity_unreadable ? "net_identity.cfg is there but can't be read" : "no identity", settings_folder);
         net_shutdown();
         return false;
     }
-    hosts->identity_path = dir + "/" + NET_IDENTITY_FILE;
     net_discovery_list_set_own_key(&hosts->found.list, identity.public_key);   // (GENERATE PAIRING CODE's listener answers too)
     known_hosts_move_reach(hosts, hosts->trust_path.c_str());   // hosts.cfg's addresses and beacons, once
     hosts->device_info = *info;

@@ -159,7 +159,7 @@ void load_files(App* app)
 // there but could not be read, and the card that says so.
 void find_unreadable_files(App* app)
 {
-    const char* names[3] = {};
+    const char* names[4] = {};
     int32_t count = 0;
     if (app->files.settings_unreadable)
     {
@@ -173,15 +173,42 @@ void find_unreadable_files(App* app)
     {
         names[count++] = "HOSTS.CFG";
     }
+    // (This phone's key has its own line on the card: no defaults for it,
+    // networking stays off.)
+    int32_t settings_count = count;
+    if (app->hosts.identity_unreadable)
+    {
+        names[count++] = "NET_IDENTITY.CFG";
+    }
     app->files.error_files[0] = '\0';
-    for (int32_t i = 0; i < count; i++)
+    for (int32_t i = 0; i < settings_count; i++)
     {
         size_t used = std::strlen(app->files.error_files);
         std::snprintf(app->files.error_files + used, sizeof(app->files.error_files) - used, "%s%s", i > 0 ? ", " : "", names[i]);
-        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "%s exists but could not be read: defaults for this run, nothing is saved over it",
-                     names[i]);
     }
+    for (int32_t i = 0; i < count; i++)
+    {
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "%s exists but could not be read: %s for this run, nothing is saved over it",
+                     names[i], i < settings_count ? "defaults" : "no networking");
+    }
+    app->files.error_identity = app->hosts.identity_unreadable;
     app->files.error_open = count > 0;
+}
+
+// Later (PAIR's TRY AGAIN started networking, GENERATE PAIRING CODE read the
+// key): this phone's key found unreadable since start gets the card too.
+void tell_identity_unreadable(App* app)
+{
+    if (!app->hosts.identity_unreadable || app->files.error_identity)
+    {
+        return;
+    }
+    if (!app->files.error_open)
+    {
+        app->files.error_files[0] = '\0';   // (the others were told at start)
+    }
+    app->files.error_identity = true;
+    app->files.error_open = true;
 }
 
 // --- Following the settings -------------------------------------------------

@@ -449,8 +449,17 @@ void draw_screen(App* app)
     // A settings file that could not be read, over any screen until OK.
     if (app->files.error_open && !taps.card_ok)
     {
-        char line[160];
-        std::snprintf(line, sizeof(line), piccoletto_text(&app->strings, Str::files_error_line), app->files.error_files);
+        char line[320] = {};
+        if (app->files.error_files[0] != '\0')
+        {
+            std::snprintf(line, sizeof(line), piccoletto_text(&app->strings, Str::files_error_line), app->files.error_files);
+        }
+        if (app->files.error_identity)
+        {
+            size_t used = std::strlen(line);
+            std::snprintf(line + used, sizeof(line) - used, "%s%s", used > 0 ? " " : "",
+                          piccoletto_text(&app->strings, Str::files_error_identity));
+        }
         WatchCard card;
         card.shown = true;
         card.title = piccoletto_text(&app->strings, Str::files_error_title);

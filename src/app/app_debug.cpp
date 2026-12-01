@@ -135,6 +135,7 @@ bool debug_preview_setup(App* app, const char* name, Screen* screen, PreviewOver
     {
         app->files.error_open = true;   // the card over HOME (nothing is changed on disk)
         std::snprintf(app->files.error_files, sizeof(app->files.error_files), "%s", "PICCOLETTO.CFG, HOSTS.CFG");
+        app->files.error_identity = true;   // (and the key's line)
         *screen = Screen::home;
         return true;
     }

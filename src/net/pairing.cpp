@@ -218,8 +218,17 @@ bool hosts_show_code(Hosts* hosts, const char* beacon, double now)
     pairing_end_shown(hosts);
     hosts->code.failed = true;   // until it is up
     NetKeypair identity;
-    if (!net_identity_load_or_create(hosts->identity_path.c_str(), &identity))
+    NetIdentityLoad load = net_identity_open_file(hosts->identity_path.c_str(), &identity);
+    if (load != NetIdentityLoad::loaded && load != NetIdentityLoad::created)
     {
+        // (Read at start, so it went unreadable since: never made anew, which
+        // would undo every pairing.)
+        if (load == NetIdentityLoad::unreadable)
+        {
+            hosts->identity_unreadable = true;
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Pairing: net_identity.cfg is there but can't be read; no code");
+        }
+        net_keypair_wipe(&identity);
         return false;
     }
     // Any free port: nobody finds piccoletto on the LAN (it offers nothing);

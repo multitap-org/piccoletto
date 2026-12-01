@@ -182,6 +182,8 @@ card_no_port = NO FREE PORT: PRESS START WHEN ONE FREES UP
 # SETTINGS COULD NOT BE READ (a file there that couldn't be read, at start)
 files_error_title = SETTINGS COULD NOT BE READ
 files_error_line = %s: AT THEIR DEFAULTS FOR NOW, NOTHING IS SAVED OVER THEM
+# This phone's key (net_identity.cfg) there but unreadable: networking stays off.
+files_error_identity = NET_IDENTITY.CFG: NO PAIRING OR PLAYING FOR NOW, NOTHING IS SAVED OVER IT
 
 # DEVICES (retroui's ports view)
 ports_tab = P%u

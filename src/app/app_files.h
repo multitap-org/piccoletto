@@ -21,6 +21,7 @@ struct AppFiles
     bool           settings_unreadable = false;
     bool           error_open = false;              // SETTINGS COULD NOT BE READ, until OK
     char           error_files[96] = {};            // "PICCOLETTO.CFG, TOUCH_LAYOUTS.CFG"
+    bool           error_identity = false;          // ... and NET_IDENTITY.CFG (its own line: networking is off)
 };
 
 // The folder
@@ -30,6 +31,7 @@ void find_files(App* app);
 void save_settings(App* app);
 void load_files(App* app);
 void find_unreadable_files(App* app);
+void tell_identity_unreadable(App* app);
 
 // Following the settings
 void apply_settings(App* app);

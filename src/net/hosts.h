@@ -250,6 +250,9 @@ struct Hosts
     NetClientService       net;                 // the connection, on its thread (net.client under its lock)
     NetDeviceInfo          device_info;         // this phone (hosts_create)
     std::string            identity_path;       // net_identity.cfg (the listener loads the key itself)
+    // net_identity.cfg is there but could not be read (multitap-net's
+    // net_identity_open_file): networking stays off and it is never saved over.
+    bool                   identity_unreadable = false;
     std::string            trust_path;          // net_devices.cfg
     uint32_t               next_request = 1;    // ids for requests to the host
     bool                   trust_unreadable = false;   // net_devices.cfg is there but could not be read: a pairing

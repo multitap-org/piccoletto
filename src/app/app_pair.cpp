@@ -214,6 +214,7 @@ NavRequest pair_tap(App* app, PairScreenPress tap, int32_t found_count)
         {
             pair_device_reset(app);
             hosts_show_code(hosts, app->pair.pairing.beacon.c_str(), now_seconds());
+            tell_identity_unreadable(app);
         }
         else
         {
@@ -257,6 +258,7 @@ NavRequest pair_tap(App* app, PairScreenPress tap, int32_t found_count)
         {
             hosts_show_code(hosts, app->pair.pairing.beacon.c_str(), now_seconds());
         }
+        tell_identity_unreadable(app);
         break;
     case PairScreenPress::done:
     {
