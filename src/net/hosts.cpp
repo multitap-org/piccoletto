@@ -32,31 +32,19 @@ bool hosts_create(Hosts* hosts, const char* settings_folder, const NetDeviceInfo
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Network: can't start; pairing and playing are off");
         return false;
     }
+    // This phone's key and the paired list, as piccolo opens its own
+    // (multitap-net's net_open_identity: the identity made the first time,
+    // the hosts' old list from before 2026-11-25 merged once, never into a
+    // list that is there but unreadable).
     NetKeypair identity;
-    std::string identity_path = dir + "/net_identity.cfg";
-    if (!net_identity_load_or_create(identity_path.c_str(), &identity))
+    if (!net_open_identity(settings_folder, &identity, &hosts->trust_path))
     {
-        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Network: no identity at %s; pairing and playing are off",
-                     identity_path.c_str());
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Network: no identity in %s; pairing and playing are off", settings_folder);
         net_shutdown();
         return false;
     }
-    hosts->identity_path = identity_path;
-    hosts->trust_path = dir + "/net_devices.cfg";
+    hosts->identity_path = dir + "/" + NET_IDENTITY_FILE;
     hosts->device_info = *info;
-    // Before 2026-11-25 the hosts had a list of their own: it joins the
-    // paired devices once (one record per device).
-    std::string old_hosts = dir + "/net_hosts.cfg";
-    NetTrust trust;
-    net_trust_file_lock();
-    // A list that is there but unreadable is not an empty one: merging into
-    // it would save over every pairing. The merge waits for a start where
-    // the file reads.
-    if (net_trust_load(&trust, hosts->trust_path.c_str()))
-    {
-        net_trust_merge_old_hosts(&trust, hosts->trust_path.c_str(), old_hosts.c_str());
-    }
-    net_trust_file_unlock();
     bool created = net_client_service_start(&hosts->net, &identity, info, hosts->trust_path.c_str());
     net_keypair_wipe(&identity);
     if (!created)
