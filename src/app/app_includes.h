@@ -32,6 +32,7 @@
 #include "quick_menu.h"
 #include "pad_editor.h"
 #include "pad_layouts.h"
+#include "touch_pad.h"
 #include "pair_screen.h"
 #include "piccoletto_version.h"
 #include "pixel_font.h"

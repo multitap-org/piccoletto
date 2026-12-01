@@ -1,5 +1,5 @@
-// piccoletto's folder and the two files it keeps there (settings/piccoletto.cfg,
-// settings/touch_layouts.cfg), and what follows the settings every frame.
+// piccoletto's folder and its settings file (settings/piccoletto.cfg; the
+// touch pad's is touch_pad.cpp's), and what follows the settings every frame.
 
 #include "app_files.h"
 #include "app.h"
@@ -39,22 +39,6 @@ void find_files(App* app)
     }
     app->files.settings_folder = settings;
     app->files.settings_path = settings + "/piccoletto.cfg";
-    // The touch pad's layouts, named as piccolo's (touch_layouts.cfg) so a file
-    // can go from one app to the other; before 2026-11-30 layouts.cfg, moved
-    // to the new name once.
-    app->files.touch_layouts_path = settings + "/touch_layouts.cfg";
-    std::string old_layouts = settings + "/layouts.cfg";
-    if (!host_fs_exists(app->files.touch_layouts_path.c_str()) && host_fs_exists(old_layouts.c_str()))
-    {
-        if (host_fs_rename(old_layouts.c_str(), app->files.touch_layouts_path.c_str()))
-        {
-            SDL_Log("layouts.cfg is touch_layouts.cfg from now on (piccolo's name)");
-        }
-        else
-        {
-            app->files.touch_layouts_path = old_layouts;   // (can't move it: kept where it is)
-        }
-    }
 }
 
 // --- Loading and saving -----------------------------------------------------
@@ -71,16 +55,6 @@ void save_settings(App* app)
     settings_file_save(&app->files.settings_file, app->files.settings_path.c_str(), "piccoletto's settings");
 }
 
-void save_layouts(App* app)
-{
-    if (app->files.touch_layouts_path.empty() || app->files.touch_layouts_unreadable)
-    {
-        return;
-    }
-    pad_layouts_save_file(&app->screens.layouts, &app->files.touch_layouts_file);
-    settings_file_save(&app->files.touch_layouts_file, app->files.touch_layouts_path.c_str(), "piccoletto's pad layouts (EDIT LAYOUT)");
-}
-
 void load_files(App* app)
 {
     if (!app->files.settings_path.empty())
@@ -88,11 +62,7 @@ void load_files(App* app)
         app->files.settings_unreadable = !settings_file_load(&app->files.settings_file, app->files.settings_path.c_str());
     }
     piccoletto_settings_load(&app->settings, &app->files.settings_file);
-    if (!app->files.touch_layouts_path.empty())
-    {
-        app->files.touch_layouts_unreadable = !settings_file_load(&app->files.touch_layouts_file, app->files.touch_layouts_path.c_str());
-    }
-    pad_layouts_load_file(&app->screens.layouts, &app->files.touch_layouts_file);
+    touch_pad_load(&app->screens.touch_pad, app->files.settings_folder.c_str());
 }
 
 // Once at start, after every file was read (hosts.cfg too): the ones that are
@@ -105,7 +75,7 @@ void find_unreadable_files(App* app)
     {
         names[count++] = "PICCOLETTO.CFG";
     }
-    if (app->files.touch_layouts_unreadable)
+    if (app->screens.touch_pad.unreadable)
     {
         names[count++] = "TOUCH_LAYOUTS.CFG";
     }
@@ -135,9 +105,5 @@ void apply_settings(App* app)
     // The gamepad's focus (ImGui draws it around the button) in the theme's highlight.
     uint32_t focus = app->ui.palette.highlight;
     ImGui::GetStyle().Colors[ImGuiCol_NavCursor] = retro_ui_color_vec4(focus | 0xFF000000u);
-    PadLayoutId overlays[2] = {PadLayoutId::remote_overlay_portrait, PadLayoutId::remote_overlay_landscape};
-    for (int32_t i = 0; i < 2; i++)
-    {
-        pad_layout_set_default_alpha(pad_layouts_get(&app->screens.layouts, overlays[i]), app->settings.overlay_opacity);
-    }
+    touch_pad_set_opacity(&app->screens.touch_pad, app->settings.overlay_opacity);
 }

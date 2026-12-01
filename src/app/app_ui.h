@@ -15,8 +15,7 @@ struct AppScreens
     SettingsScreen settings = {};
     PortsWidget   ports      = {};   // the ports' tabs over the pads, and DEVICES
     std::vector<NetDevice> example_devices;   // --screen devices without a host
-    PadLayouts     layouts    = {};
-    PadEditor      editor     = {};
+    TouchPad       touch_pad;         // the pad's layouts, EDIT LAYOUT and touch_layouts.cfg (touch_pad.h)
     uint64_t       guest_ready_at = 0;   // a guest's REMOTE PLAY: when what it may do was last shown
     uint32_t       guest_shown_what = 0xffffffffu;
 };

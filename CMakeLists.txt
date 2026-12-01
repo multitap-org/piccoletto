@@ -204,6 +204,7 @@ set(PICCOLETTO_SOURCES
     src/widgets/quick_menu.cpp
     src/widgets/ports_widget.cpp
     src/widgets/stream_view.cpp
+    src/widgets/touch_pad.cpp
     src/input/real_gamepad.cpp
     src/settings/piccoletto_settings.cpp
     src/settings/shader_presets.cpp

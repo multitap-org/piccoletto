@@ -126,7 +126,7 @@ static void app_save_on_leave(void* data, bool unloading)
     (void)unloading;
     App* app = static_cast<App*>(data);
     save_settings(app);
-    save_layouts(app);
+    touch_pad_save(&app->screens.touch_pad);
     app_storage_flush();
 }
 
@@ -353,7 +353,7 @@ static bool app_startup(App* app, const AppOptions* options)
     {
         open_link(app, join_link.c_str());
     }
-    app->screens.editor.active = edit && (first == Screen::gamepad || first == Screen::remote_play);
+    app->screens.touch_pad.editor.active = edit && (first == Screen::gamepad || first == Screen::remote_play);
     app->overlays.devices_open = open_devices;
     app->started = true;
     return true;
@@ -392,7 +392,7 @@ int main(int argc, char** argv)
     // opened with ?ui=app (piccoletto's own screens in the canvas, as before).
     // Elsewhere false, which is WebShell's default.
     app->web.active = platform_page_has_controls();
-    pad_layouts_init(&app->screens.layouts);
+    touch_pad_init(&app->screens.touch_pad);
 
     AppOptions options;
     parse_options(app, argc, argv, &options);

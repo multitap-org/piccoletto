@@ -114,11 +114,9 @@ void go_to(App* app, Screen screen)
         }
     }
     connect_for(app, screen);
-    if (app->screens.editor.active)
+    if (app->screens.touch_pad.editor.active)
     {
-        // Leaving while editing keeps what was done so far.
-        app->screens.editor.active = false;
-        save_layouts(app);
+        touch_pad_edit_end(&app->screens.touch_pad);   // leaving while editing keeps what was done so far
     }
     if (screen == Screen::pair)
     {
@@ -193,11 +191,10 @@ void handle_action(App* app, NavRequest action)
             break;
         case NavRequest::edit_layout:
             close_menu(app);
-            app->screens.editor.active = true;
+            app->screens.touch_pad.editor.active = true;
             break;
         case NavRequest::edit_done:
-            app->screens.editor.active = false;
-            save_layouts(app);
+            touch_pad_edit_end(&app->screens.touch_pad);
             break;
         case NavRequest::measure:
             hosts_measure(&app->hosts, app->screens.home.selected);
@@ -253,7 +250,7 @@ void go_back(App* app)
     {
         app->screens.settings.theme_list_open = false;
     }
-    else if (app->screens.editor.active)
+    else if (app->screens.touch_pad.editor.active)
     {
         handle_action(app, NavRequest::edit_done);
     }

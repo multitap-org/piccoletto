@@ -355,7 +355,7 @@ void draw_screen(App* app)
     app->ui.pad = &app->input.touch_pad;
     // REMOTE PLAY: the touch controls hide while a real gamepad is connected (unless shown from the sheet).
     bool gamepad_connected = real_gamepad_connected(&app->input.gamepad);
-    bool show_touch = !gamepad_connected || app->input.touch_with_gamepad || app->screens.editor.active;
+    bool show_touch = !gamepad_connected || app->input.touch_with_gamepad || app->screens.touch_pad.editor.active;
     if (watch_only(app))
     {
         show_touch = false;   // only watching (a guest, or no GAMEPAD from this host): no pad there
@@ -385,12 +385,12 @@ void draw_screen(App* app)
             break;
         case Screen::gamepad:
             action = gamepad_screen_draw(&app->ui, hosts_pad_port(&app->hosts), &link,
-                                         selected_allows(app, NET_CAP_STREAM), &app->screens.layouts, &app->screens.editor);
+                                         selected_allows(app, NET_CAP_STREAM), &app->screens.touch_pad.layouts, &app->screens.touch_pad.editor);
             break;
         case Screen::remote_play:
             action = remote_play_screen_draw(&app->ui, selected_host(app), hosts_pad_port(&app->hosts), &link,
-                                             selected_allows(app, NET_CAP_STREAM), show_touch, &app->stream.shape, &app->screens.layouts,
-                                             &app->screens.editor);
+                                             selected_allows(app, NET_CAP_STREAM), show_touch, &app->stream.shape, &app->screens.touch_pad.layouts,
+                                             &app->screens.touch_pad.editor);
             break;
         case Screen::settings:
         {
@@ -404,7 +404,7 @@ void draw_screen(App* app)
             break;
         }
     }
-    if ((app->screen == Screen::gamepad || app->screen == Screen::remote_play) && !app->screens.editor.active)
+    if ((app->screen == Screen::gamepad || app->screen == Screen::remote_play) && !app->screens.touch_pad.editor.active)
     {
         draw_pause_banner(app);
     }

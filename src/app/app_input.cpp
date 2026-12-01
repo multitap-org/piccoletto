@@ -30,7 +30,7 @@ void handle_events(App* app)
         if (event.type == SDL_EVENT_DID_ENTER_BACKGROUND)
         {
             save_settings(app);
-            save_layouts(app);
+            touch_pad_save(&app->screens.touch_pad);
         }
         // A link handed to the app while it runs (Android: piccoletto://pair,
         // PiccolettoActivity; the desktop: text dropped on the window).
@@ -66,7 +66,7 @@ void update_gamepad_ui(App* app, uint64_t now_ms)
         pads->changed = false;
     }
     bool on_pad = (app->screen == Screen::gamepad || app->screen == Screen::remote_play) && !app->overlays.menu_open &&
-                  !app->overlays.devices_open && !app->screens.editor.active;
+                  !app->overlays.devices_open && !app->screens.touch_pad.editor.active;
     ImGuiIO& io = ImGui::GetIO();
     if (on_pad)
     {
@@ -116,7 +116,7 @@ constexpr int32_t JOIN_START_FRAMES = 6;   // about 100 ms: a tap the host can't
 void send_pad(App* app)
 {
     bool playing = (app->screen == Screen::gamepad || app->screen == Screen::remote_play) && !app->overlays.menu_open &&
-                   !app->overlays.devices_open && !app->screens.editor.active && !watch_only(app);
+                   !app->overlays.devices_open && !app->screens.touch_pad.editor.active && !watch_only(app);
     RetroPad pad;
     if (playing)
     {
