@@ -4,6 +4,7 @@
 
 #include "known_hosts.h"
 
+#include "discovery.h"
 #include "host_link.h"
 
 // --- hosts.cfg --------------------------------------------------------------
@@ -15,7 +16,7 @@ static std::string key_section(const uint8_t* key)
     return std::string("host:") + hex;
 }
 
-bool same_address(NetAddress a, NetAddress b)
+bool known_hosts_same_address(NetAddress a, NetAddress b)
 {
     return net_address_equal(a, b);   // (IPv4 or IPv6)
 }
@@ -24,8 +25,8 @@ bool same_address(NetAddress a, NetAddress b)
 static void read_info(const Hosts* hosts, KnownHost* host)
 {
     std::string section = key_section(host->key);
-    const char* address = settings_file_get(&hosts->info, section.c_str(), "address");
-    const char* port = settings_file_get(&hosts->info, section.c_str(), "port");
+    const char* address = settings_file_get(&hosts->known.info, section.c_str(), "address");
+    const char* port = settings_file_get(&hosts->known.info, section.c_str(), "port");
     if (address != nullptr && port != nullptr)
     {
         long number = std::strtol(port, nullptr, 10);
@@ -35,24 +36,27 @@ static void read_info(const Hosts* hosts, KnownHost* host)
             host->address = parsed;
         }
     }
-    const char* beacon = settings_file_get(&hosts->info, section.c_str(), "beacon");
+    const char* beacon = settings_file_get(&hosts->known.info, section.c_str(), "beacon");
     host->beacon = beacon != nullptr ? beacon : "";
-    const char* internet = settings_file_get(&hosts->info, section.c_str(), "internet");
+    const char* internet = settings_file_get(&hosts->known.info, section.c_str(), "internet");
     host->internet = internet != nullptr && std::strcmp(internet, "true") == 0;
-    const char* down = settings_file_get(&hosts->info, section.c_str(), "down_kbps");
-    const char* up = settings_file_get(&hosts->info, section.c_str(), "up_kbps");
+    const char* down = settings_file_get(&hosts->known.info, section.c_str(), "down_kbps");
+    const char* up = settings_file_get(&hosts->known.info, section.c_str(), "up_kbps");
     host->down_kbps = down != nullptr ? static_cast<uint32_t>(std::strtoul(down, nullptr, 10)) : 0;
     host->up_kbps = up != nullptr ? static_cast<uint32_t>(std::strtoul(up, nullptr, 10)) : 0;
 }
 
-void write_info(Hosts* hosts, const KnownHost* host)
+void known_hosts_write_info(Hosts* hosts, const KnownHost* host)
 {
     std::string section = key_section(host->key);
     if (host->address.port != 0)
     {
-        char address[32];
+        // net_address_to_text writes "a.b.c.d:port" or "[ipv6%scope]:port"
+        // (its ip part alone takes up to 64): keep the two apart. The last
+        // ':' is the port's in both; "[ipv6]" reads back with
+        // net_address_from_text (read_info).
+        char address[96];
         net_address_to_text(host->address, address, sizeof(address));
-        // net_address_to_text writes "a.b.c.d:port": keep the two apart.
         char* colon = std::strrchr(address, ':');
         if (colon != nullptr)
         {
@@ -60,42 +64,47 @@ void write_info(Hosts* hosts, const KnownHost* host)
         }
         char port[8];
         std::snprintf(port, sizeof(port), "%u", static_cast<unsigned>(host->address.port));
-        settings_file_set(&hosts->info, section.c_str(), "address", address);
-        settings_file_set(&hosts->info, section.c_str(), "port", port);
+        settings_file_set(&hosts->known.info, section.c_str(), "address", address);
+        settings_file_set(&hosts->known.info, section.c_str(), "port", port);
     }
-    settings_file_remove(&hosts->info, section.c_str(), "access");   // (before 2026-11-25: in net_devices.cfg now)
-    settings_file_set(&hosts->info, section.c_str(), "beacon", host->beacon.c_str());
-    settings_file_set(&hosts->info, section.c_str(), "internet", host->internet ? "true" : "false");
+    settings_file_remove(&hosts->known.info, section.c_str(), "access");   // (before 2026-11-25: in net_devices.cfg now)
+    settings_file_set(&hosts->known.info, section.c_str(), "beacon", host->beacon.c_str());
+    settings_file_set(&hosts->known.info, section.c_str(), "internet", host->internet ? "true" : "false");
     if (host->down_kbps > 0 || host->up_kbps > 0)
     {
         char kbps[16];
         std::snprintf(kbps, sizeof(kbps), "%u", static_cast<unsigned>(host->down_kbps));
-        settings_file_set(&hosts->info, section.c_str(), "down_kbps", kbps);
+        settings_file_set(&hosts->known.info, section.c_str(), "down_kbps", kbps);
         std::snprintf(kbps, sizeof(kbps), "%u", static_cast<unsigned>(host->up_kbps));
-        settings_file_set(&hosts->info, section.c_str(), "up_kbps", kbps);
+        settings_file_set(&hosts->known.info, section.c_str(), "up_kbps", kbps);
     }
-    settings_file_save(&hosts->info, hosts->info_path.c_str(), "piccoletto's paired hosts: last address, beacon and speed");
+    settings_file_save(&hosts->known.info, hosts->known.info_path.c_str(), "piccoletto's paired hosts: last address, beacon and speed");
 }
 
 // Drops a host from what hosts.cfg keeps (after the client's trust list lost
 // it: net_client_unpair, or the host unpaired us).
-void forget_info(Hosts* hosts, const uint8_t* key)
+void known_hosts_forget_info(Hosts* hosts, const uint8_t* key)
 {
     std::string section = key_section(key);
     const char* const KEYS[] = {"address", "port", "access", "down_kbps", "up_kbps"};
     for (size_t i = 0; i < sizeof(KEYS) / sizeof(KEYS[0]); i++)
     {
-        settings_file_remove(&hosts->info, section.c_str(), KEYS[i]);
+        settings_file_remove(&hosts->known.info, section.c_str(), KEYS[i]);
     }
-    settings_file_save(&hosts->info, hosts->info_path.c_str(), "piccoletto's paired hosts: last address, beacon and speed");
+    settings_file_save(&hosts->known.info, hosts->known.info_path.c_str(), "piccoletto's paired hosts: last address, beacon and speed");
 }
 
 // --- The list ---------------------------------------------------------------
 
-// The known list from the client's trusted hosts (after loading, pairing, forgetting).
-void rebuild_known(Hosts* hosts)
+bool hosts_over_internet(const Hosts* hosts, const KnownHost* host)
 {
-    hosts->known.clear();
+    return hosts->ok && !host->unreachable;
+}
+
+// The known list from the client's trusted hosts (after loading, pairing, forgetting).
+void known_hosts_rebuild(Hosts* hosts)
+{
+    hosts->known.list.clear();
     for (size_t i = 0; i < hosts->net.client.trust.devices.size(); i++)
     {
         const NetTrustedDevice* device = &hosts->net.client.trust.devices[i];
@@ -104,36 +113,32 @@ void rebuild_known(Hosts* hosts)
         host.name = device->name;
         host.kind = device->kind;
         host.granted = device->granted;
-        host.signed_build = device->signed_build;
         read_info(hosts, &host);
         // Before 2026-11-25 hosts.cfg kept the host's access level: what it
         // covered, until the host's next welcome says.
-        const char* access = settings_file_get(&hosts->info, key_section(device->key).c_str(), "access");
+        const char* access = settings_file_get(&hosts->known.info, key_section(device->key).c_str(), "access");
         NetCaps old = 0;
         if (host.granted == 0 && access != nullptr && net_caps_from_level(access, &old))
         {
             host.granted = old;
         }
-        hosts->known.push_back(host);
+        hosts->known.list.push_back(host);
     }
-    hosts->known_generation = hosts->net.client.trust_generation;
-    for (int32_t i = 0; i < hosts->found_count; i++)
-    {
-        hosts->found[i].known = -1;
-    }
+    hosts->known.generation = hosts->net.client.trust_generation;
+    discovery_match_known(hosts);
 }
 
 // After the device file changed: the same devices in the same order get
 // their names and grants refreshed in place (what only this run knows, as
 // `measured` and `online`, stays); otherwise the list is built again (when
 // `may_rebuild`: nothing holds an index into it).
-void refresh_known(Hosts* hosts, bool may_rebuild)
+void known_hosts_refresh(Hosts* hosts, bool may_rebuild)
 {
     const std::vector<NetTrustedDevice>* devices = &hosts->net.client.trust.devices;
-    bool same = devices->size() == hosts->known.size();
+    bool same = devices->size() == hosts->known.list.size();
     for (size_t i = 0; same && i < devices->size(); i++)
     {
-        same = std::memcmp((*devices)[i].key, hosts->known[i].key, NET_KEY_SIZE) == 0;
+        same = std::memcmp((*devices)[i].key, hosts->known.list[i].key, NET_KEY_SIZE) == 0;
     }
     if (!same && !may_rebuild)
     {
@@ -141,24 +146,23 @@ void refresh_known(Hosts* hosts, bool may_rebuild)
     }
     if (!same)
     {
-        rebuild_known(hosts);
+        known_hosts_rebuild(hosts);
         return;
     }
     for (size_t i = 0; i < devices->size(); i++)
     {
         const NetTrustedDevice* device = &(*devices)[i];
-        KnownHost* host = &hosts->known[i];
+        KnownHost* host = &hosts->known.list[i];
         host->name = device->name;
         host->kind = device->kind;
-        host->signed_build = device->signed_build;
         // (Nothing in the record yet, and an old hosts.cfg level: that stands in.)
-        bool old_level = settings_file_get(&hosts->info, key_section(device->key).c_str(), "access") != nullptr;
+        bool old_level = settings_file_get(&hosts->known.info, key_section(device->key).c_str(), "access") != nullptr;
         if (device->granted != 0 || !old_level)
         {
             host->granted = device->granted;
         }
     }
-    hosts->known_generation = hosts->net.client.trust_generation;
+    hosts->known.generation = hosts->net.client.trust_generation;
 }
 
 // Where a host held by its place in the list is once the one at `removed` left.
@@ -176,24 +180,24 @@ static int32_t place_after_removal(int32_t held, int32_t removed)
 // connection to the host that left is closed; a FORGET waiting to tell
 // another host, a lookup or a connection running to another, and a speed
 // test's host stay on their own host.
-void known_removed(Hosts* hosts, int32_t removed)
+void known_hosts_removed(Hosts* hosts, int32_t removed)
 {
-    if (hosts->linked == removed)
+    if (hosts->link.linked == removed)
     {
         hosts_disconnect(hosts);
     }
-    hosts->linked = place_after_removal(hosts->linked, removed);
+    hosts->link.linked = place_after_removal(hosts->link.linked, removed);
     hosts->resolve.index = place_after_removal(hosts->resolve.index, removed);
-    hosts->pending_unpair = place_after_removal(hosts->pending_unpair, removed);
-    hosts->paired_index = place_after_removal(hosts->paired_index, removed);
+    hosts->link.pending_unpair = place_after_removal(hosts->link.pending_unpair, removed);
+    hosts->pair.paired_index = place_after_removal(hosts->pair.paired_index, removed);
 }
 
-void forget_here(Hosts* hosts, int32_t index)
+void known_hosts_forget_here(Hosts* hosts, int32_t index)
 {
     uint8_t key[NET_KEY_SIZE];
-    std::memcpy(key, hosts->known[static_cast<size_t>(index)].key, NET_KEY_SIZE);
+    std::memcpy(key, hosts->known.list[static_cast<size_t>(index)].key, NET_KEY_SIZE);
     net_client_unpair(&hosts->net.client, static_cast<uint32_t>(index));   // not connected: only our list
-    forget_info(hosts, key);
-    rebuild_known(hosts);
-    known_removed(hosts, index);
+    known_hosts_forget_info(hosts, key);
+    known_hosts_rebuild(hosts);
+    known_hosts_removed(hosts, index);
 }

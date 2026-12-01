@@ -78,3 +78,9 @@ bool platform_start_link(char* out, size_t capacity);
 // The browser: takes the '#' and what follows off the page's address (so a
 // reload or a bookmark doesn't keep a link's token). Elsewhere nothing.
 void platform_clear_start_link();
+
+// This machine's host name (what the user named it) copied into `out`, true
+// when there is one. Desktop only (Linux: gethostname; Windows:
+// GetComputerNameA): Android has no useful one and the browser none, there
+// false, and `out` is "".
+bool platform_host_name(char* out, size_t capacity);

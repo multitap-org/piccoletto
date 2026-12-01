@@ -6,6 +6,6 @@
 
 #include "hosts_parts.h"
 
-void use_beacon(Hosts* hosts, const std::string& beacon);
-bool resolve_start(Hosts* hosts, const std::string& beacon);
-void resolve_done(Hosts* hosts);
+void beacon_lookup_use(Hosts* hosts, const std::string& beacon);
+bool beacon_lookup_start(Hosts* hosts, const std::string& beacon);
+void beacon_lookup_done(Hosts* hosts);

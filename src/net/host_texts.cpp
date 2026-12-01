@@ -1,25 +1,6 @@
-// Words: an address typed, why a connection or a pairing failed.
+// Words: why a connection or a pairing failed.
 
 #include "host_texts.h"
-
-bool hosts_parse_address(const char* text, NetAddress* address)
-{
-    char host[PAIR_HOST_TEXT];
-    std::snprintf(host, sizeof(host), "%s", text);
-    uint16_t port = NET_DEFAULT_PORT;
-    char* colon = std::strrchr(host, ':');
-    if (colon != nullptr)
-    {
-        *colon = '\0';
-        long number = std::strtol(colon + 1, nullptr, 10);
-        if (number <= 0 || number > 65535)
-        {
-            return false;
-        }
-        port = static_cast<uint16_t>(number);
-    }
-    return host[0] != '\0' && net_address_from_text(host, port, address);
-}
 
 const char* hosts_refusal_text(NetClientRefusal refusal)
 {
@@ -46,18 +27,18 @@ const char* hosts_refusal_text(NetClientRefusal refusal)
 
 const char* hosts_pair_failure_text(const Hosts* hosts)
 {
-    if (hosts->refusal_still_known)
+    if (hosts->pair.still_known)
     {
         return "REMOVE THIS PHONE ON IT FIRST";
     }
-    return hosts_refusal_text(hosts->refusal);
+    return hosts_refusal_text(hosts->link.refusal);
 }
 
 const char* hosts_failure_text(const Hosts* hosts)
 {
-    if (hosts->guest_ended)
+    if (hosts->guest.ended)
     {
         return "THE HOST ENDED THE STREAM";
     }
-    return hosts_refusal_text(hosts->refusal);
+    return hosts_refusal_text(hosts->link.refusal);
 }

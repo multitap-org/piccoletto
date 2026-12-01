@@ -2,6 +2,7 @@
 
 // piccoletto's own settings (settings/piccoletto.cfg), changed in SETTINGS.
 
+#include <cstddef>
 #include <cstdint>
 
 #include "retro_ui.h"
@@ -40,6 +41,35 @@ struct PiccolettoSettings
     bool          shader_gl       = false;                    // `shader` is in the OpenGL ES list (set before loading
                                                               // from the GPU path; not saved)
 };
+
+// What a screen changed while it was drawn: `next` is the settings with it
+// (the app starts it as a copy and sets it after the frame).
+struct SettingsChange
+{
+    bool               changed = false;
+    PiccolettoSettings next;
+};
+
+// `name` as this phone's, cut to the field at a character boundary (a
+// multibyte UTF-8 character is never left in half).
+void piccoletto_settings_set_name(PiccolettoSettings* settings, const char* name);
+
+// The name a phone starts with when its machine's host name is known:
+// "<HOST NAME> (piccoletto)", the host name capitals, cut at its first '.' and
+// then to fit `capacity` (the suffix stays). "" when `host_name` is.
+void piccoletto_default_name(const char* host_name, char* out, size_t capacity);
+
+// What a pacing sets while REMOTE PLAY is open (app_stream.cpp applies it).
+struct StreamPacingPlan
+{
+    uint32_t queue = 1;            // pictures kept waiting for their frame (1 = always the newest)
+    uint32_t in_flight = 2;        // frames the renderer has in flight
+    bool     start_late = false;   // the next frame starts when the last one was shown
+    bool     host_delay = false;   // the host keeps its own frame delay (else its AUTO search)
+};
+
+// `usual_in_flight`: the renderer's own (FRAMES_IN_FLIGHT).
+StreamPacingPlan stream_pacing_plan(StreamPacing pacing, uint32_t usual_in_flight);
 
 void piccoletto_settings_load(PiccolettoSettings* settings, const SettingsFile* file);
 void piccoletto_settings_save(const PiccolettoSettings* settings, SettingsFile* file);

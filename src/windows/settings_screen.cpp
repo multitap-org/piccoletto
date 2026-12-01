@@ -1,6 +1,6 @@
 // SETTINGS' screen: one column of settings, drag to scroll, THEME's list
-// (settings_screen.h). It writes the PiccolettoSettings it is given; the app saves
-// them when the screen is left.
+// (settings_screen.h). It reads the PiccolettoSettings it is given and says what
+// was changed; the app sets it after the frame and saves when the screen is left.
 
 #include "settings_screen.h"
 
@@ -28,7 +28,7 @@ static float label(const TouchUi* ui, float x, float y, const char* text)
 }
 
 // The phone's name: an ImGui text field in the screen's colors.
-static void name_field(const TouchUi* ui, PiccolettoSettings* settings, float x, float y, float width)
+static void name_field(const TouchUi* ui, SettingsChange* change, float x, float y, float width)
 {
     const RetroUiPalette* palette = &ui->palette;
     touch_ui_rect(ui, x, y, width, CONTROL, palette->field_face);
@@ -42,7 +42,11 @@ static void name_field(const TouchUi* ui, PiccolettoSettings* settings, float x,
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0.0f, 0.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
     ImGui::SetNextItemWidth(std::floor((width - 12.0f) * scale));
-    ImGui::InputText("##phone_name", settings->phone_name, sizeof(settings->phone_name), ImGuiInputTextFlags_CharsUppercase);
+    if (ImGui::InputText("##phone_name", change->next.phone_name, sizeof(change->next.phone_name),
+                         ImGuiInputTextFlags_CharsUppercase))
+    {
+        change->changed = true;
+    }
     ImGui::PopStyleVar(2);
     ImGui::PopStyleColor(3);
     ImGui::PopFont();
@@ -63,8 +67,9 @@ static bool theme_field(const TouchUi* ui, const char* value, float x, float y, 
     return tapped;
 }
 
-NavAction settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, PiccolettoSettings* settings, const char* version,
-                               const char* const* paired, int32_t paired_count, int32_t* forget)
+NavAction settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const PiccolettoSettings* settings,
+                               SettingsChange* change, const char* version, const char* const* paired, int32_t paired_count,
+                               int32_t* forget)
 {
     const RetroUiPalette* palette = &ui->palette;
     float width = touch_ui_width(ui);
@@ -101,7 +106,7 @@ NavAction settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, Piccol
     float y = list_top + 4.0f - screen->scroll;
 
     y = label(ui, x, y, "THIS PHONE'S NAME");
-    name_field(ui, settings, x, y, column);
+    name_field(ui, change, x, y, column);
     y += CONTROL + ROW_GAP;
 
     y = label(ui, x, y, "THEME");
@@ -117,7 +122,8 @@ NavAction settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, Piccol
     int32_t language = touch_ui_choices(ui, "##language", languages, 2, static_cast<int32_t>(settings->language), x, y, column, CONTROL);
     if (language >= 0)
     {
-        settings->language = static_cast<AppLanguage>(language);
+        change->next.language = static_cast<AppLanguage>(language);
+        change->changed = true;
     }
     y += CONTROL + ROW_GAP;
 
@@ -126,7 +132,8 @@ NavAction settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, Piccol
     int32_t vibrate = touch_ui_choices(ui, "##vibrate", on_off, 2, settings->vibrate ? 0 : 1, x, y, column, CONTROL);
     if (vibrate >= 0)
     {
-        settings->vibrate = vibrate == 0;
+        change->next.vibrate = vibrate == 0;
+        change->changed = true;
     }
     y += CONTROL + ROW_GAP;
 
@@ -138,7 +145,8 @@ NavAction settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, Piccol
     if (opacity == 0 || opacity == 2)
     {
         float next = settings->overlay_opacity + (opacity == 0 ? -0.1f : 0.1f);
-        settings->overlay_opacity = next < 0.1f ? 0.1f : (next > 1.0f ? 1.0f : next);
+        change->next.overlay_opacity = next < 0.1f ? 0.1f : (next > 1.0f ? 1.0f : next);
+        change->changed = true;
     }
     y += CONTROL + ROW_GAP;
 
@@ -147,7 +155,8 @@ NavAction settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, Piccol
     int32_t pacing = touch_ui_choices(ui, "##pacing", pacings, 3, static_cast<int32_t>(settings->pacing), x, y, column, CONTROL);
     if (pacing >= 0)
     {
-        settings->pacing = static_cast<StreamPacing>(pacing);
+        change->next.pacing = static_cast<StreamPacing>(pacing);
+        change->changed = true;
     }
     y += CONTROL + ROW_GAP;
 
@@ -158,7 +167,8 @@ NavAction settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, Piccol
     if (shader == 0 || shader == 2)
     {
         int32_t count = shader_preset_count(settings->shader_gl);
-        settings->shader = (settings->shader + (shader == 0 ? count - 1 : 1)) % count;
+        change->next.shader = (settings->shader + (shader == 0 ? count - 1 : 1)) % count;
+        change->changed = true;
     }
     y += CONTROL + ROW_GAP;
 
@@ -197,7 +207,11 @@ NavAction settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, Piccol
     {
         screen->scroll -= ImGui::GetIO().MouseDelta.y / static_cast<float>(ui->scale);
     }
-    screen->scroll -= ImGui::GetIO().MouseWheel * 16.0f;
+    if (!screen->theme_list_open)
+    {
+        // (The wheel under the open THEME list is the list's, not the page's.)
+        screen->scroll -= ImGui::GetIO().MouseWheel * 16.0f;
+    }
     // The gamepad's focus kept in view (a margin of a label above it).
     if (ui->focus != nullptr && ui->focus->has)
     {
@@ -217,7 +231,8 @@ NavAction settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, Piccol
     return action;
 }
 
-void settings_screen_draw_theme_list(SettingsScreen* screen, const TouchUi* ui, PiccolettoSettings* settings)
+void settings_screen_draw_theme_list(SettingsScreen* screen, const TouchUi* ui, const PiccolettoSettings* settings,
+                                     SettingsChange* change)
 {
     const RetroUiPalette* palette = &ui->palette;
     float width = touch_ui_width(ui);
@@ -251,7 +266,8 @@ void settings_screen_draw_theme_list(SettingsScreen* screen, const TouchUi* ui, 
         float row_width = card_width - 2.0f * GAP;
         if (touch_ui_button(ui, id, row_x, y, row_width, ROW, app_theme_name(theme), TouchButton::card, TouchText::normal))
         {
-            settings->theme = theme;
+            change->next.theme = theme;
+            change->changed = true;
             screen->theme_list_open = false;
         }
         if (theme == settings->theme)

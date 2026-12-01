@@ -12,6 +12,12 @@
 #if defined(SDL_PLATFORM_EMSCRIPTEN)
 #include <emscripten/emscripten.h>
 #endif
+#if defined(SDL_PLATFORM_WINDOWS)
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#elif !defined(SDL_PLATFORM_ANDROID) && !defined(SDL_PLATFORM_EMSCRIPTEN)
+#include <unistd.h>
+#endif
 #if defined(SDL_PLATFORM_ANDROID)
 #include <jni.h>
 #endif
@@ -97,4 +103,25 @@ void platform_clear_start_link()
 #if defined(SDL_PLATFORM_EMSCRIPTEN)
     emscripten_run_script("history.replaceState(null, '', location.pathname + location.search)");
 #endif
+}
+
+bool platform_host_name(char* out, size_t capacity)
+{
+    out[0] = '\0';
+#if defined(SDL_PLATFORM_WINDOWS)
+    DWORD size = static_cast<DWORD>(capacity);   // in characters, the end included
+    if (GetComputerNameA(out, &size) == 0)
+    {
+        out[0] = '\0';
+    }
+#elif !defined(SDL_PLATFORM_ANDROID) && !defined(SDL_PLATFORM_EMSCRIPTEN)
+    if (gethostname(out, capacity) != 0)
+    {
+        out[0] = '\0';
+    }
+    out[capacity - 1] = '\0';   // (cut names aren't ended)
+#else
+    (void)capacity;   // Android, the browser: no host name worth showing
+#endif
+    return out[0] != '\0';
 }

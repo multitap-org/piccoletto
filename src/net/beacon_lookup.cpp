@@ -4,7 +4,7 @@
 #include "beacon_lookup.h"
 
 // The beacon's signaling for WebRTC (net_signal.h); "" = the default beacon.
-void use_beacon(Hosts* hosts, const std::string& beacon)
+void beacon_lookup_use(Hosts* hosts, const std::string& beacon)
 {
     const char* name = beacon.empty() ? NET_BEACON_DEFAULT_SERVER : beacon.c_str();
     std::string url = net_signal_url(name);
@@ -20,9 +20,9 @@ static int SDLCALL resolve_thread(void* data)
     return 0;
 }
 
-// Starts looking up `beacon` ("" = the default one); resolve_done goes on.
+// Starts looking up `beacon` ("" = the default one); beacon_lookup_done goes on.
 // False if the last lookup hasn't ended (even if nobody wants it any more).
-bool resolve_start(Hosts* hosts, const std::string& beacon)
+bool beacon_lookup_start(Hosts* hosts, const std::string& beacon)
 {
     HostsResolve* resolve = &hosts->resolve;
     if (resolve->thread != nullptr)
@@ -40,7 +40,7 @@ bool resolve_start(Hosts* hosts, const std::string& beacon)
 
 // The lookup ended: pair or connect through the beacon if still wanted (UDP
 // with the addresses found, else WebRTC through its signaling).
-void resolve_done(Hosts* hosts)
+void beacon_lookup_done(Hosts* hosts)
 {
     HostsResolve* resolve = &hosts->resolve;
     if (resolve->thread == nullptr || SDL_GetAtomicInt(&resolve->done) == 0)
@@ -51,6 +51,19 @@ void resolve_done(Hosts* hosts)
     resolve->thread = nullptr;
     if (resolve->cancelled)
     {
+        // Nobody wanted it. ENTER A CODE waiting for it: its own lookup now.
+        if (resolve->queued)
+        {
+            resolve->queued = false;
+            if (!beacon_lookup_start(hosts, resolve->queued_beacon))
+            {
+                hosts->link.refusal = NetClientRefusal::beacon_unreachable;
+                if (hosts->pair.status == PairStatus::busy)
+                {
+                    hosts->pair.status = PairStatus::failed;
+                }
+            }
+        }
         return;
     }
     NetClient* client = &hosts->net.client;
@@ -61,8 +74,8 @@ void resolve_done(Hosts* hosts)
     }
     else if (resolve->index == HOSTS_GUEST)
     {
-        started = hosts->has_guest &&
-                  net_client_join_guest(client, &hosts->guest_link, resolve->servers, resolve->count);
+        started = hosts->guest.set &&
+                  net_client_join_guest(client, &hosts->guest.link, resolve->servers, resolve->count);
     }
     else
     {
@@ -75,14 +88,14 @@ void resolve_done(Hosts* hosts)
     {
         return;
     }
-    hosts->refusal = NetClientRefusal::beacon_unreachable;
-    if (resolve->pairing && hosts->pair == PairStatus::busy)
+    hosts->link.refusal = NetClientRefusal::beacon_unreachable;
+    if (resolve->pairing && hosts->pair.status == PairStatus::busy)
     {
-        hosts->pair = PairStatus::failed;
+        hosts->pair.status = PairStatus::failed;
     }
-    if (!resolve->pairing && hosts->link == LinkStatus::connecting)
+    if (!resolve->pairing && hosts->link.status == LinkStatus::connecting)
     {
-        hosts->link = LinkStatus::failed;
+        hosts->link.status = LinkStatus::failed;
         hosts->measure_wanted = false;
         hosts->measure_only = false;
     }

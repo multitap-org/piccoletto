@@ -73,6 +73,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 foreach(_dep imgui/imgui.cpp libsamplerate/src/samplerate.c gamemode/lib/gamemode_client.h enet/include/enet.h
              beacon/wire/beacon_wire.cpp
              monocypher/src/monocypher.c 7zip/C/Sha256.c librashader/include/librashader.h piccolo-shaders/README.md
+             piccolo-shaders-legacy/README.md
              common/hosts-common/CMakeLists.txt common/multitap-net/CMakeLists.txt common/frontends-common/CMakeLists.txt
              common/retroui/CMakeLists.txt)
     if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/deps/${_dep}")
@@ -283,22 +284,49 @@ endif()
 # (deps/piccolo-shaders-legacy) in shaders/gl. (Android: build-apk.sh puts
 # them in the APK; the browser embeds shaders/gl, above.)
 if(NOT ANDROID AND NOT EMSCRIPTEN)
+    # cmake/copy_presets.cmake: the folders without the submodules' .git file.
+    set(PICCOLETTO_COPY_PRESETS "${CMAKE_CURRENT_SOURCE_DIR}/cmake/copy_presets.cmake")
+    set(PICCOLETTO_PRESETS "${CMAKE_CURRENT_SOURCE_DIR}/deps/piccolo-shaders")
+    set(PICCOLETTO_GL_PRESETS "${CMAKE_CURRENT_SOURCE_DIR}/deps/piccolo-shaders-legacy")
     add_custom_command(TARGET piccoletto POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/deps/piccolo-shaders"
-                "$<TARGET_FILE_DIR:piccoletto>/shaders/presets"
-        COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/deps/piccolo-shaders-legacy"
-                "$<TARGET_FILE_DIR:piccoletto>/shaders/gl"
+        COMMAND ${CMAKE_COMMAND} -DSOURCE=${PICCOLETTO_PRESETS}
+                -DDESTINATION=$<TARGET_FILE_DIR:piccoletto>/shaders/presets -P "${PICCOLETTO_COPY_PRESETS}"
+        COMMAND ${CMAKE_COMMAND} -DSOURCE=${PICCOLETTO_GL_PRESETS}
+                -DDESTINATION=$<TARGET_FILE_DIR:piccoletto>/shaders/gl -P "${PICCOLETTO_COPY_PRESETS}"
         COMMENT "Copying the shader presets next to piccoletto"
         VERBATIM)
     if(MULTITAP_PICCOLETTO_DIR)
         add_custom_target(copy_piccoletto_presets ALL
-            COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/deps/piccolo-shaders"
-                    "${MULTITAP_PICCOLETTO_DIR}/shaders/presets"
-            COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/deps/piccolo-shaders-legacy"
-                    "${MULTITAP_PICCOLETTO_DIR}/shaders/gl"
+            COMMAND ${CMAKE_COMMAND} -DSOURCE=${PICCOLETTO_PRESETS}
+                    -DDESTINATION=${MULTITAP_PICCOLETTO_DIR}/shaders/presets -P "${PICCOLETTO_COPY_PRESETS}"
+            COMMAND ${CMAKE_COMMAND} -DSOURCE=${PICCOLETTO_GL_PRESETS}
+                    -DDESTINATION=${MULTITAP_PICCOLETTO_DIR}/shaders/gl -P "${PICCOLETTO_COPY_PRESETS}"
+            DEPENDS piccoletto
             COMMENT "Copying the shader presets to ${MULTITAP_PICCOLETTO_DIR}/shaders"
             VERBATIM)
     endif()
+endif()
+
+# The settings' name rules (a cut between characters, the host name as default)
+# and the host name the platform gives: no GUI, no network.
+if(MULTITAP_BUILD_TESTS AND NOT EMSCRIPTEN AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_executable(piccoletto_settings_test tests/settings_test.cpp
+        src/settings/piccoletto_settings.cpp src/settings/shader_presets.cpp src/platform/platform.cpp)
+    target_include_directories(piccoletto_settings_test PRIVATE ${PICCOLETTO_SOURCE_FOLDERS})
+    target_link_libraries(piccoletto_settings_test PRIVATE frontend_common retroui)
+    multitap_set_project_flags(piccoletto_settings_test)
+    add_test(NAME piccoletto_settings COMMAND piccoletto_settings_test)
+endif()
+
+# The page's bridge: the state written as JSON, the commands' queue, and the
+# command and screen numbers the page's script has against the program's.
+if(MULTITAP_BUILD_TESTS AND NOT EMSCRIPTEN)
+    add_executable(piccoletto_web_shell_test tests/web_shell_test.cpp src/ui/web_shell.cpp)
+    target_include_directories(piccoletto_web_shell_test PRIVATE ${PICCOLETTO_SOURCE_FOLDERS})
+    multitap_set_project_flags(piccoletto_web_shell_test)
+    add_test(NAME piccoletto_web_shell COMMAND piccoletto_web_shell_test
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/web_shell.h" "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/screens.h"
+        "${CMAKE_CURRENT_SOURCE_DIR}/web/page/piccoletto-shell.js")
 endif()
 
 # Linux only: it runs a beacon in the process (beacon_core), and
@@ -319,5 +347,6 @@ if(MULTITAP_BUILD_TESTS AND NOT EMSCRIPTEN AND CMAKE_SYSTEM_NAME STREQUAL "Linux
     add_test(NAME piccoletto_hosts COMMAND piccoletto_hosts_test "${HOSTS_TEST_SCRATCH}")
     set_tests_properties(piccoletto_hosts PROPERTIES
                          FIXTURES_REQUIRED hosts_scratch
+                         TIMEOUT 300   # about a minute when well; a hang must not hold CI
                          FAIL_REGULAR_EXPRESSION "ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:")
 endif()

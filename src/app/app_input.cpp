@@ -4,6 +4,7 @@
 #include "app_input.h"
 #include "app.h"
 
+#include "app_files.h"
 #include "app_hosts.h"
 #include "app_ui_modes.h"
 
@@ -22,6 +23,14 @@ void handle_events(App* app)
         if (event.type == SDL_EVENT_QUIT)
         {
             app->running = false;
+        }
+        // Android may kill the app in the background without a word: what
+        // is only written when a screen is left (SETTINGS, EDIT LAYOUT) goes
+        // to disk now.
+        if (event.type == SDL_EVENT_DID_ENTER_BACKGROUND)
+        {
+            save_settings(app);
+            save_layouts(app);
         }
         // A link handed to the app while it runs (Android: piccoletto://pair,
         // PiccolettoActivity; the desktop: text dropped on the window).
@@ -126,8 +135,8 @@ void send_pad(App* app)
         }
     }
     // The page pad's quick menu button: opens the menu on the press.
-    uint32_t quick = app->web.pad_bits & (WEB_PAD_QUICK_BIT | WEB_PAD_MENU_BIT);
-    if (app->web.active && quick != 0 && (app->input.web_pad_last & (WEB_PAD_QUICK_BIT | WEB_PAD_MENU_BIT)) == 0 &&
+    uint32_t quick = app->web.pad_bits & WEB_PAD_QUICK_BIT;
+    if (app->web.active && quick != 0 && (app->input.web_pad_last & WEB_PAD_QUICK_BIT) == 0 &&
         (app->screen == Screen::gamepad || app->screen == Screen::remote_play))
     {
         open_menu(app);
@@ -137,12 +146,12 @@ void send_pad(App* app)
     // START is tapped for it (START joins on piccolo). Once per connection;
     // leaving (HOME) closes it and the host unplugs the pad.
     const Hosts* hosts = &app->hosts;
-    if (hosts->link != LinkStatus::ready)
+    if (hosts->link.status != LinkStatus::ready)
     {
         app->input.join_sent = false;
         app->input.start_frames = 0;
     }
-    else if (playing && hosts->controllers_known && hosts->pad_port < 0 && !app->input.join_sent)
+    else if (playing && hosts->ports.controllers_known && hosts->ports.pad_port < 0 && !app->input.join_sent)
     {
         app->input.join_sent = true;
         app->input.start_frames = JOIN_START_FRAMES;

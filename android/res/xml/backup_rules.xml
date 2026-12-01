@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Auto-backup (Android 11 and older, android:fullBackupContent): everything
+     in the app's files folder except this phone's private key. SDL's pref
+     path on Android is that folder, so the key is files/settings/net_identity.cfg
+     (src/app/app_files.cpp, src/net/hosts.cpp). Restoring it on another phone
+     would make that phone this one. -->
+<full-backup-content>
+    <exclude domain="file" path="settings/net_identity.cfg" />
+</full-backup-content>

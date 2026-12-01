@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "platform.h"
 #include "retro_ui_theme.h"
 #include "settings_file.h"
 #include "shader_presets.h"
@@ -44,6 +45,57 @@ static int32_t find_key(const char* value, const char* const* keys, int32_t coun
     return fallback;
 }
 
+// The bytes of `text` that fit `limit` without leaving a UTF-8 character in
+// half: the first byte left out is a continuation byte when one straddles.
+static size_t utf8_fit(const char* text, size_t limit)
+{
+    size_t length = std::strlen(text);
+    if (length <= limit)
+    {
+        return length;
+    }
+    size_t cut = limit;
+    while (cut > 0 && (static_cast<uint8_t>(text[cut]) & 0xC0u) == 0x80u)
+    {
+        cut--;
+    }
+    return cut;
+}
+
+void piccoletto_settings_set_name(PiccolettoSettings* settings, const char* name)
+{
+    size_t bytes = utf8_fit(name, sizeof(settings->phone_name) - 1);
+    std::memcpy(settings->phone_name, name, bytes);
+    settings->phone_name[bytes] = '\0';
+}
+
+void piccoletto_default_name(const char* host_name, char* out, size_t capacity)
+{
+    static const char SUFFIX[] = " (piccoletto)";
+    out[0] = '\0';
+    size_t suffix = sizeof(SUFFIX) - 1;
+    size_t host = 0;
+    while (host_name[host] != '\0' && host_name[host] != '.')
+    {
+        host++;   // (the first label: "kitchen.local" is KITCHEN)
+    }
+    if (host == 0 || capacity <= suffix + 1)
+    {
+        return;
+    }
+    char label[PHONE_NAME_SIZE] = {};
+    std::snprintf(label, sizeof(label), "%.*s", static_cast<int>(host), host_name);
+    size_t kept = utf8_fit(label, capacity - 1 - suffix);
+    for (size_t i = 0; i < kept; i++)
+    {
+        if (label[i] >= 'a' && label[i] <= 'z')
+        {
+            label[i] = static_cast<char>(label[i] - 'a' + 'A');
+        }
+    }
+    std::snprintf(out, capacity, "%.*s%s", static_cast<int>(kept), label, SUFFIX);
+}
+
 static const char* shader_key(bool gl)
 {
     return gl ? "remote_play_shader_gl" : "remote_play_shader";
@@ -57,7 +109,21 @@ void piccoletto_settings_load(PiccolettoSettings* settings, const SettingsFile* 
     const char* name = settings_file_get(file, "", "phone_name");
     if (name != nullptr && name[0] != '\0')
     {
-        std::snprintf(settings->phone_name, sizeof(settings->phone_name), "%s", name);
+        piccoletto_settings_set_name(settings, name);
+    }
+    else
+    {
+        // Never named: this machine's name, when it can be found (else MY PHONE).
+        char host_name[PHONE_NAME_SIZE * 4];
+        char first[PHONE_NAME_SIZE];
+        if (platform_host_name(host_name, sizeof(host_name)))
+        {
+            piccoletto_default_name(host_name, first, sizeof(first));
+            if (first[0] != '\0')
+            {
+                piccoletto_settings_set_name(settings, first);
+            }
+        }
     }
     settings->theme = RetroUiTheme::blue;
     retro_ui_theme_from_key(settings_file_get(file, "", "theme"), &settings->theme);   // (unknown: BLUE)
@@ -92,4 +158,14 @@ void piccoletto_settings_save(const PiccolettoSettings* settings, SettingsFile* 
     settings_file_set(file, "", "overlay_opacity", value);
     settings_file_set(file, "", "remote_play_pacing", PACING_KEYS[static_cast<int32_t>(settings->pacing)]);
     settings_file_set(file, "", shader_key(settings->shader_gl), shader_preset(settings->shader_gl, settings->shader)->key);
+}
+
+StreamPacingPlan stream_pacing_plan(StreamPacing pacing, uint32_t usual_in_flight)
+{
+    StreamPacingPlan plan;
+    plan.queue = pacing == StreamPacing::smooth ? 3 : 1;
+    plan.in_flight = pacing == StreamPacing::latency ? 1 : usual_in_flight;
+    plan.start_late = pacing == StreamPacing::latency;
+    plan.host_delay = pacing == StreamPacing::smooth;
+    return plan;
 }

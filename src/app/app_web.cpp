@@ -40,6 +40,23 @@ static const char* link_name(LinkStatus status)
 
 // --- Commands from the page -------------------------------------------------
 
+// A command that acts on a host or a device carries the index the page read
+// from its last poll AND the name it saw there (`text`): the list may have
+// changed since (a host forgotten or found, a device plugged), and then the
+// index points at another one. Acting only when the name still matches
+// refuses a stale index (two hosts of the same name are the one case it
+// can't tell apart).
+static bool web_names_it(const WebShellCommand* command, const std::string* name)
+{
+    if (std::strcmp(command->text, name->c_str()) != 0)
+    {
+        SDL_Log("Page command %d refused: its host or device changed (it saw '%s', now '%s')",
+                static_cast<int32_t>(command->command), command->text, name->c_str());
+        return false;
+    }
+    return true;
+}
+
 // What the page asked for since the last frame, through the same functions
 // the app's own screens use.
 void run_web_commands(App* app)
@@ -48,7 +65,7 @@ void run_web_commands(App* app)
     while (web_shell_next(&app->web, &command))
     {
         Hosts* hosts = &app->hosts;
-        int32_t known = static_cast<int32_t>(hosts->known.size());
+        int32_t known = static_cast<int32_t>(hosts->known.list.size());
         bool on_pads = app->screen == Screen::gamepad || app->screen == Screen::remote_play;
         switch (command.command)
         {
@@ -60,7 +77,8 @@ void run_web_commands(App* app)
             }
             break;
         case WebCommand::select:
-            if (command.a >= 0 && command.a < known && !on_pads)
+            if (command.a >= 0 && command.a < known && !on_pads &&
+                web_names_it(&command, &hosts->known.list[static_cast<size_t>(command.a)].name))
             {
                 app->screens.home.selected = command.a;
             }
@@ -119,13 +137,15 @@ void run_web_commands(App* app)
             break;
         }
         case WebCommand::forget:
-            if (command.a >= 0 && command.a < known && !on_pads)
+            if (command.a >= 0 && command.a < known && !on_pads &&
+                web_names_it(&command, &hosts->known.list[static_cast<size_t>(command.a)].name))
             {
                 forget_host(app, command.a);
             }
             break;
         case WebCommand::measure:
-            if (command.a >= 0 && command.a < known)
+            if (command.a >= 0 && command.a < known &&
+                web_names_it(&command, &hosts->known.list[static_cast<size_t>(command.a)].name))
             {
                 hosts_measure(hosts, command.a);
             }
@@ -134,7 +154,7 @@ void run_web_commands(App* app)
         {
             // As SETTINGS takes it: capitals (piccolo shows names that way).
             char* name = app->settings.phone_name;
-            SDL_strlcpy(name, command.text, sizeof(app->settings.phone_name));   // cut to the field
+            piccoletto_settings_set_name(&app->settings, command.text);   // cut to the field, between characters
             for (char* c = name; *c != '\0'; c++)
             {
                 *c = static_cast<char>(SDL_toupper(static_cast<unsigned char>(*c)));
@@ -175,10 +195,11 @@ void run_web_commands(App* app)
             }
             break;
         case WebCommand::move_device:
-            if (command.a >= 0 && command.a < static_cast<int32_t>(hosts->devices.size()) && command.b >= -1 &&
-                command.b < 8 && selected_full_access(app))
+            if (command.a >= 0 && command.a < static_cast<int32_t>(hosts->ports.devices.size()) && command.b >= -1 &&
+                command.b < 8 && selected_full_access(app) &&
+                web_names_it(&command, &hosts->ports.devices[static_cast<size_t>(command.a)].name))
             {
-                hosts_move_device(hosts, &hosts->devices[static_cast<size_t>(command.a)], static_cast<int8_t>(command.b));
+                hosts_move_device(hosts, &hosts->ports.devices[static_cast<size_t>(command.a)], static_cast<int8_t>(command.b));
             }
             break;
         case WebCommand::shader_answer:
@@ -211,13 +232,13 @@ void publish_web_state(App* app)
     web_shell_int(web, "selected", guest_mode(app) ? -1 : app->screens.home.selected);
 
     web_shell_open(web, "hosts", '[');
-    for (size_t i = 0; i < hosts->known.size(); i++)
+    for (size_t i = 0; i < hosts->known.list.size(); i++)
     {
-        const KnownHost* host = &hosts->known[i];
+        const KnownHost* host = &hosts->known.list[i];
         web_shell_open(web, nullptr, '{');
         web_shell_string(web, "name", host->name.c_str());
         web_shell_bool(web, "online", host->online);
-        web_shell_bool(web, "internet", host->internet);
+        web_shell_bool(web, "internet", !host->online && hosts_over_internet(hosts, host));
         web_shell_string(web, "kind", kind_label(host->kind));
         web_shell_bool(web, "gamepad", (host->granted & NET_CAP_GAMEPAD) != 0);
         web_shell_bool(web, "remote_play", (host->granted & NET_CAP_STREAM) != 0);
@@ -265,9 +286,9 @@ void publish_web_state(App* app)
 
     PadLink link = current_link(app);
     web_shell_open(web, "link", '{');
-    web_shell_string(web, "state", link_name(hosts->link));
+    web_shell_string(web, "state", link_name(hosts->link.status));
     web_shell_string(web, "host", selected_host(app));
-    web_shell_string(web, "refusal", hosts->link == LinkStatus::failed ? hosts_failure_text(hosts) : "");
+    web_shell_string(web, "refusal", hosts->link.status == LinkStatus::failed ? hosts_failure_text(hosts) : "");
     web_shell_int(web, "ping_ms", link.ping_ms);
     web_shell_number(web, "loss", static_cast<double>(link.loss));
     // The port from 0, -1 = none, as guest.port below (hosts_pad_port counts
@@ -286,8 +307,8 @@ void publish_web_state(App* app)
     web_shell_bool(web, "remote_play", selected_allows(app, NET_CAP_STREAM));
     web_shell_bool(web, "watch_only", watch_only(app));
     web_shell_bool(web, "full", selected_full_access(app));
-    web_shell_bool(web, "headless_on", hosts->headless_on);
-    web_shell_bool(web, "headless_yours", hosts->headless_yours);
+    web_shell_bool(web, "headless_on", hosts->stream.headless_on);
+    web_shell_bool(web, "headless_yours", hosts->stream.headless_yours);
     uint32_t causes = 0;
     web_shell_bool(web, "pause_offered", hosts_pause(hosts, &causes));
     web_shell_bool(web, "paused", (causes & NET_PAUSE_USER) != 0);
@@ -295,17 +316,17 @@ void publish_web_state(App* app)
 
     web_shell_open(web, "guest", '{');
     web_shell_bool(web, "on", guest_mode(app));
-    web_shell_bool(web, "play", hosts->guest_level == NetGuestLevel::play);
-    web_shell_int(web, "port", hosts->guest_port == NET_GUEST_NO_PORT ? -1 : static_cast<int32_t>(hosts->guest_port));
-    web_shell_bool(web, "full", hosts->refusal == NetClientRefusal::guest_full);
+    web_shell_bool(web, "play", hosts->guest.level == NetGuestLevel::play);
+    web_shell_int(web, "port", hosts->guest.port == NET_GUEST_NO_PORT ? -1 : static_cast<int32_t>(hosts->guest.port));
+    web_shell_bool(web, "full", hosts->link.refusal == NetClientRefusal::guest_full);
     web_shell_close(web, '}');
 
     web_shell_open(web, "devices", '{');
-    web_shell_bool(web, "known", hosts->devices_known);
+    web_shell_bool(web, "known", hosts->ports.devices_known);
     web_shell_open(web, "list", '[');
-    for (size_t i = 0; i < hosts->devices.size(); i++)
+    for (size_t i = 0; i < hosts->ports.devices.size(); i++)
     {
-        const NetDevice* device = &hosts->devices[i];
+        const NetDevice* device = &hosts->ports.devices[i];
         static const char* const KINDS[] = {"gamepad", "keyboard", "mouse", "network"};
         static const char* const OWNERS[] = {"host", "other", "yours"};
         web_shell_open(web, nullptr, '{');

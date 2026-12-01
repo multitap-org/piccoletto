@@ -47,7 +47,27 @@ static void check(bool ok, const char* what)
     }
 }
 
-constexpr uint16_t TEST_PORT = 55499;
+// The test host's port: a free one (open_test_host), so two runs at once
+// (the debug and the ASan tree) don't take each other's.
+static NetAccess* open_test_host(const NetDeviceInfo* info, const NetKeypair* identity, const char* trust_path,
+                                 uint16_t* port)
+{
+    for (uint32_t attempt = 0; attempt < 32; attempt++)
+    {
+        // Away from the beacon's range below (42000-51000) and the default port.
+        uint64_t seed = static_cast<uint64_t>(SDL_GetTicksNS()) ^ (static_cast<uint64_t>(beacon_now_ms()) * 7919u);
+        uint16_t candidate = static_cast<uint16_t>(32000 + (seed + attempt * 131u) % 9000);
+        NetAccess* access = new NetAccess{};
+        if (net_access_create(access, candidate, info, identity, trust_path))
+        {
+            *port = candidate;
+            return access;
+        }
+        net_access_destroy(access);
+        delete access;
+    }
+    return nullptr;
+}
 
 static double now_seconds()
 {
@@ -82,6 +102,12 @@ struct Pump
     std::string      first_code;         // the code the first request of a pairing showed
     std::string      last_code;          // and the last one
     std::string      to_type;            // shown, not typed yet
+    // speed_result: what the phone made of each step (piccolo shows it).
+    uint32_t         speed_results = 0;
+    uint32_t         result_down_kbps = 0;   // the best of each direction
+    uint32_t         result_up_kbps = 0;
+    uint32_t         ok_down_kbps = 0;       // ... of the steps within the loss the app keeps (2%)
+    uint32_t         ok_up_kbps = 0;
 };
 
 static void host_send_devices(Pump* pump, uint32_t peer, uint32_t id)
@@ -196,7 +222,9 @@ static void host_speed_update(Pump* pump)
     }
 }
 
-static void pump_once(Pump* pump)
+// The host's side alone (and the beacon): what the phone's service thread
+// receives meanwhile waits in its queue until the next hosts_update.
+static void pump_host(Pump* pump)
 {
     if (pump->beacon_server != nullptr)
     {
@@ -229,9 +257,22 @@ static void pump_once(Pump* pump)
         NetRetroPadState states[NET_INPUT_HISTORY];
         uint32_t count = 0;
         uint8_t flags = 0;
+        NetSpeedResult step;
         if (event.channel == NetChannel::control && event.size > 0 && event.data[0] == NET_SPEED_REQUEST)
         {
             host_speed_request(pump, &event);
+        }
+        else if (event.channel == NetChannel::control && event.size > 0 && event.data[0] == NET_SPEED_RESULT &&
+                 net_speed_read_result(event.data, event.size, &step))
+        {
+            pump->speed_results++;
+            uint32_t* best = step.direction == NetSpeedDirection::down ? &pump->result_down_kbps : &pump->result_up_kbps;
+            *best = step.got_kbps > *best ? step.got_kbps : *best;
+            if (step.loss_per_mille <= 20)
+            {
+                uint32_t* ok = step.direction == NetSpeedDirection::down ? &pump->ok_down_kbps : &pump->ok_up_kbps;
+                *ok = step.got_kbps > *ok ? step.got_kbps : *ok;
+            }
         }
         else if (event.channel == NetChannel::control && event.size > 0 && event.data[0] == NET_STREAM_START &&
                  net_stream_read_start(event.data, event.size, &flags))
@@ -324,8 +365,34 @@ static void pump_once(Pump* pump)
         }
     }
     host_speed_update(pump);
+}
+
+// One frame of the app and one of the host. While a speed test runs it
+// doesn't sleep: the host's side (its sending, its socket, its acks) and the
+// phone's queue drain run only here, and a millisecond's sleep stretched by a
+// loaded machine (other builds) made the test lose packets of its own, end
+// the test at the first rate and measure nothing; the test is of the app's
+// logic, not of how fast this machine runs it.
+static void pump_once(Pump* pump)
+{
+    pump_host(pump);
     hosts_update(pump->hosts, now_seconds());
-    SDL_Delay(1);
+    bool speed_test = pump->hosts->speed.running || pump->sender.active || pump->receiver.active || pump->reporting;
+    if (!speed_test)
+    {
+        SDL_Delay(1);
+    }
+}
+
+// Pumps for `seconds` of the clock, not a number of frames: a loaded machine
+// runs fewer of them, and a speed test runs them unslept.
+static void pump_for(Pump* pump, double seconds)
+{
+    double end = now_seconds() + seconds;
+    while (now_seconds() < end)
+    {
+        pump_once(pump);
+    }
 }
 
 // PAIR A DEVICE on the LAN: the phone asks, the host pops its code up (the
@@ -339,10 +406,10 @@ static bool pair_lan(Pump* pump, NetAddress address)
         return false;
     }
     double end = now_seconds() + 10.0;
-    while (now_seconds() < end && pump->hosts->pair == PairStatus::busy)
+    while (now_seconds() < end && pump->hosts->pair.status == PairStatus::busy)
     {
         pump_once(pump);
-        if (pump->hosts->pair_code_needed && !pump->to_type.empty())
+        if (pump->hosts->pair.code_needed && !pump->to_type.empty())
         {
             std::string code = pump->to_type;
             pump->to_type.clear();
@@ -364,12 +431,43 @@ static bool pump_until_pair_done(Pump* pump)
     while (now_seconds() < end)
     {
         pump_once(pump);
-        if (pump->hosts->pair != PairStatus::busy)
+        if (pump->hosts->pair.status != PairStatus::busy)
         {
             return true;
         }
     }
     return false;
+}
+
+// A speed test starts: the host forgets the last one's results.
+static void speed_results_reset(Pump* pump)
+{
+    pump->speed_results = 0;
+    pump->result_down_kbps = 0;
+    pump->result_up_kbps = 0;
+    pump->ok_down_kbps = 0;
+    pump->ok_up_kbps = 0;
+}
+
+// The speed test that just ended was measured right: data went both ways
+// (each direction's first step got something through), the host was told
+// each step (speed_result), and the host's speeds are the best of the steps
+// within 2% loss. Not that this machine carries 5 Mbit/s with under 2% loss
+// while other builds load it: that is the network's answer, not the app's.
+static void check_speeds(Pump* pump, const char* what)
+{
+    double end = now_seconds() + 2.0;
+    while (now_seconds() < end && (pump->result_down_kbps == 0 || pump->result_up_kbps == 0))
+    {
+        pump_once(pump);
+    }
+    pump_for(pump, 0.2);   // (the last step's result, sent with the end)
+    const Hosts* hosts = pump->hosts;
+    bool kept = !hosts->known.list.empty() && hosts->known.list[0].measured && hosts->known.list[0].down_kbps == pump->ok_down_kbps &&
+                hosts->known.list[0].up_kbps == pump->ok_up_kbps;
+    char text[160];
+    std::snprintf(text, sizeof(text), "%s: data both ways, every step told to the host, the best within 2%% kept", what);
+    check(kept && pump->speed_results >= 2 && pump->result_down_kbps > 0 && pump->result_up_kbps > 0, text);
 }
 
 // Pumps until the speed test is over (or `seconds` pass).
@@ -389,7 +487,7 @@ static bool pump_until_granted(Pump* pump, NetCaps caps)
     while (now_seconds() < end)
     {
         pump_once(pump);
-        if (!pump->hosts->known.empty() && pump->hosts->known[0].granted == caps)
+        if (!pump->hosts->known.list.empty() && pump->hosts->known.list[0].granted == caps)
         {
             return true;
         }
@@ -403,12 +501,22 @@ static bool pump_until_link_done(Pump* pump)
     while (now_seconds() < end)
     {
         pump_once(pump);
-        if (pump->hosts->link != LinkStatus::connecting)
+        if (pump->hosts->link.status != LinkStatus::connecting)
         {
             return true;
         }
     }
     return false;
+}
+
+// The connection went through the beacon. The client is the service
+// thread's: read under its lock, as the app does.
+static bool via_beacon(Hosts* hosts)
+{
+    net_client_service_lock(&hosts->net);
+    bool through = hosts->net.client.via_beacon;
+    net_client_service_unlock(&hosts->net);
+    return through;
 }
 
 // What the phone uses; everything it can get from a piccolo.
@@ -422,6 +530,215 @@ static NetDeviceInfo device_info(const char* name, NetAppKind kind, NetCaps offe
     info.offers = offers;
     info.uses = uses;
     return info;
+}
+
+// A beacon lookup that takes as long as the test wants (a DNS lookup can't be
+// interrupted): it ends once `release` is set.
+struct StuckLookup
+{
+    HostsResolve* resolve = nullptr;
+    SDL_AtomicInt release = {};
+};
+
+static int SDLCALL stuck_lookup(void* data)
+{
+    StuckLookup* stuck = static_cast<StuckLookup*>(data);
+    while (SDL_GetAtomicInt(&stuck->release) == 0)
+    {
+        SDL_Delay(1);
+    }
+    SDL_SetAtomicInt(&stuck->resolve->done, 1);
+    return 0;
+}
+
+// The client's state, read under the service's lock.
+static NetClientState client_state(Hosts* hosts)
+{
+    net_client_service_lock(&hosts->net);
+    NetClientState state = hosts->net.client.state;
+    net_client_service_unlock(&hosts->net);
+    return state;
+}
+
+// Left (hosts_disconnect) after the connection got through but before the
+// app took its `ready`: that ready, taken afterwards, doesn't bring the
+// connection back.
+static void ready_after_leaving(Pump* pump)
+{
+    Hosts* hosts = pump->hosts;
+    double end = now_seconds() + 5.0;
+    while (now_seconds() < end && client_state(hosts) != NetClientState::idle)
+    {
+        pump_once(pump);
+    }
+    check(hosts_connect(hosts, 0) && !hosts->link.connect_pending, "left early: connect");
+    end = now_seconds() + 5.0;
+    while (now_seconds() < end && client_state(hosts) != NetClientState::ready)
+    {
+        pump_host(pump);   // (no hosts_update: the ready waits in the queue)
+        SDL_Delay(1);
+    }
+    check(client_state(hosts) == NetClientState::ready && hosts->link.status == LinkStatus::connecting,
+          "left early: through, the app not told yet");
+    hosts_disconnect(hosts);
+    pump_for(pump, 0.25);
+    check(hosts->link.status == LinkStatus::idle && hosts->link.linked == -1 && !hosts->speed.running,
+          "left early: the ready taken later doesn't connect it again");
+}
+
+// A second paired device ("GHOST", a key nobody has) joins the phone's device
+// file, with a long global IPv6 address in hosts.cfg: the list reads it back
+// whole (hosts.cfg's round trip), and the host already there stays online
+// through the rebuild. Then FORGET of GHOST at an address where the test host
+// answers (an address that changed hands): GHOST is forgotten here only, the
+// test host stays paired on both sides, and the connection made to tell it
+// doesn't stay open.
+static void ghost_host(Pump* pump, const std::string& phone_dir, const NetAccess* access, NetAddress host_address)
+{
+    Hosts* hosts = pump->hosts;
+    KnownHost ghost;
+    std::memset(ghost.key, 0xEE, NET_KEY_SIZE);
+    ghost.name = "GHOST";
+    check(net_address_from_text("2001:db8:1234:5678:9abc:def0:1234:5678", 50123, &ghost.address), "ghost: its address");
+    known_hosts_write_info(hosts, &ghost);
+    std::string trust_path = phone_dir + "/net_devices.cfg";
+    NetTrust trust;
+    net_trust_file_lock();
+    bool loaded = net_trust_load(&trust, trust_path.c_str());
+    net_trust_add(&trust, ghost.key, "GHOST");
+    bool saved = loaded && net_trust_save(&trust, trust_path.c_str());
+    net_trust_file_unlock();
+    check(saved, "ghost: in the phone's device file");
+    double end = now_seconds() + 5.0;
+    while (now_seconds() < end && hosts->known.list.size() != 2)
+    {
+        pump_once(pump);
+    }
+    int32_t index = -1;
+    for (size_t i = 0; i < hosts->known.list.size(); i++)
+    {
+        index = std::memcmp(hosts->known.list[i].key, ghost.key, NET_KEY_SIZE) == 0 ? static_cast<int32_t>(i) : index;
+    }
+    check(hosts->known.list.size() == 2 && index >= 0, "ghost: in the list");
+    if (index < 0)
+    {
+        return;
+    }
+    check(net_address_equal(hosts->known.list[static_cast<size_t>(index)].address, ghost.address),
+          "ghost: a long IPv6 address survives hosts.cfg");
+    const KnownHost* other = &hosts->known.list[index == 0 ? 1u : 0u];
+    check(other->name == "TEST HOST" && other->online, "ghost: the host already listed stays online through the rebuild");
+    hosts->known.list[static_cast<size_t>(index)].address = host_address;   // (as discovery would find it there)
+    hosts->known.list[static_cast<size_t>(index)].online = true;
+    hosts_forget(hosts, index);
+    check(hosts->link.pending_unpair == index, "ghost: FORGET connects to tell it");
+    end = now_seconds() + 5.0;
+    while (now_seconds() < end && hosts->known.list.size() != 1)
+    {
+        pump_once(pump);
+    }
+    check(hosts->known.list.size() == 1 && hosts->known.list[0].name == "TEST HOST" && access->trust.devices.size() == 1,
+          "ghost: another device answered: GHOST forgotten here only, the host paired on both sides");
+    bool idle = false;
+    end = now_seconds() + 5.0;
+    while (now_seconds() < end && !idle)
+    {
+        pump_once(pump);
+        net_client_service_lock(&hosts->net);
+        idle = hosts->net.client.state == NetClientState::idle;
+        net_client_service_unlock(&hosts->net);
+    }
+    check(idle && hosts->link.status == LinkStatus::idle, "ghost: the connection made to tell it is closed");
+}
+
+// HOME's refresh left halfway (down measured, up running): no data for the
+// host, neither half nor zero shown as a speed, and hosts.cfg keeps the last
+// completed test. Then the host is let finish its half before the next test.
+static void speed_test_interrupted(Pump* pump, const std::string& phone_dir)
+{
+    Hosts* hosts = pump->hosts;
+    if (hosts->known.list.size() != 1)
+    {
+        check(false, "interrupted: one paired host");
+        return;
+    }
+    char hex[2 * NET_KEY_SIZE + 1];
+    net_bytes_to_hex(hosts->known.list[0].key, NET_KEY_SIZE, hex, sizeof(hex));
+    std::string section = std::string("host:") + hex;
+    SettingsFile before;
+    settings_file_load(&before, (phone_dir + "/hosts.cfg").c_str());
+    const char* before_down = settings_file_get(&before, section.c_str(), "down_kbps");
+    std::string kept_down = before_down != nullptr ? before_down : "(none)";
+    check(hosts_measure(hosts, 0), "interrupted: refresh starts");
+    double end = now_seconds() + 60.0;
+    while (now_seconds() < end && !(hosts->speed.running && hosts->speed.direction == NetSpeedDirection::up))
+    {
+        pump_once(pump);
+    }
+    check(hosts->speed.running && hosts->speed.direction == NetSpeedDirection::up, "interrupted: down done, up running");
+    hosts_disconnect(hosts);
+    check(!hosts_measuring(hosts, 0) && hosts->known.list[0].down_kbps == 0 && hosts->known.list[0].up_kbps == 0,
+          "interrupted: no data (HOME shows no speed)");
+    SettingsFile saved;
+    settings_file_load(&saved, (phone_dir + "/hosts.cfg").c_str());
+    const char* down = settings_file_get(&saved, section.c_str(), "down_kbps");
+    check(kept_down == (down != nullptr ? down : "(none)"), "interrupted: hosts.cfg keeps the last completed test");
+    // (The up request may reach the host only now: its half runs a second
+    // and a half from then, and it takes one test at a time.)
+    double settled = now_seconds() + 2.0;
+    end = now_seconds() + 6.0;
+    while (now_seconds() < end && (now_seconds() < settled || pump->sender.active || pump->receiver.active || pump->reporting))
+    {
+        pump_once(pump);
+    }
+}
+
+// The phone shows its code; a piccolo elsewhere types it and its user then
+// does nothing: the phone stays `chosen` until its deadline, then fails with
+// a reason and stops its listener. (The deadline is minutes: moved to now.)
+static void code_typed_never_ticked(Pump* pump, const std::string& root, const char* beacon_name,
+                                    const NetAddress* beacon_address)
+{
+    Hosts* hosts = pump->hosts;
+    std::string dir = root + "/never_ticks";
+    check(host_fs_make_directories(dir.c_str()), "never ticks: its folder");
+    NetKeypair identity;
+    check(net_identity_load_or_create((dir + "/identity.cfg").c_str(), &identity), "never ticks: its identity");
+    NetDeviceInfo info = device_info("BOB'S DECK", NetAppKind::piccolo, NET_CAPS_ALL, NET_CAP_SHARE | NET_CAP_SETTINGS);
+    NetClient* other = new NetClient{};
+    check(net_client_create(other, &identity, &info, (dir + "/devices.cfg").c_str()), "never ticks: its client");
+    check(hosts_show_code(hosts, beacon_name) && hosts->code.status == CodeStatus::showing, "never ticks: the phone shows a code");
+    pump_for(pump, 0.5);   // its listener registers with the beacon
+    check(net_client_pair_beacon(other, beacon_address, 1, hosts->code.digits), "never ticks: the piccolo types it");
+    double end = now_seconds() + 10.0;
+    while (now_seconds() < end && hosts->code.status != CodeStatus::chosen)
+    {
+        pump_once(pump);
+        NetClientEvent event;
+        while (net_client_poll(other, &event))
+        {
+        }
+    }
+    check(hosts->code.status == CodeStatus::chosen && hosts->code.running, "never ticks: typed, waiting for what it grants");
+    check(hosts->code.deadline > now_seconds() + CODE_CHOSEN_SECONDS - 60.0, "never ticks: minutes to tick");
+    for (int32_t i = 0; i < 20; i++)
+    {
+        pump_once(pump);
+        NetClientEvent event;
+        while (net_client_poll(other, &event))
+        {
+        }
+    }
+    check(hosts->code.status == CodeStatus::chosen, "never ticks: still waiting before the deadline");
+    hosts->code.deadline = now_seconds() - 1.0;
+    pump_once(pump);
+    check(hosts->code.status == CodeStatus::failed && std::strcmp(hosts->code.error, "PAIRING TIMED OUT") == 0,
+          "never ticks: past the deadline PAIR fails, saying it timed out");
+    check(!hosts->code.running, "never ticks: the listener stopped");
+    hosts_end_code(hosts);
+    net_client_destroy(other);
+    delete other;
+    net_keypair_wipe(&identity);
 }
 
 int main(int argc, char** argv)
@@ -442,23 +759,28 @@ int main(int argc, char** argv)
     std::string host_identity_path = host_dir + "/identity.cfg";
     std::string host_devices_path = host_dir + "/devices.cfg";
     check(net_identity_load_or_create(host_identity_path.c_str(), &host_identity), "host identity");
-    NetAccess* access = new NetAccess{};
     NetDeviceInfo host_info = device_info("TEST HOST", NetAppKind::piccolo, NET_CAPS_ALL,
                                           NET_CAP_SHARE | NET_CAP_SETTINGS);
-    check(net_access_create(access, TEST_PORT, &host_info, &host_identity, host_devices_path.c_str()), "host listens");
+    uint16_t test_port = 0;
+    NetAccess* access = open_test_host(&host_info, &host_identity, host_devices_path.c_str(), &test_port);
+    check(access != nullptr, "host listens");
+    if (access == nullptr)
+    {
+        return 1;
+    }
 
     NetDeviceInfo phone_info = device_info("TEST PHONE", NetAppKind::piccoletto, 0, PHONE_USES);
     Hosts* hosts = new Hosts{};
     check(hosts_create(hosts, phone_dir.c_str(), &phone_info), "hosts_create");
-    check(hosts->known.empty(), "nothing paired at first");
+    check(hosts->known.list.empty(), "nothing paired at first");
 
     // PAIR A DEVICE's steps (net/pairing.h), with no device: what a follow
-    // takes from hosts.pair, and what it tells the screen to drop.
+    // takes from hosts.pair.status, and what it tells the screen to drop.
     {
         Pairing pairing;
         pairing.beacon = "a.beacon";
         pairing_reset(&pairing);
-        check(pairing.step == PairStep::list && pairing.host == -1 && pairing.beacon == "a.beacon",
+        check(pairing.step == PairStep::list && pairing_host_index(&pairing, hosts) == -1 && pairing.beacon == "a.beacon",
               "pairing: reset is the list, the link's beacon stays");
         PairingFollowed followed = pairing_follow(&pairing, hosts);
         check(!followed.back_to_list && !followed.type_again && pairing.step == PairStep::list, "pairing: nothing to follow");
@@ -466,72 +788,103 @@ int main(int argc, char** argv)
         pairing_start_with_code(&pairing);
         check(pairing.step == PairStep::typing && pairing.internet && pairing.name.empty(), "pairing: ENTER A CODE types first");
         // The device asks for its code, by name; a code went out and was wrong.
-        hosts->pair = PairStatus::busy;
-        hosts->pair_code_needed = true;
-        std::snprintf(hosts->pair_host.name, sizeof(hosts->pair_host.name), "%s", "KITCHEN PC");
+        hosts->pair.status = PairStatus::busy;
+        hosts->pair.code_needed = true;
+        std::snprintf(hosts->pair.host.name, sizeof(hosts->pair.host.name), "%s", "KITCHEN PC");
         pairing.entered = true;
         followed = pairing_follow(&pairing, hosts);
         check(followed.type_again && !followed.back_to_list && !pairing.entered && pairing.name == "KITCHEN PC",
               "pairing: a wrong code is typed again, and now we know who");
         // The try fails: back to the list, once.
-        hosts->pair_code_needed = false;
-        hosts->pair = PairStatus::failed;
+        hosts->pair.code_needed = false;
+        hosts->pair.status = PairStatus::failed;
         followed = pairing_follow(&pairing, hosts);
         check(followed.back_to_list && pairing.step == PairStep::list, "pairing: a failure goes back to the list");
         followed = pairing_follow(&pairing, hosts);
         check(!followed.back_to_list, "pairing: ... once");
-        // Paired: done, with the new host; hosts.pair is taken.
+        // Paired: done, with the new host; hosts.pair.status is taken.
         pairing.step = PairStep::typing;
-        hosts->pair = PairStatus::paired;
-        hosts->paired_index = 0;
+        hosts->pair.status = PairStatus::paired;
+        KnownHost known_a;
+        known_a.key[0] = 1;
+        KnownHost known_b;
+        known_b.key[0] = 2;
+        hosts->known.list.push_back(known_a);
+        hosts->known.list.push_back(known_b);
+        hosts->pair.paired_index = 1;
         followed = pairing_follow(&pairing, hosts);
-        check(pairing.step == PairStep::done && pairing.host == 0 && hosts->pair == PairStatus::idle, "pairing: paired is done");
+        check(pairing.step == PairStep::done && pairing_host_index(&pairing, hosts) == 1 && hosts->pair.status == PairStatus::idle,
+              "pairing: paired is done");
+        // The list changes before DONE: the new host is found by its key.
+        KnownHost newcomer;
+        newcomer.key[0] = 3;
+        hosts->known.list.insert(hosts->known.list.begin(), newcomer);
+        check(pairing_host_index(&pairing, hosts) == 2, "pairing: the new host is found by its key after the list moved");
+        hosts->known.list.erase(hosts->known.list.begin() + 2);
+        check(pairing_host_index(&pairing, hosts) == -1, "pairing: a host forgotten before DONE is none");
+        hosts->known.list.clear();
+        // Which hosts HOME may call INTERNET (hosts_over_internet).
+        {
+            KnownHost away;        // paired, not on the LAN now: through its beacon until proven otherwise
+            KnownHost nobody;      // the last try found nobody
+            nobody.unreachable = true;
+            bool was_ok = hosts->ok;
+            bool was_lan = hosts->lan;
+            hosts->ok = true;
+            hosts->lan = true;
+            check(hosts_over_internet(hosts, &away), "internet: a paired host away from the LAN is met through its beacon");
+            check(!hosts_over_internet(hosts, &nobody), "internet: one the last try found nobody at is OFFLINE");
+            hosts->ok = false;
+            check(!hosts_over_internet(hosts, &away), "internet: with networking down none is");
+            hosts->ok = was_ok;
+            hosts->lan = was_lan;
+        }
         // Back to the list stops what was running.
         pairing_back_to_list(&pairing, hosts);
-        check(pairing.step == PairStep::list && !pairing.internet && pairing.name.empty() && hosts->pair == PairStatus::idle,
+        check(pairing.step == PairStep::list && !pairing.internet && pairing.name.empty() && hosts->pair.status == PairStatus::idle,
               "pairing: back to the list");
-        hosts->pair_host = NetDeviceInfo{};
-        hosts->paired_index = -1;
+        hosts->pair.host = NetDeviceInfo{};
+        hosts->pair.paired_index = -1;
 
         // PAIR's selection is held by what it is: the list moving under it
         // neither changes the device picked nor turns ENTER A CODE into one.
-        const char* const addresses[3] = {"10.0.0.1:1001", "10.0.0.2:1002", "10.0.0.3:1003"};
+        const char* const addresses[3] = {"10.0.0.1", "10.0.0.2", "10.0.0.3"};
         for (int32_t i = 0; i < 3; i++)
         {
-            hosts->found[i] = FoundHost{};
-            check(hosts_parse_address(addresses[i], &hosts->found[i].address), "pick: an address");
+            hosts->found.list[i] = FoundHost{};
+            check(net_address_from_text(addresses[i], static_cast<uint16_t>(1001 + i), &hosts->found.list[i].address), "pick: an address");
         }
-        hosts->found_count = 3;
+        hosts->found.count = 3;
         PairPick second = pairing_pick_at(hosts, 1);
         PairPick code = pairing_pick_at(hosts, 3);
         check(second.kind == PairPickKind::device && code.kind == PairPickKind::code &&
                   pairing_pick_at(hosts, 4).kind == PairPickKind::none && pairing_pick_at(hosts, -1).kind == PairPickKind::none,
               "pick: a device, ENTER A CODE after the last one, nothing elsewhere");
-        hosts->found[0] = hosts->found[1];   // the first device left: the others move up
-        hosts->found[1] = hosts->found[2];
-        hosts->found_count = 2;
+        hosts->found.list[0] = hosts->found.list[1];   // the first device left: the others move up
+        hosts->found.list[1] = hosts->found.list[2];
+        hosts->found.count = 2;
         check(pairing_pick_row(hosts, &second) == 0, "pick: the device picked is found on its new row");
         check(pairing_pick_row(hosts, &code) == 2, "pick: ENTER A CODE stays ENTER A CODE");
-        hosts->found_count = 1;
-        hosts->found[0] = hosts->found[1];
+        hosts->found.count = 1;
+        hosts->found.list[0] = hosts->found.list[1];
         check(pairing_pick_row(hosts, &second) == -1, "pick: a device that left is no longer picked");
-        hosts->found_count = 0;
+        hosts->found.count = 0;
 
         // A host leaving the list (FORGET): what holds another host by its
         // place follows it, so a second FORGET, a connection or a lookup
         // running never end up on the wrong host.
-        hosts->pending_unpair = 2;
-        hosts->paired_index = 1;
-        hosts->linked = 3;
+        hosts->link.pending_unpair = 2;
+        hosts->pair.paired_index = 1;
+        hosts->link.linked = 3;
         hosts->resolve.index = HOSTS_GUEST;
-        known_removed(hosts, 1);
-        check(hosts->pending_unpair == 1 && hosts->linked == 2, "forget: hosts after the one that left move up");
-        check(hosts->paired_index == -1, "forget: the one that left is held no more");
+        known_hosts_removed(hosts, 1);
+        check(hosts->link.pending_unpair == 1 && hosts->link.linked == 2, "forget: hosts after the one that left move up");
+        check(hosts->pair.paired_index == -1, "forget: the one that left is held no more");
         check(hosts->resolve.index == HOSTS_GUEST, "forget: the guest link's host isn't in the list");
-        known_removed(hosts, 2);
-        check(hosts->linked == -1 && hosts->link == LinkStatus::idle && hosts->pending_unpair == 1,
+        known_hosts_removed(hosts, 2);
+        check(hosts->link.linked == -1 && hosts->link.status == LinkStatus::idle && hosts->link.pending_unpair == 1,
               "forget: a connection to the host that left is closed, hosts before it stay");
-        hosts->pending_unpair = -1;
+        hosts->link.pending_unpair = -1;
         hosts->resolve.index = -1;
     }
 
@@ -544,15 +897,15 @@ int main(int argc, char** argv)
           "the same guest link in another form is the one set");
     check(!hosts_guest_is(hosts, "piccoletto://pair/not-a-guest-link"), "something else isn't");
     const KnownHost* guest = hosts_host(hosts, HOSTS_GUEST);
-    check(guest != nullptr && (guest->granted & NET_CAP_STREAM) != 0 && hosts->guest_beacon == "my.beacon",
+    check(guest != nullptr && (guest->granted & NET_CAP_STREAM) != 0 && hosts->guest.beacon == "my.beacon",
           "its host may stream, through the link's beacon");
-    check(hosts->known.empty() && !host_fs_exists((phone_dir + "/net_devices.cfg").c_str()), "nothing paired or saved");
+    check(hosts->known.list.empty() && !host_fs_exists((phone_dir + "/net_devices.cfg").c_str()), "nothing paired or saved");
     hosts_clear_guest(hosts);
     check(hosts_host(hosts, HOSTS_GUEST) == nullptr, "cleared");
     check(!hosts_guest_is(hosts, "piccoletto://join/7hqelxhbgx2e3?t=abcdefghijklmnopqrstuvwxyz&b=my.beacon"),
           "no guest link is set once cleared");
     check(hosts_set_guest(hosts, "https://get-piccolo.app/play/piccoletto/#join=7hqelxhbgx2e3.abcdefghijklmnopqrstuvwxyz") &&
-              hosts->guest_beacon.empty(),
+              hosts->guest.beacon.empty(),
           "piccoletto web's hash, the default beacon");
     hosts_clear_guest(hosts);
     Pump pump;
@@ -560,10 +913,7 @@ int main(int argc, char** argv)
     pump.access = access;
 
     NetAddress address;
-    char typed[32];
-    std::snprintf(typed, sizeof(typed), "127.0.0.1:%u", static_cast<unsigned>(TEST_PORT));
-    check(hosts_parse_address(typed, &address) && address.port == TEST_PORT, "typed address with a port");
-    check(!hosts_parse_address("127.0.0.1:99999", &address), "a port out of range");
+    check(net_address_from_text("127.0.0.1", test_port, &address), "the test host's address");
 
     // The host pops its code up; the phone's user types it (pair_lan).
     char code[NET_PAIR_CODE_DIGITS + 1];
@@ -572,45 +922,44 @@ int main(int argc, char** argv)
     // The host takes no new devices: it says so.
     access->accept_pairing = false;
     check(hosts_pair(hosts, address), "pair starts");
-    check(pump_until_pair_done(&pump) && hosts->pair == PairStatus::failed &&
-              hosts->refusal == NetClientRefusal::pairing_closed,
+    check(pump_until_pair_done(&pump) && hosts->pair.status == PairStatus::failed &&
+              hosts->link.refusal == NetClientRefusal::pairing_closed,
           "no new devices on the host");
     access->accept_pairing = true;
-    for (int32_t i = 0; i < 50; i++)   // that connection gone
-    {
-        pump_once(&pump);
-    }
+    pump_for(&pump, 0.25);   // that connection gone
 
     // Typed wrong once: the host shows a new code and asks again; the right
     // one pairs.
     pump.wrong_once = true;
     pump.requests = 0;
-    hosts->pair = PairStatus::idle;
+    hosts->pair.status = PairStatus::idle;
     check(pair_lan(&pump, address), "pair starts");
-    check(hosts->pair == PairStatus::paired, "paired");
+    check(hosts->pair.status == PairStatus::paired, "paired");
     check(pump.requests == 2 && pump.last_code != pump.first_code, "a wrong code: the host shows a new one");
-    check(hosts->known.size() == 1 && hosts->paired_index == 0, "one paired host");
-    if (!hosts->known.empty())
+    check(hosts->known.list.size() == 1 && hosts->pair.paired_index == 0, "one paired host");
+    if (!hosts->known.list.empty())
     {
-        check(hosts->known[0].name == "TEST HOST", "the host's name");
-        check(hosts->known[0].address.port == TEST_PORT, "its address kept");
-        check(hosts->known[0].granted == NET_CAP_GAMEPAD, "what the host ticked: GAMEPAD");
-        check(hosts->known[0].kind == NetAppKind::piccolo, "its kind");
+        check(hosts->known.list[0].name == "TEST HOST", "the host's name");
+        check(hosts->known.list[0].address.port == test_port, "its address kept");
+        check(hosts->known.list[0].granted == NET_CAP_GAMEPAD, "what the host ticked: GAMEPAD");
+        check(hosts->known.list[0].kind == NetAppKind::piccolo, "its kind");
     }
 
     // Connecting again as a paired phone (no code), still GAMEPAD only.
-    for (int32_t i = 0; i < 20; i++)
+    double listed_end = now_seconds() + 5.0;
+    while (now_seconds() < listed_end && access->trust.devices.size() != 1)
     {
         pump_once(&pump);
     }
     check(access->trust.devices.size() == 1, "the host lists the phone");
     check(hosts_connect(hosts, 0), "connect starts");
-    check(pump_until_link_done(&pump) && hosts->link == LinkStatus::ready, "connected as a paired phone");
-    for (int32_t i = 0; i < 20; i++)
+    check(pump_until_link_done(&pump) && hosts->link.status == LinkStatus::ready, "connected as a paired phone");
+    double port_end = now_seconds() + 5.0;
+    while (now_seconds() < port_end && !(hosts->link.has_stats && hosts_pad_port(hosts) == 1))
     {
         pump_once(&pump);
     }
-    check(hosts->has_stats, "the ping while connected");
+    check(hosts->link.has_stats, "the ping while connected");
     check(hosts_pad_link(hosts).state == LinkShown::ready, "the status shows the ping");
     check(hosts_pad_port(hosts) == 1, "the pad's port from the host's controllers");
 
@@ -618,16 +967,17 @@ int main(int argc, char** argv)
     RetroPad pad;
     retropad_press(&pad, RetroPadButton::a);
     retropad_press(&pad, RetroPadButton::start);
-    for (int32_t i = 0; i < 20; i++)
+    uint16_t expected = static_cast<uint16_t>((1u << 8) | (1u << 3));
+    double pad_end = now_seconds() + 5.0;
+    for (int32_t i = 0; i < 20 || (now_seconds() < pad_end && !(pump.retropads > 0 && pump.last_buttons == expected)); i++)
     {
         hosts_send_pad(hosts, &pad);
         pump_once(&pump);
     }
-    uint16_t expected = static_cast<uint16_t>((1u << 8) | (1u << 3));
     check(pump.retropads > 0 && pump.last_buttons == expected, "the RetroPad reaches the host");
-    check(hosts->speed.running || hosts->known[0].measured, "the speed test at gamepad level too");
-    end_wait(&pump, 20.0);
-    check(!hosts->speed.running && hosts->known[0].measured, "it ends at gamepad level");
+    check(hosts->speed.running || hosts->known.list[0].measured, "the speed test at gamepad level too");
+    end_wait(&pump, 60.0);
+    check(!hosts->speed.running && hosts->known.list[0].measured, "it ends at gamepad level");
     hosts_disconnect(hosts);
     check(hosts_pad_port(hosts) == 0, "no port once left");
     check(hosts_pad_link(hosts).state == LinkShown::offline, "offline once left");
@@ -643,27 +993,32 @@ int main(int argc, char** argv)
     check(hosts_connect(hosts, 0), "connect");
     hosts_disconnect(hosts);
     check(hosts_connect(hosts, 0), "connect again right away");
-    check(pump_until_link_done(&pump) && hosts->link == LinkStatus::ready,
+    check(pump_until_link_done(&pump) && hosts->link.status == LinkStatus::ready,
           "connected again (the closed connection's refusal isn't the new one's)");
-    check(!hosts->known.empty() && hosts->known[0].granted == PHONE_USES,
+    check(!hosts->known.list.empty() && hosts->known.list[0].granted == PHONE_USES,
           "what the host grants, as far as the phone uses it");
     check(!hosts->speed.running, "measured once per run: not again on its own");
+    speed_results_reset(&pump);
     check(hosts_measure(hosts, 0) && hosts->speed.running, "the speed test runs when asked");
-    end_wait(&pump, 20.0);
+    end_wait(&pump, 60.0);
     check(!hosts->speed.running, "the speed test ends");
-    check(!hosts->known.empty() && hosts->known[0].down_kbps > 0 && hosts->known[0].up_kbps > 0, "speeds measured");
+    // What it got (kept), and each step's result told to the host (its
+    // SETTINGS > NETWORK).
+    check_speeds(&pump, "speeds measured");
+    uint32_t saved_down = hosts->known.list.empty() ? 0 : hosts->known.list[0].down_kbps;
+    uint32_t saved_up = hosts->known.list.empty() ? 0 : hosts->known.list[0].up_kbps;
 
     // The host changes what it grants while we're connected: told at once.
     if (access->trust.devices.size() == 1)
     {
         net_access_set_grants(access, 0, NET_CAP_GAMEPAD);
     }
-    check(pump_until_granted(&pump, NET_CAP_GAMEPAD) && hosts->link == LinkStatus::ready, "less arrives live");
+    check(pump_until_granted(&pump, NET_CAP_GAMEPAD) && hosts->link.status == LinkStatus::ready, "less arrives live");
     if (access->trust.devices.size() == 1)
     {
         net_access_set_grants(access, 0, NET_CAPS_ALL);
     }
-    check(pump_until_granted(&pump, PHONE_USES) && hosts->link == LinkStatus::ready, "more arrives live");
+    check(pump_until_granted(&pump, PHONE_USES) && hosts->link.status == LinkStatus::ready, "more arrives live");
 
     // REMOTE PLAY: the stream is asked for (with its tuning), a frame arrives
     // exact, it stops.
@@ -686,20 +1041,29 @@ int main(int argc, char** argv)
     uint32_t frame = 0;
     NetStreamInfo info;
     bool exact = false;
+    // Each frame waits for the phone by time, not by a count of frames (a
+    // loaded machine runs fewer); one lost on the way (the stream is
+    // unreliable, and ENet drops unreliable packets when the round trip jumps)
+    // is sent again, as piccolo's next frame would come.
     for (uint32_t n = 1; n <= 10 && pump.streaming; n++)
     {
         stream_picture(&sent, n);
-        host_stream_frame(&pump, n, &sent);
-        for (int32_t i = 0; i < 50; i++)
+        bool taken = false;
+        for (int32_t send = 0; send < 3 && !taken; send++)
         {
-            pump_once(&pump);
-            if (hosts_take_frame(hosts, &got, &width, &height, &format, &frame, &info))
+            host_stream_frame(&pump, n, &sent);
+            double frame_end = now_seconds() + 0.5;
+            while (now_seconds() < frame_end && !taken)
             {
-                exact = frame == n && width == STREAM_WIDTH && height == STREAM_HEIGHT &&
-                        format == FramePixelFormat::rgb565 && got.size() == sent.size() &&
-                        std::memcmp(got.data(), sent.data(), sent.size()) == 0 &&
-                        info.aspect > 1.333 && info.aspect < 1.334;   // (sent as text)
-                break;
+                pump_once(&pump);
+                if (hosts_take_frame(hosts, &got, &width, &height, &format, &frame, &info))
+                {
+                    exact = frame == n && width == STREAM_WIDTH && height == STREAM_HEIGHT &&
+                            format == FramePixelFormat::rgb565 && got.size() == sent.size() &&
+                            std::memcmp(got.data(), sent.data(), sent.size()) == 0 &&
+                            info.aspect > 1.333 && info.aspect < 1.334;   // (sent as text)
+                    taken = true;
+                }
             }
         }
     }
@@ -713,18 +1077,18 @@ int main(int argc, char** argv)
     check(hosts_streaming(hosts), "streaming");
     hosts_go_headless(hosts, true);
     double headless_end = now_seconds() + 5.0;
-    while (now_seconds() < headless_end && !hosts->headless_on)
+    while (now_seconds() < headless_end && !hosts->stream.headless_on)
     {
         pump_once(&pump);
     }
-    check(pump.headless && hosts->headless_on && hosts->headless_yours, "GO HEADLESS: the host's state, this phone's");
+    check(pump.headless && hosts->stream.headless_on && hosts->stream.headless_yours, "GO HEADLESS: the host's state, this phone's");
     hosts_go_headless(hosts, false);
     headless_end = now_seconds() + 5.0;
-    while (now_seconds() < headless_end && hosts->headless_on)
+    while (now_seconds() < headless_end && hosts->stream.headless_on)
     {
         pump_once(&pump);
     }
-    check(!pump.headless && !hosts->headless_on, "GO HEADLESS: given back");
+    check(!pump.headless && !hosts->stream.headless_on, "GO HEADLESS: given back");
     NetClientStreamStats stream_stats;
     hosts_stream_stats(hosts, &stream_stats);
     check(stream_stats.frames >= 9 && stream_stats.audio_samples >= 9 * 64, "frames and audio counted");
@@ -754,38 +1118,40 @@ int main(int argc, char** argv)
     pump.devices.push_back(phone);
     hosts_request_devices(hosts);
     double devices_end = now_seconds() + 5.0;
-    while (now_seconds() < devices_end && !hosts->devices_known)
+    while (now_seconds() < devices_end && !hosts->ports.devices_known)
     {
         pump_once(&pump);
     }
-    check(hosts->devices_known && hosts->devices.size() == 2 && hosts->devices[0].name == "8BITDO SN30 1" &&
-              hosts->devices[1].owner == NetDeviceOwner::yours && hosts->devices[1].ports == 2,
+    check(hosts->ports.devices_known && hosts->ports.devices.size() == 2 && hosts->ports.devices[0].name == "8BITDO SN30 1" &&
+              hosts->ports.devices[1].owner == NetDeviceOwner::yours && hosts->ports.devices[1].ports == 2,
           "DEVICES: the host's list arrives");
-    if (hosts->devices.size() == 2)
+    if (hosts->ports.devices.size() == 2)
     {
-        hosts_move_device(hosts, &hosts->devices[0], 2);
+        hosts_move_device(hosts, &hosts->ports.devices[0], 2);
     }
     devices_end = now_seconds() + 5.0;
-    while (now_seconds() < devices_end && !(hosts->devices.size() == 2 && hosts->devices[0].ports == 4))
+    while (now_seconds() < devices_end && !(hosts->ports.devices.size() == 2 && hosts->ports.devices[0].ports == 4))
     {
         pump_once(&pump);
     }
-    check(hosts->devices.size() == 2 && hosts->devices[0].ports == 4, "DEVICES: a pad moved to port 3, the new list");
+    check(hosts->ports.devices.size() == 2 && hosts->ports.devices[0].ports == 4, "DEVICES: a pad moved to port 3, the new list");
     hosts_disconnect(hosts);
-    check(!hosts->devices_known && hosts->devices.empty(), "DEVICES: the list goes when leaving");
+    check(!hosts->ports.devices_known && hosts->ports.devices.empty(), "DEVICES: the list goes when leaving");
+
+    ready_after_leaving(&pump);
 
     // Discovery: the host answers at its last address, so it's online.
     double end = now_seconds() + 5.0;
-    while (now_seconds() < end && !(hosts->known.size() == 1 && hosts->known[0].online))
+    while (now_seconds() < end && !(hosts->known.list.size() == 1 && hosts->known.list[0].online))
     {
         pump_once(&pump);
     }
-    check(hosts->known.size() == 1 && hosts->known[0].online, "online through discovery");
+    check(hosts->known.list.size() == 1 && hosts->known.list[0].online, "online through discovery");
     // (Only ours: a real host on the default port may answer the broadcast too.)
     bool offered = false;
     for (int32_t i = 0; i < hosts_unpaired_count(hosts); i++)
     {
-        offered = offered || hosts_unpaired(hosts, i)->address.port == TEST_PORT;
+        offered = offered || hosts_unpaired(hosts, i)->address.port == test_port;
     }
     check(!offered, "a paired host isn't offered for pairing");
 
@@ -795,60 +1161,79 @@ int main(int argc, char** argv)
     hosts = new Hosts{};
     pump.hosts = hosts;
     check(hosts_create(hosts, phone_dir.c_str(), &phone_info), "hosts_create again");
-    check(hosts->known.size() == 1 && hosts->known[0].granted == PHONE_USES &&
-              hosts->known[0].address.port == TEST_PORT,
+    check(hosts->known.list.size() == 1 && hosts->known.list[0].granted == PHONE_USES &&
+              hosts->known.list[0].address.port == test_port,
           "paired host, what it grants and its address kept");
 
-    check(hosts->known.size() == 1 && hosts->known[0].down_kbps > 0, "speeds kept");
+    // (Nothing to save when both directions lost too much at the first rate.)
+    check(hosts->known.list.size() == 1 && ((saved_down == 0 && saved_up == 0) ||
+                                       (hosts->known.list[0].down_kbps == saved_down && hosts->known.list[0].up_kbps == saved_up)),
+          "speeds kept");
 
     // HOME's refresh: not connected, so it connects, measures and leaves.
     end = now_seconds() + 5.0;
-    while (now_seconds() < end && !(hosts->known.size() == 1 && hosts->known[0].online))
+    while (now_seconds() < end && !(hosts->known.list.size() == 1 && hosts->known.list[0].online))
     {
         pump_once(&pump);
     }
+    speed_test_interrupted(&pump, phone_dir);
+    speed_results_reset(&pump);
     check(hosts_measure(hosts, 0), "refresh starts");
     check(hosts_measuring(hosts, 0), "measuring");
-    end = now_seconds() + 20.0;
+    end = now_seconds() + 60.0;
     while (now_seconds() < end && hosts_measuring(hosts, 0))
     {
         pump_once(&pump);
     }
-    check(!hosts_measuring(hosts, 0) && hosts->known[0].measured && hosts->known[0].down_kbps > 0, "refresh measured");
-    for (int32_t i = 0; i < 20; i++)
+    check(!hosts_measuring(hosts, 0), "refresh ends");
+    check_speeds(&pump, "refresh measured");
+    double left_end = now_seconds() + 5.0;
+    while (now_seconds() < left_end && hosts->link.status != LinkStatus::idle)
     {
         pump_once(&pump);
     }
-    check(hosts->link == LinkStatus::idle, "refresh left once done");
+    check(hosts->link.status == LinkStatus::idle, "refresh left once done");
+
+    // A second paired device whose last address is a long IPv6 one.
+    ghost_host(&pump, phone_dir, access, address);
 
     // FORGET with the host online: it's told and forgets this phone too.
     end = now_seconds() + 5.0;
-    while (now_seconds() < end && !(hosts->known.size() == 1 && hosts->known[0].online))
+    while (now_seconds() < end && !(hosts->known.list.size() == 1 && hosts->known.list[0].online))
     {
         pump_once(&pump);
     }
     hosts_forget(hosts, 0);
     end = now_seconds() + 5.0;
-    while (now_seconds() < end && !(hosts->known.empty() && access->trust.devices.empty()))
+    while (now_seconds() < end && !(hosts->known.list.empty() && access->trust.devices.empty()))
     {
         pump_once(&pump);
     }
-    check(hosts->known.empty(), "forgotten here");
+    check(hosts->known.list.empty(), "forgotten here");
     check(access->trust.devices.empty(), "forgotten on the host too");
 
     // Paired again; the host unpairs the phone while it's connected.
-    for (int32_t i = 0; i < 50; i++)
-    {
-        pump_once(&pump);
-    }
+    pump_for(&pump, 0.25);
     // Ticked GAMEPAD and REMOTE PLAY this time: PAIR shows and keeps both.
     pump.grant = NET_CAP_GAMEPAD | NET_CAP_STREAM;
-    check(pair_lan(&pump, address) && hosts->pair == PairStatus::paired, "paired again");
-    check(hosts->known.size() == 1 && hosts->known[0].granted == (NET_CAP_GAMEPAD | NET_CAP_STREAM),
+    check(pair_lan(&pump, address) && hosts->pair.status == PairStatus::paired, "paired again");
+    // The list was rebuilt: the host still answering discovery is paired and
+    // online at once, not offered for pairing until its next reply.
+    {
+        bool still_offered = false;
+        for (int32_t i = 0; i < hosts_unpaired_count(hosts); i++)
+        {
+            still_offered = still_offered || hosts_unpaired(hosts, i)->address.port == test_port;
+        }
+        check(!still_offered && hosts->known.list.size() == 1 && hosts->known.list[0].online,
+              "paired again: online at once, no longer offered for pairing");
+    }
+    check(hosts->known.list.size() == 1 && hosts->known.list[0].granted == (NET_CAP_GAMEPAD | NET_CAP_STREAM),
           "given REMOTE PLAY: the phone keeps it");
     pump.grant = NET_CAP_GAMEPAD;
-    check(hosts_connect(hosts, 0) && pump_until_link_done(&pump) && hosts->link == LinkStatus::ready, "connected");
-    for (int32_t i = 0; i < 20; i++)
+    check(hosts_connect(hosts, 0) && pump_until_link_done(&pump) && hosts->link.status == LinkStatus::ready, "connected");
+    listed_end = now_seconds() + 5.0;
+    while (now_seconds() < listed_end && access->trust.devices.size() != 1)
     {
         pump_once(&pump);
     }
@@ -858,11 +1243,11 @@ int main(int argc, char** argv)
         net_access_remove_device(access, 0);
     }
     end = now_seconds() + 5.0;
-    while (now_seconds() < end && !hosts->known.empty())
+    while (now_seconds() < end && !hosts->known.list.empty())
     {
         pump_once(&pump);
     }
-    check(hosts->known.empty(), "unpaired by the host: gone here too");
+    check(hosts->known.list.empty(), "unpaired by the host: gone here too");
     hosts_destroy(hosts);
     delete hosts;
 
@@ -902,67 +1287,79 @@ int main(int argc, char** argv)
     pump.hosts = hosts;
     NetDeviceInfo internet_info = device_info("INTERNET PHONE", NetAppKind::piccoletto, 0, PHONE_USES);
     check(hosts_create(hosts, internet_dir.c_str(), &internet_info), "hosts_create (second phone)");
-    for (int32_t i = 0; i < 100; i++)
-    {
-        pump_once(&pump);
-    }
+    pump_for(&pump, 0.3);
     check(!hosts_pair_internet(hosts, "123", beacon_name), "a code that isn't 9 digits doesn't start");
     check(net_access_show_code(access, NET_CAP_GAMEPAD | NET_CAP_STREAM, code), "the host shows a code");
-    check(hosts_pair_internet(hosts, code, beacon_name), "the phone's user types it");
+    // A lookup of the beacon that CANCEL left is still running (DNS can't
+    // be stopped; here a thread that ends when told): ENTER A CODE isn't
+    // refused, it waits for that one and then pairs.
+    StuckLookup stuck;
+    stuck.resolve = &hosts->resolve;
+    SDL_SetAtomicInt(&hosts->resolve.done, 0);
+    hosts->resolve.cancelled = true;
+    hosts->resolve.thread = SDL_CreateThread(stuck_lookup, "stuck lookup", &stuck);
+    Pairing typing;
+    typing.beacon = beacon_name;
+    pairing_reset(&typing);
+    pairing_start_with_code(&typing);
+    pairing_submit_code(&typing, hosts, code);
+    check(typing.entered && hosts->pair.status == PairStatus::busy && hosts->resolve.queued,
+          "the phone's user types it while a left lookup still runs: it waits, it isn't refused");
+    pump_for(&pump, 0.1);
+    check(hosts->pair.status == PairStatus::busy && hosts->resolve.queued, "... until that lookup ends");
+    SDL_SetAtomicInt(&stuck.release, 1);
     end = now_seconds() + 10.0;
-    while (now_seconds() < end && hosts->pair == PairStatus::busy)
+    while (now_seconds() < end && hosts->pair.status == PairStatus::busy)
     {
         pump_once(&pump);
     }
-    check(hosts->pair == PairStatus::paired && hosts->known.size() == 1, "paired across the internet");
-    if (hosts->known.size() == 1)
+    check(hosts->pair.status == PairStatus::paired && hosts->known.list.size() == 1, "paired across the internet");
+    if (hosts->known.list.size() == 1)
     {
-        check(hosts->known[0].granted == (NET_CAP_GAMEPAD | NET_CAP_STREAM), "the shown code's ticks");
-        check(hosts->known[0].beacon == beacon_name, "the beacon kept");
-        check(hosts->known[0].address.port == 0, "no LAN address");
-        check(hosts->known[0].internet, "reachable through the beacon");
+        check(hosts->known.list[0].granted == (NET_CAP_GAMEPAD | NET_CAP_STREAM), "the shown code's ticks");
+        check(hosts->known.list[0].beacon == beacon_name, "the beacon kept");
+        check(hosts->known.list[0].address.port == 0, "no LAN address");
+        check(hosts->known.list[0].internet, "reachable through the beacon");
     }
-    for (int32_t i = 0; i < 50; i++)
-    {
-        pump_once(&pump);
-    }
+    pump_for(&pump, 0.25);
     check(hosts_connect(hosts, 0), "connect through the beacon");
     end = now_seconds() + 10.0;
-    while (now_seconds() < end && hosts->link == LinkStatus::connecting)
+    while (now_seconds() < end && hosts->link.status == LinkStatus::connecting)
     {
         pump_once(&pump);
     }
-    check(hosts->link == LinkStatus::ready && hosts->net.client.via_beacon, "connected across the internet");
+    check(hosts->link.status == LinkStatus::ready && via_beacon(hosts), "connected across the internet");
     hosts_disconnect(hosts);
 
     // A host last met on the LAN that doesn't answer there (the phone left
     // home): tried at its LAN address, then through the beacon.
-    if (hosts->known.size() == 1)
+    if (hosts->known.list.size() == 1)
     {
-        check(net_address_from_text("127.0.0.1", 9, &hosts->known[0].address), "a LAN address nobody answers");
-        hosts->known[0].internet = false;
-        hosts->known[0].online = false;
+        check(net_address_from_text("127.0.0.1", 9, &hosts->known.list[0].address), "a LAN address nobody answers");
+        hosts->known.list[0].internet = false;
+        hosts->known.list[0].online = false;
     }
-    for (int32_t i = 0; i < 50; i++)
-    {
-        pump_once(&pump);
-    }
+    pump_for(&pump, 0.25);
     check(hosts_connect(hosts, 0), "connect: the LAN first");
-    check(hosts->connecting_to.port == 9 || hosts->connect_pending, "tried at the LAN address");
+    check(hosts->link.connecting_to.port == 9 || hosts->link.connect_pending, "tried at the LAN address");
     end = now_seconds() + 30.0;
-    while (now_seconds() < end && hosts->link == LinkStatus::connecting)
+    while (now_seconds() < end && hosts->link.status == LinkStatus::connecting)
     {
         pump_once(&pump);
     }
-    check(hosts->lan_failed, "no answer on the LAN");
-    check(hosts->link == LinkStatus::ready && hosts->net.client.via_beacon, "then connected through the beacon");
+    check(hosts->link.lan_failed, "no answer on the LAN");
+    check(hosts->link.status == LinkStatus::ready && via_beacon(hosts), "then connected through the beacon");
     hosts_disconnect(hosts);
     hosts_destroy(hosts);
     delete hosts;
     hosts = new Hosts{};
     pump.hosts = hosts;
     check(hosts_create(hosts, internet_dir.c_str(), &internet_info), "hosts_create again (second phone)");
-    check(hosts->known.size() == 1 && hosts->known[0].beacon == beacon_name, "the beacon saved");
+    check(hosts->known.list.size() == 1 && hosts->known.list[0].beacon == beacon_name, "the beacon saved");
+
+    // GENERATE PAIRING CODE typed by a piccolo whose user never ticks (never
+    // presses DONE): PAIR doesn't wait for it forever.
+    code_typed_never_ticked(&pump, root, beacon_name, &beacon_address);
 
     // The phone's own GENERATE PAIRING CODE: a piccolo elsewhere (a client
     // here, as piccolo's FILE TRANSFER connection is) types it in its ENTER A
@@ -976,17 +1373,14 @@ int main(int argc, char** argv)
     NetClient* other = new NetClient{};
     check(net_client_create(other, &other_identity, &other_info, (other_dir + "/devices.cfg").c_str()),
           "the other piccolo's client");
-    check(hosts_show_code(hosts, beacon_name) && hosts->code == CodeStatus::showing &&
-              net_pair_code_valid(hosts->code_digits),
+    check(hosts_show_code(hosts, beacon_name) && hosts->code.status == CodeStatus::showing &&
+              net_pair_code_valid(hosts->code.digits),
           "the phone shows a code");
-    for (int32_t i = 0; i < 200; i++)   // its listener registers with the beacon
-    {
-        pump_once(&pump);
-    }
-    check(net_client_pair_beacon(other, &beacon_address, 1, hosts->code_digits), "the piccolo types it");
+    pump_for(&pump, 0.5);   // its listener registers with the beacon
+    check(net_client_pair_beacon(other, &beacon_address, 1, hosts->code.digits), "the piccolo types it");
     bool other_ready = false;
     end = now_seconds() + 10.0;
-    while (now_seconds() < end && hosts->code != CodeStatus::paired)
+    while (now_seconds() < end && hosts->code.status != CodeStatus::paired)
     {
         pump_once(&pump);
         NetClientEvent event;
@@ -1000,18 +1394,15 @@ int main(int argc, char** argv)
         }
     }
     check(other_ready, "paired on the piccolo's side");
-    check(hosts->code == CodeStatus::paired && hosts->code_host == "ANA'S DECK" &&
-              hosts->code_granted == NET_CAP_STREAM,
+    check(hosts->code.status == CodeStatus::paired && hosts->code.host == "ANA'S DECK" &&
+              hosts->code.granted == NET_CAP_STREAM,
           "paired here, with what it granted: REMOTE PLAY");
-    check(!hosts->code_running, "the listener stopped");
-    for (int32_t i = 0; i < 20; i++)
-    {
-        pump_once(&pump);
-    }
+    check(!hosts->code.running, "the listener stopped");
+    pump_for(&pump, 0.1);
     bool listed = false;
-    for (size_t i = 0; i < hosts->known.size(); i++)
+    for (size_t i = 0; i < hosts->known.list.size(); i++)
     {
-        listed = listed || (hosts->known[i].name == "ANA'S DECK" && hosts->known[i].granted == NET_CAP_STREAM);
+        listed = listed || (hosts->known.list[i].name == "ANA'S DECK" && hosts->known.list[i].granted == NET_CAP_STREAM);
     }
     check(listed, "the piccolo is in the list, with REMOTE PLAY");
     hosts_end_code(hosts);
@@ -1036,8 +1427,8 @@ int main(int argc, char** argv)
     hosts = new Hosts{};
     pump.hosts = hosts;
     check(hosts_create(hosts, old_dir.c_str(), &internet_info), "hosts_create (old files)");
-    check(hosts->known.size() == 1 && hosts->known[0].name == "OLD HOST" &&
-              hosts->known[0].granted == (NET_CAP_GAMEPAD | NET_CAP_STREAM),
+    check(hosts->known.list.size() == 1 && hosts->known.list[0].name == "OLD HOST" &&
+              hosts->known.list[0].granted == (NET_CAP_GAMEPAD | NET_CAP_STREAM),
           "the old host, with what its level covered");
     check(host_fs_exists((old_dir + "/net_devices.cfg").c_str()) && !host_fs_exists((old_dir + "/net_hosts.cfg").c_str()),
           "net_hosts.cfg merged and set aside");

@@ -10,6 +10,8 @@ app-id: site.multitap.piccoletto
 runtime: org.freedesktop.Platform
 runtime-version: '25.08'
 sdk: org.freedesktop.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable   # cargo, for librashader
 command: piccoletto
 finish-args:
   - --share=ipc
@@ -19,13 +21,42 @@ finish-args:
   - --device=all            # GPU and game controllers
 
 modules:
+  # librashader (REMOTE PLAY SHADER's slang presets), which piccoletto loads at
+  # run time from its own folder: only the C API with the Vulkan runtime. As
+  # piccolo's Flatpak: cargo downloads the crates pinned in Cargo.lock, so this
+  # module needs the network (fine for flatpak-builder and CI; Flathub would
+  # need the crates as sources, flatpak-cargo-generator).
+  - name: librashader
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/rust-stable/bin
+      build-args:
+        - --share=network
+      env:
+        CARGO_HOME: /run/build/librashader/cargo
+    build-commands:
+      - cargo build -p librashader-capi --release --locked --no-default-features --features runtime-vulkan
+      - install -Dm755 target/release/liblibrashader_capi.so /app/lib/piccoletto/librashader.so
+      - install -Dm644 LICENSE.md /app/share/licenses/site.multitap.piccoletto/librashader-LICENSE.md
+    sources:
+      - type: dir
+        path: ../deps/librashader
+        skip:
+          - target
+          - test
+
   - name: piccoletto
     buildsystem: simple
     build-commands:
       # MULTITAP_PICCOLETTO_DIR empty: don't copy the build to ~/.local/share.
       - cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DMULTITAP_PICCOLETTO_DIR= -DMULTITAP_BUILD_TESTS=OFF
       - cmake --build build --target piccoletto
-      - install -Dm755 build/piccoletto /app/bin/piccoletto
+      # piccoletto reads shaders/ (the presets) and librashader.so next to its
+      # program (SDL_GetBasePath, which follows the symlink in /app/bin);
+      # CMake's POST_BUILD copy leaves the presets in build/shaders.
+      - install -Dm755 build/piccoletto /app/lib/piccoletto/piccoletto
+      - cp -r build/shaders /app/lib/piccoletto/
+      - mkdir -p /app/bin && ln -s ../lib/piccoletto/piccoletto /app/bin/piccoletto
       - install -Dm644 assets/linux/site.multitap.piccoletto.desktop /app/share/applications/site.multitap.piccoletto.desktop
       - install -Dm644 assets/linux/site.multitap.piccoletto.metainfo.xml /app/share/metainfo/site.multitap.piccoletto.metainfo.xml
       - install -Dm644 assets/branding/piccoletto-icon.svg /app/share/icons/hicolor/scalable/apps/site.multitap.piccoletto.svg
@@ -39,3 +70,4 @@ modules:
           - build-flatpak
           - .flatpak-builder
           - android/build
+          # deps/librashader stays: CMake and shader_chain.h need its C header.

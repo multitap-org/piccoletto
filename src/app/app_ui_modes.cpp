@@ -37,32 +37,47 @@ static void rotate(App* app)
 
 // --- Going to a screen ------------------------------------------------------
 
-void go_to(App* app, Screen screen)
+// Leaving SETTINGS: what was set is saved, and the hosts get the name.
+static void leave_settings(App* app)
 {
-    if (app->screen == Screen::settings && screen != Screen::settings)
+    save_settings(app);
+    hosts_set_name(&app->hosts, app->settings.phone_name);
+    app->screens.settings.theme_list_open = false;
+}
+
+static void leave_pair(App* app)
+{
+    hosts_cancel(&app->hosts);   // leaving PAIR stops a pairing that's still running
+    hosts_end_code(&app->hosts); // and takes a shown code down
+    app->pair.pairing.beacon.clear();   // a link's beacon is for the PAIR visit the link opened
+}
+
+static void leave_remote_play(App* app)
+{
+    shader_check_end(app);   // an unanswered KEEP / REVERT is REVERT, before any save
+    hosts_stream_stop(&app->hosts);   // the host stops sending; the next stream starts black
+    stream_view_clear(&app->stream.view);
+    if (guest_mode(app))
     {
-        save_settings(app);
-        hosts_set_name(&app->hosts, app->settings.phone_name);
-        app->screens.settings.theme_list_open = false;
+        // A guest link is for this visit only: leaving forgets it.
+        hosts_clear_guest(&app->hosts);
+        app->screens.home.selected = 0;
     }
-    if (app->screen == Screen::pair && screen != Screen::pair)
-    {
-        hosts_cancel(&app->hosts);   // leaving PAIR stops a pairing that's still running
-        hosts_end_code(&app->hosts); // and takes a shown code down
-    }
-    // The modes talk to the selected host: connected while one is open.
+}
+
+static void enter_pair(App* app)
+{
+    pair_screen_reset(&app->pair.screen);
+    app->pair.screen.mode = PairMode::device;
+    pairing_reset(&app->pair.pairing);
+    app->hosts.pair.status = PairStatus::idle;   // an old failure isn't this visit's
+}
+
+// The modes talk to the selected host: connected while one is open, and
+// REMOTE PLAY asks for the stream.
+static void connect_for(App* app, Screen screen)
+{
     bool mode = screen == Screen::gamepad || screen == Screen::remote_play;
-    if (app->screen == Screen::remote_play && screen != Screen::remote_play)
-    {
-        hosts_stream_stop(&app->hosts);   // the host stops sending; the next stream starts black
-        stream_view_clear(&app->stream.view);
-        if (guest_mode(app))
-        {
-            // A guest link is for this visit only: leaving forgets it.
-            hosts_clear_guest(&app->hosts);
-            app->screens.home.selected = 0;
-        }
-    }
     if (mode)
     {
         hosts_connect(&app->hosts, app->screens.home.selected);
@@ -76,6 +91,25 @@ void go_to(App* app, Screen screen)
     {
         hosts_stream_start(&app->hosts);   // now, or as soon as the connection is ready
     }
+}
+
+// What the screen being left holds is saved or stopped, the connection
+// follows the new one, then the new one starts.
+void go_to(App* app, Screen screen)
+{
+    if (screen != app->screen)
+    {
+        switch (app->screen)
+        {
+            case Screen::settings:    leave_settings(app); break;
+            case Screen::pair:        leave_pair(app); break;
+            case Screen::remote_play: leave_remote_play(app); break;
+            case Screen::home:
+            case Screen::gamepad:
+                break;
+        }
+    }
+    connect_for(app, screen);
     if (app->screens.editor.active)
     {
         // Leaving while editing keeps what was done so far.
@@ -84,12 +118,9 @@ void go_to(App* app, Screen screen)
     }
     if (screen == Screen::pair)
     {
-        pair_screen_reset(&app->pair.screen);
-        app->pair.screen.mode = PairMode::device;
-        pairing_reset(&app->pair.pairing);
-        app->hosts.pair = PairStatus::idle;   // an old failure isn't this visit's
+        enter_pair(app);
     }
-    if (!mode)
+    if (screen != Screen::gamepad && screen != Screen::remote_play)
     {
         app->modes.devices_open = false;   // (between GAMEPAD and REMOTE PLAY it stays open)
     }
@@ -163,9 +194,6 @@ void handle_action(App* app, NavAction action)
         case NavAction::edit_done:
             app->screens.editor.active = false;
             save_layouts(app);
-            break;
-        case NavAction::settings:
-            go_to(app, Screen::settings);
             break;
         case NavAction::measure:
             hosts_measure(&app->hosts, app->screens.home.selected);

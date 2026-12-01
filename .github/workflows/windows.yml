@@ -6,7 +6,8 @@
 #           Windows ARM runner; MSYS2 has no GCC for ARM64.
 # The C/C++ runtimes are linked statically, so piccoletto.exe only needs
 # Windows' own DLLs and vulkan-1.dll (installed with the GPU driver); any
-# other DLL it ever links from MSYS2 is copied next to it (ntldd). librashader
+# other DLL it ever links from MSYS2 is copied next to it (ntldd): OpenSSL's
+# libssl / libcrypto (WebRTC, deps/libdatachannel). librashader
 # (REMOTE PLAY's slang shaders, loaded at run time) is built and shipped too.
 # main and v* tags: release.yml calls this workflow (workflow_call), to sign
 # what it builds (a snapshot or a release).
@@ -35,8 +36,7 @@ jobs:
       run:
         shell: msys2 {0}
     steps:
-      # Checked out with LF endings: the themes, layouts and translations are
-      # copied as they are.
+      # Checked out with LF endings: the shader presets are copied as they are.
       - run: git config --global core.autocrlf false
         shell: pwsh
 
@@ -63,16 +63,19 @@ jobs:
             cmake:p
             ninja:p
             vulkan-devel:p
+            openssl:p
             ntldd:p
 
       # The submodules the build uses. deps/librashader not recursive: its own
-      # submodules are test shaders and a naga fork.
+      # submodules are test shaders and a naga fork. deps/libdatachannel
+      # recursive (plog, usrsctp, libjuice): without it multitap-net builds
+      # with ENet only, silently (no beacon, no internet pairing).
       - name: Submodules
         run: |
           git submodule update --init --recursive --depth 1 \
             deps/SDL deps/imgui deps/libsamplerate deps/gamemode deps/enet deps/monocypher deps/7zip deps/beacon \
             deps/common/hosts-common deps/common/multitap-net deps/common/frontends-common deps/common/retroui \
-            deps/piccolo-shaders deps/piccolo-shaders-legacy
+            deps/piccolo-shaders deps/piccolo-shaders-legacy deps/libdatachannel
           git submodule update --init --depth 1 deps/librashader
 
       # Release without warnings as errors. MULTITAP_PICCOLETTO_DIR is the
@@ -85,10 +88,16 @@ jobs:
             -DMULTITAP_PICCOLETTO_DIR="$PWD/dist/piccoletto" \
             -DCMAKE_EXE_LINKER_FLAGS="-static -static-libgcc -static-libstdc++"
 
+      # WebRTC must be in: multitap-net drops it without a word when
+      # deps/libdatachannel is missing (then MULTITAP_NET_RTC isn't even
+      # defined in the cache).
+      - name: Check WebRTC is built in
+        run: grep -q '^MULTITAP_NET_RTC:BOOL=ON' build/CMakeCache.txt
+
       - name: Build
         run: cmake --build build
 
-      # Whatever piccoletto.exe links from MSYS2 goes next to it: every DLL
+      # Whatever piccoletto.exe links from MSYS2 (OpenSSL) goes next to it: every DLL
       # ntldd resolves to the environment's bin folder, three passes so the
       # DLLs just copied are followed too. Not vulkan-1.dll: the driver's
       # loader must win (Windows looks in piccoletto's folder first).
@@ -121,8 +130,8 @@ jobs:
           Copy-Item deps/librashader/LICENSE.md dist/piccoletto/librashader-LICENSE.md
 
       # Fails if piccoletto.exe needs a C/C++ runtime or SDL DLL from MSYS2,
-      # or a DLL from MSYS2 that isn't in its folder (vulkan-1.dll comes with
-      # the driver), or librashader.dll a C/C++ runtime DLL.
+      # or a DLL from MSYS2 that isn't in its folder (only OpenSSL's are
+      # allowed, copied above; vulkan-1.dll comes with the driver), or librashader.dll a C/C++ runtime DLL.
       - name: Check DLL dependencies
         run: |
           objdump=$(command -v objdump || command -v llvm-objdump)

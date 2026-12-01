@@ -10,6 +10,7 @@
 
 #include "pad_editor.h"
 #include "pad_layouts.h"
+#include "pad_link.h"
 #include "screens.h"
 #include "touch_ui.h"
 

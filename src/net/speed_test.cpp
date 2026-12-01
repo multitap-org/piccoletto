@@ -8,21 +8,62 @@
 
 // --- The test's steps -------------------------------------------------------
 
-static void speed_finish(Hosts* hosts)
+// The host being measured, found by its key; nullptr once it left the list.
+static KnownHost* speed_host(Hosts* hosts)
+{
+    for (size_t i = 0; i < hosts->known.list.size(); i++)
+    {
+        if (std::memcmp(hosts->known.list[i].key, hosts->speed.key, NET_KEY_SIZE) == 0)
+        {
+            return &hosts->known.list[i];
+        }
+    }
+    return nullptr;
+}
+
+// The test is over. Completed (every step, down and up): its speeds are the
+// host's, saved. Not (the connection went, a report never came): no data,
+// 0 as never measured (Andrés: "y si no se pudo completar NaN"), so HOME
+// shows no speed rather than a half or an old one as fresh; hosts.cfg keeps
+// the last completed test. `counts`: it counts as this run's test for the
+// host (not run again on its own at the next connection).
+static void speed_end(Hosts* hosts, bool complete, bool counts)
 {
     HostsSpeedTest* speed = &hosts->speed;
+    bool was_running = speed->running;
     speed->running = false;
     speed->waiting = false;
     hosts->net.speed.active = false;
     speed->sender.active = false;
-    if (hosts->linked >= 0 && hosts->linked < static_cast<int32_t>(hosts->known.size()))
+    KnownHost* host = was_running ? speed_host(hosts) : nullptr;
+    if (host == nullptr)
     {
-        const KnownHost* host = &hosts->known[static_cast<size_t>(hosts->linked)];
+        return;
+    }
+    host->measured = host->measured || counts;
+    if (complete)
+    {
+        host->down_kbps = speed->down_kbps;
+        host->up_kbps = speed->up_kbps;
         SDL_Log("Network: speed to %s: %.1f Mbit/s down, %.1f up", host->name.c_str(), host->down_kbps / 1000.0,
                 host->up_kbps / 1000.0);
-        hosts->known[static_cast<size_t>(hosts->linked)].measured = true;
-        write_info(hosts, host);
+        known_hosts_write_info(hosts, host);
+        return;
     }
+    host->down_kbps = 0;
+    host->up_kbps = 0;
+    SDL_Log("Network: the speed test to %s didn't complete: no data", host->name.c_str());
+}
+
+// The connection is going (left, closed): a test running ends without data.
+void speed_test_stop(Hosts* hosts)
+{
+    speed_end(hosts, false, false);
+}
+
+static void speed_finish(Hosts* hosts, bool complete)
+{
+    speed_end(hosts, complete, true);
     if (hosts->measure_only)
     {
         // Connected only to measure (HOME's refresh): done, leave.
@@ -39,7 +80,7 @@ static void speed_next(Hosts* hosts)
     {
         if (speed->direction == NetSpeedDirection::up)
         {
-            speed_finish(hosts);
+            speed_finish(hosts, true);
             return;
         }
         speed->direction = NetSpeedDirection::up;
@@ -51,7 +92,7 @@ static void speed_next(Hosts* hosts)
     size_t size = net_speed_write_request(out, sizeof(out), id, speed->direction, rate, SPEED_TEST_MS);
     if (!net_client_send(&hosts->net.client, NetChannel::control, out, size))
     {
-        speed_finish(hosts);
+        speed_finish(hosts, false);
         return;
     }
     if (speed->direction == NetSpeedDirection::down)
@@ -66,21 +107,21 @@ static void speed_next(Hosts* hosts)
     speed->asked_at = net_seconds();
 }
 
-void speed_start(Hosts* hosts)
+void speed_test_start(Hosts* hosts)
 {
     hosts->speed = HostsSpeedTest{};
-    hosts->speed.running = true;
-    if (hosts->linked >= 0 && hosts->linked < static_cast<int32_t>(hosts->known.size()))
+    if (hosts->link.linked < 0 || hosts->link.linked >= static_cast<int32_t>(hosts->known.list.size()))
     {
-        hosts->known[static_cast<size_t>(hosts->linked)].down_kbps = 0;
-        hosts->known[static_cast<size_t>(hosts->linked)].up_kbps = 0;
+        return;
     }
+    hosts->speed.running = true;
+    std::memcpy(hosts->speed.key, hosts->known.list[static_cast<size_t>(hosts->link.linked)].key, NET_KEY_SIZE);
     speed_next(hosts);
 }
 
 // A report: what got through at this rate; the next rate, or the next
 // direction once the loss is too high.
-void speed_report(Hosts* hosts, const NetSpeedReport* report)
+void speed_test_report(Hosts* hosts, const NetSpeedReport* report)
 {
     HostsSpeedTest* speed = &hosts->speed;
     if (!speed->running || !speed->waiting || report->direction != speed->direction)
@@ -122,10 +163,18 @@ void speed_report(Hosts* hosts, const NetSpeedReport* report)
     SDL_Log("Network: speed %s asked %.0f Mbit/s, got %.1f, loss %.1f%% (%u of %u packets)",
             report->direction == NetSpeedDirection::down ? "down" : "up", SPEED_RATES_KBPS[speed->step] / 1000.0,
             kbps / 1000.0, loss * 100.0, static_cast<unsigned>(received), static_cast<unsigned>(sent));
-    if (loss <= SPEED_MAX_LOSS && hosts->linked >= 0 && hosts->linked < static_cast<int32_t>(hosts->known.size()))
+    // The host shows it too (piccolo's SETTINGS > NETWORK): what we made of
+    // this step, as net_probe --speedtest sends it.
+    NetSpeedResult result;
+    result.direction = report->direction;
+    result.asked_kbps = SPEED_RATES_KBPS[speed->step];
+    result.got_kbps = kbps;
+    result.loss_per_mille = static_cast<uint16_t>(loss * 1000.0 + 0.5);
+    uint8_t out[32];
+    net_client_send(&hosts->net.client, NetChannel::control, out, net_speed_write_result(out, sizeof(out), &result));
+    if (loss <= SPEED_MAX_LOSS)
     {
-        KnownHost* host = &hosts->known[static_cast<size_t>(hosts->linked)];
-        uint32_t* best = report->direction == NetSpeedDirection::down ? &host->down_kbps : &host->up_kbps;
+        uint32_t* best = report->direction == NetSpeedDirection::down ? &speed->down_kbps : &speed->up_kbps;
         *best = kbps > *best ? kbps : *best;
     }
     speed->waiting = false;
@@ -134,7 +183,7 @@ void speed_report(Hosts* hosts, const NetSpeedReport* report)
 }
 
 // Once a frame while a test runs: our packets going up, a report that never comes.
-void speed_update(Hosts* hosts)
+void speed_test_update(Hosts* hosts)
 {
     HostsSpeedTest* speed = &hosts->speed;
     if (!speed->running)
@@ -152,10 +201,21 @@ void speed_update(Hosts* hosts)
             net_speed_sender_sent(&speed->sender, size);
         }
     }
+    // A report that never comes: that rate didn't get through. At a high
+    // rate the report is lost on the way; or the host is busy with another
+    // test and doesn't answer. Either way that direction ends there, as at a
+    // loss over 2%, and the test goes on: the rates that did get through are
+    // data. (A host that answers nothing ends with nothing measured: no data,
+    // not saved.)
     if (speed->waiting && net_seconds() - speed->asked_at > SPEED_REPORT_WAIT_SECONDS)
     {
-        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Network: no speed report from the host; test stopped");
-        speed_finish(hosts);
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Network: no speed report from the host at %.0f Mbit/s %s; that direction ends",
+                    SPEED_RATES_KBPS[speed->step] / 1000.0, speed->direction == NetSpeedDirection::down ? "down" : "up");
+        speed->waiting = false;
+        hosts->net.speed.active = false;
+        speed->sender.active = false;
+        speed->step = SPEED_RATE_COUNT;
+        speed_next(hosts);
     }
 }
 
@@ -163,24 +223,24 @@ void speed_update(Hosts* hosts)
 
 static bool measure_locked(Hosts* hosts, int32_t index)
 {
-    if (!hosts->ok || index < 0 || index >= static_cast<int32_t>(hosts->known.size()))
+    if (!hosts->ok || index < 0 || index >= static_cast<int32_t>(hosts->known.list.size()))
     {
         return false;
     }
-    if (hosts->link == LinkStatus::ready && hosts->linked == index)
+    if (hosts->link.status == LinkStatus::ready && hosts->link.linked == index)
     {
         if (!hosts->speed.running)
         {
-            speed_start(hosts);
+            speed_test_start(hosts);
         }
         return true;
     }
-    if (hosts->link == LinkStatus::connecting || hosts->link == LinkStatus::ready ||
-        hosts->pending_unpair >= 0)
+    if (hosts->link.status == LinkStatus::connecting || hosts->link.status == LinkStatus::ready ||
+        hosts->link.pending_unpair >= 0)
     {
         return false;
     }
-    if (!connect_locked(hosts, index))
+    if (!host_link_connect_locked(hosts, index))
     {
         return false;
     }
@@ -199,9 +259,29 @@ bool hosts_measure(Hosts* hosts, int32_t index)
 
 bool hosts_measuring(const Hosts* hosts, int32_t index)
 {
-    if (hosts->linked != index)
+    if (hosts->link.linked != index)
     {
         return false;
     }
-    return hosts->speed.running || (hosts->link == LinkStatus::connecting && hosts->measure_wanted);
+    return hosts->speed.running || (hosts->link.status == LinkStatus::connecting && hosts->measure_wanted);
+}
+
+// --- The host's messages -----------------------------------------------------
+
+// The host's report (and anything else on the input channel, which is not
+// for this phone: the test's packets are counted on the connection's
+// thread): true when the message was one of them.
+bool speed_test_message(Hosts* hosts, const NetClientEvent* event)
+{
+    if (event->channel == NetChannel::input)
+    {
+        return true;   // not the test's data: the connection's thread counts that (net_client_service.h)
+    }
+    NetSpeedReport report;
+    if (event->size > 0 && event->data[0] == NET_SPEED_REPORT && net_speed_read_report(event->data, event->size, &report))
+    {
+        speed_test_report(hosts, &report);
+        return true;
+    }
+    return false;
 }

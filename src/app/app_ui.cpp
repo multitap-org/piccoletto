@@ -78,17 +78,25 @@ static void draw_pause_banner(App* app)
 // do (for a few seconds); a failure stays until OK (back to HOME). A paired
 // host that gave no GAMEPAD: WATCHING and why, for a few seconds once
 // connected.
-static void draw_watch_card(App* app)
+struct WatchCard
 {
-    const char* title = nullptr;
-    const char* line = nullptr;
-    bool failed = guest_mode(app) && app->hosts.link == LinkStatus::failed;
+    bool        shown = false;
+    const char* title = "";
+    const char* line = "";
+    bool        failed = false;   // with an OK button
+};
+
+// What the card says this frame (and the clock of its few seconds).
+static WatchCard watch_card_state(App* app)
+{
+    WatchCard card;
+    card.failed = guest_mode(app) && app->hosts.link.status == LinkStatus::failed;
     if (!guest_mode(app))
     {
-        if (!watch_only(app) || (app->hosts.link != LinkStatus::ready && !app->testing))
+        if (!watch_only(app) || (app->hosts.link.status != LinkStatus::ready && !app->testing))
         {
             app->screens.guest_ready_at = 0;
-            return;
+            return card;
         }
         if (app->screens.guest_ready_at == 0)
         {
@@ -96,21 +104,21 @@ static void draw_watch_card(App* app)
         }
         if (SDL_GetTicks() - app->screens.guest_ready_at > 4000)
         {
-            return;
+            return card;
         }
-        title = "WATCHING";
-        line = "THIS HOST GAVE REMOTE PLAY WITHOUT GAMEPAD";
+        card.title = "WATCHING";
+        card.line = "THIS HOST GAVE REMOTE PLAY WITHOUT GAMEPAD";
     }
-    else if (failed)
+    else if (card.failed)
     {
-        title = app->hosts.guest_ended ? "STREAM ENDED"
-                : app->hosts.refusal == NetClientRefusal::guest_full ? "SESSION FULL" : "COULDN'T JOIN";
-        line = hosts_failure_text(&app->hosts);
+        card.title = app->hosts.guest.ended ? "STREAM ENDED"
+                : app->hosts.link.refusal == NetClientRefusal::guest_full ? "SESSION FULL" : "COULDN'T JOIN";
+        card.line = hosts_failure_text(&app->hosts);
     }
-    else if (app->hosts.link != LinkStatus::ready)
+    else if (app->hosts.link.status != LinkStatus::ready)
     {
-        title = "JOINING";
-        line = "CONNECTING TO THE HOST...";
+        card.title = "JOINING";
+        card.line = "CONNECTING TO THE HOST...";
         app->screens.guest_ready_at = 0;
     }
     else
@@ -119,8 +127,8 @@ static void draw_watch_card(App* app)
         {
             app->screens.guest_ready_at = SDL_GetTicks();
         }
-        bool play = app->hosts.guest_level == NetGuestLevel::play;
-        bool port = app->hosts.guest_port != NET_GUEST_NO_PORT;
+        bool play = app->hosts.guest.level == NetGuestLevel::play;
+        bool port = app->hosts.guest.port != NET_GUEST_NO_PORT;
         // Shown 4 s after joining, and again whenever it changes.
         uint32_t what = play ? (port ? 2u : 1u) : 0u;
         if (what != app->screens.guest_shown_what)
@@ -130,11 +138,21 @@ static void draw_watch_card(App* app)
         }
         if (SDL_GetTicks() - app->screens.guest_ready_at > 4000)
         {
-            return;
+            return card;
         }
-        title = !play ? "WATCHING" : (port ? "PLAYING" : "WATCHING");
-        line = !play ? "THE HOST GAVE THIS LINK WATCH ONLY" : (port ? "YOUR PAD PLAYS. ENJOY!" : "NO FREE PORT: PRESS START WHEN ONE FREES UP");
+        card.title = !play ? "WATCHING" : (port ? "PLAYING" : "WATCHING");
+        card.line = !play ? "THE HOST GAVE THIS LINK WATCH ONLY" : (port ? "YOUR PAD PLAYS. ENJOY!" : "NO FREE PORT: PRESS START WHEN ONE FREES UP");
     }
+    card.shown = true;
+    return card;
+}
+
+// Draws it; true when OK was tapped.
+static bool draw_watch_card(App* app, const WatchCard* card)
+{
+    const char* title = card->title;
+    const char* line = card->line;
+    bool failed = card->failed;
     // The card is as wide as its text, up to the screen; a line too long for
     // that is broken in two at a space.
     float width = touch_ui_width(&app->ui);
@@ -185,11 +203,8 @@ static void draw_watch_card(App* app)
     {
         touch_ui_text(&app->ui, x + 8.0f, y + 28.0f + line_height, second, dim, TouchText::normal);
     }
-    if (failed && touch_ui_button(&app->ui, "##guest_ok", x + card_width - 68.0f, y + card_height - 26.0f, 60.0f, 20.0f,
-                                  "OK", TouchButton::primary, TouchText::normal))
-    {
-        go_to(app, Screen::home);
-    }
+    return failed && touch_ui_button(&app->ui, "##guest_ok", x + card_width - 68.0f, y + card_height - 26.0f, 60.0f, 20.0f,
+                                     "OK", TouchButton::primary, TouchText::normal);
 }
 
 // --- DEVICES ----------------------------------------------------------------
@@ -199,10 +214,10 @@ static void draw_watch_card(App* app)
 static std::vector<NetDevice>* ports_list(App* app, bool* known)
 {
     std::vector<NetDevice>* example = &app->screens.example_devices;
-    if (!(app->testing && app->hosts.link != LinkStatus::ready))
+    if (!(app->testing && app->hosts.link.status != LinkStatus::ready))
     {
-        *known = app->hosts.devices_known;
-        return &app->hosts.devices;
+        *known = app->hosts.ports.devices_known;
+        return &app->hosts.ports.devices;
     }
     if (example->empty())
     {
@@ -246,10 +261,18 @@ struct ScreenTaps
     PortsWidgetMove  move;                              // DEVICES: put a device on a port
     bool              move_example = false;              // ... in the example list (--screen devices)
     ShaderCheckChoice answer = ShaderCheckChoice::none;  // KEEP / REVERT
+    PairTap           pair = PairTap::none;              // PAIR
+    int32_t           pair_found = 0;                    // ... the length of the list it was tapped in
+    SettingsChange    settings;                          // SETTINGS, the quick menu: what was set
+    bool              card_ok = false;                   // REMOTE PLAY's card: OK (a guest that couldn't join)
 };
 
 static void apply_taps(App* app, const ScreenTaps* taps)
 {
+    if (taps->settings.changed)
+    {
+        app->settings = taps->settings.next;
+    }
     if (taps->forget >= 0)
     {
         forget_host(app, taps->forget);
@@ -260,19 +283,24 @@ static void apply_taps(App* app, const ScreenTaps* taps)
         app->screens.example_devices[static_cast<size_t>(taps->move.index)].ports =
             static_cast<uint8_t>(taps->move.port < 0 ? 0u : 1u << taps->move.port);
     }
-    else if (taps->move.move && taps->move.index >= 0 && taps->move.index < static_cast<int32_t>(app->hosts.devices.size()))
+    else if (taps->move.move && taps->move.index >= 0 && taps->move.index < static_cast<int32_t>(app->hosts.ports.devices.size()))
     {
-        hosts_move_device(&app->hosts, &app->hosts.devices[static_cast<size_t>(taps->move.index)], taps->move.port);
+        hosts_move_device(&app->hosts, &app->hosts.ports.devices[static_cast<size_t>(taps->move.index)], taps->move.port);
     }
     if (taps->answer != ShaderCheckChoice::none)
     {
         shader_check_answer(app, taps->answer);
     }
+    if (taps->card_ok)
+    {
+        go_to(app, Screen::home);
+    }
     if (taps->action != NavAction::none)
     {
         SDL_Log("%s on %s", nav_action_name(taps->action), selected_host(app));
     }
-    handle_action(app, taps->action);
+    NavAction paired = pair_tap(app, taps->pair, taps->pair_found);
+    handle_action(app, paired != NavAction::none ? paired : taps->action);
 }
 
 // The frame's screens, top to bottom: what the pads are given, the screen
@@ -285,6 +313,7 @@ void draw_screen(App* app)
         return;
     }
     ScreenTaps taps;
+    taps.settings.next = app->settings;
     NavAction action = NavAction::none;
     // The pads take fingers only while nothing covers them.
     bool covered = app->modes.menu_open || app->modes.devices_open || (app->screen == Screen::home && app->screens.home.sidebar_open);
@@ -317,7 +346,7 @@ void draw_screen(App* app)
             action = home_screen_draw(&app->screens.home, &app->ui, shown, shown_count, hosts_unpaired_count(&app->hosts));
             break;
         case Screen::pair:
-            action = draw_pair(app);
+            action = draw_pair(app, &taps.pair, &taps.pair_found);
             break;
         case Screen::gamepad:
             action = gamepad_screen_draw(&app->ui, hosts_pad_port(&app->hosts), &link,
@@ -335,8 +364,8 @@ void draw_screen(App* app)
             {
                 names[i] = shown[i].name;
             }
-            action = settings_screen_draw(&app->screens.settings, &app->ui, &app->settings, PICCOLETTO_VERSION, names, shown_count,
-                                          &taps.forget);
+            action = settings_screen_draw(&app->screens.settings, &app->ui, &app->settings, &taps.settings, PICCOLETTO_VERSION, names,
+                                          shown_count, &taps.forget);
             break;
         }
     }
@@ -346,7 +375,8 @@ void draw_screen(App* app)
     }
     if (app->screen == Screen::remote_play)
     {
-        draw_watch_card(app);
+        WatchCard card = watch_card_state(app);
+        taps.card_ok = card.shown && draw_watch_card(app, &card);
     }
     touch_ui_end_screen();
     // The ports' tabs over the pads (whatever it grants: read only), down
@@ -366,7 +396,7 @@ void draw_screen(App* app)
     // SETTINGS' THEME list above SETTINGS.
     if (app->screen == Screen::settings && app->screens.settings.theme_list_open)
     {
-        settings_screen_draw_theme_list(&app->screens.settings, &app->ui, &app->settings);
+        settings_screen_draw_theme_list(&app->screens.settings, &app->ui, &app->settings, &taps.settings);
     }
     // HOME's sidebar (landscape) the same way, above HOME.
     if (app->screen == Screen::home && app->screens.home.sidebar_open)
@@ -396,18 +426,18 @@ void draw_screen(App* app)
         QuickMenuInput input;
         input.current = app->screen;
         input.host = selected_host(app);
-        input.online = app->hosts.link == LinkStatus::ready;
+        input.online = app->hosts.link.status == LinkStatus::ready;
         input.other_mode = mode_offered(app, app->screen == Screen::remote_play ? Screen::gamepad : Screen::remote_play);
         input.devices = selected_full_access(app);
         input.touch_toggle = app->screen == Screen::remote_play && gamepad_connected && !watch_only(app);
         input.touch_shown = show_touch;
         if (app->screen == Screen::remote_play && hosts_streaming(&app->hosts))
         {
-            if (!app->hosts.headless_on)
+            if (!app->hosts.stream.headless_on)
             {
                 input.headless = HeadlessItem::go;
             }
-            else if (app->hosts.headless_yours)
+            else if (app->hosts.stream.headless_yours)
             {
                 input.headless = HeadlessItem::give_back;
             }
@@ -415,7 +445,7 @@ void draw_screen(App* app)
         uint32_t pause_causes = 0;
         input.pause = hosts_pause(&app->hosts, &pause_causes);
         input.paused = (pause_causes & NET_PAUSE_USER) != 0;
-        action = quick_menu_draw(&app->modes.quick_menu, &app->ui, &input, &app->settings);
+        action = quick_menu_draw(&app->modes.quick_menu, &app->ui, &input, &app->settings, &taps.settings);
         touch_ui_end_screen();
     }
     // A preset too slow for this phone: KEEP / REVERT above everything (the

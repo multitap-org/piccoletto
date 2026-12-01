@@ -28,6 +28,7 @@ const piccoletto_shell = {
   tab: 'play',          // the quick menu's
   picked: -1,           // DEVICES: the device picked to move (index in the host's list)
   forget_asked: -1,     // a host whose FORGET was pressed once (pressed again: forgotten)
+  vibrate_sent: null,   // the "Vibrate on press" value the HTML pad was last given
   join_link: '',        // a guest link the page was opened with, until JOIN
   wait_step: 0,         // the waiting lights' turn
 };
@@ -40,6 +41,18 @@ function piccoletto_esc(text) {
 
 function piccoletto_ready() {
   return typeof Module !== 'undefined' && Module.ccall && typeof Module._piccoletto_web_state === 'function';
+}
+
+// The name the page last read for a host / a device: sent with the command
+// that acts on it, so the app refuses an index the list has moved from under.
+function piccoletto_host_name(index) {
+  const hosts = piccoletto_shell.state !== null ? piccoletto_shell.state.hosts : [];
+  return index >= 0 && index < hosts.length ? hosts[index].name : '';
+}
+
+function piccoletto_device_name(index) {
+  const list = piccoletto_shell.state !== null ? piccoletto_shell.state.devices.list : [];
+  return index >= 0 && index < list.length ? list[index].name : '';
 }
 
 function piccoletto_cmd(command, a, b, text) {
@@ -81,6 +94,13 @@ function piccoletto_poll() {
     piccoletto_shell.state = JSON.parse(text);
   } catch (error) {
     return;   // not written yet
+  }
+  // The pad's buzz follows the setting: given at the first state (the
+  // saved value) and whenever it changes (multitap-pad.js starts with true).
+  const vibrate = piccoletto_shell.state.settings.vibrate;
+  if (vibrate !== piccoletto_shell.vibrate_sent && typeof multitap_pad_set_vibrate === 'function') {
+    multitap_pad_set_vibrate(vibrate);
+    piccoletto_shell.vibrate_sent = vibrate;
   }
   piccoletto_render();
 }
@@ -125,7 +145,7 @@ function piccoletto_host_where(host) {
   if (host.online) {
     return 'On the LAN';
   }
-  return host.internet ? 'Internet' : 'Through the beacon';
+  return host.internet ? 'Internet' : 'Offline';
 }
 
 // --- drawing the page ------------------------------------------------------------
@@ -647,7 +667,7 @@ function piccoletto_act(name) {
     case 'headless_on': piccoletto_cmd(PICCOLETTO_CMD.headless, 1); break;
     case 'headless_off': piccoletto_cmd(PICCOLETTO_CMD.headless, 0); break;
     case 'pause': piccoletto_cmd(PICCOLETTO_CMD.pause); break;
-    case 'measure': piccoletto_cmd(PICCOLETTO_CMD.measure, s.selected); break;
+    case 'measure': piccoletto_cmd(PICCOLETTO_CMD.measure, s.selected, 0, piccoletto_host_name(s.selected)); break;
     case 'pair_enter': {
       const field = document.getElementById('pair-code');
       const code = field !== null ? field.value.replace(/[^0-9]/g, '') : '';
@@ -685,19 +705,19 @@ function piccoletto_click(event) {
   if (d.forget !== undefined) {
     const i = Number(d.forget);
     if (piccoletto_shell.forget_asked === i) {
-      piccoletto_cmd(PICCOLETTO_CMD.forget, i);
+      piccoletto_cmd(PICCOLETTO_CMD.forget, i, 0, piccoletto_host_name(i));
       piccoletto_shell.forget_asked = -1;
     } else {
       piccoletto_shell.forget_asked = i;
     }
   } else if (d.play !== undefined) {
-    piccoletto_cmd(PICCOLETTO_CMD.select, Number(d.play));
+    piccoletto_cmd(PICCOLETTO_CMD.select, Number(d.play), 0, piccoletto_host_name(Number(d.play)));
     piccoletto_go('remote_play');
   } else if (d.pad !== undefined) {
-    piccoletto_cmd(PICCOLETTO_CMD.select, Number(d.pad));
+    piccoletto_cmd(PICCOLETTO_CMD.select, Number(d.pad), 0, piccoletto_host_name(Number(d.pad)));
     piccoletto_go('gamepad');
   } else if (d.select !== undefined) {
-    piccoletto_cmd(PICCOLETTO_CMD.select, Number(d.select));
+    piccoletto_cmd(PICCOLETTO_CMD.select, Number(d.select), 0, piccoletto_host_name(Number(d.select)));
   } else if (d.pairlan !== undefined) {
     piccoletto_cmd(PICCOLETTO_CMD.pair_lan, Number(d.pairlan));
   } else if (d.page !== undefined) {
@@ -719,7 +739,8 @@ function piccoletto_click(event) {
     const i = Number(d.device);
     piccoletto_shell.picked = piccoletto_shell.picked === i ? -1 : i;
   } else if (d.moveto !== undefined) {
-    piccoletto_cmd(PICCOLETTO_CMD.move_device, piccoletto_shell.picked, Number(d.moveto));
+    piccoletto_cmd(PICCOLETTO_CMD.move_device, piccoletto_shell.picked, Number(d.moveto),
+                   piccoletto_device_name(piccoletto_shell.picked));
     piccoletto_shell.picked = -1;
   } else if (d.act !== undefined) {
     piccoletto_act(d.act);
@@ -742,9 +763,13 @@ function piccoletto_shell_pad_shown(shown) {
 // Before the module: a guest link in the address (#join=...) is kept for
 // JOIN and taken out of the address (the app would join at once, before a
 // click; a reload or a bookmark shouldn't keep the token either).
+//
+// With ?ui=app the page has no JOIN card: the link stays in the address for
+// the app's own start (platform_start_link reads it from there).
 function piccoletto_shell_start() {
   const hash = location.hash;
-  if (hash.indexOf('join=') >= 0) {
+  const app_ui = location.search.indexOf('ui=app') >= 0;   // (platform_page_has_controls' own test)
+  if (hash.indexOf('join=') >= 0 && !app_ui) {
     piccoletto_shell.join_link = hash;
     history.replaceState(null, '', location.pathname + location.search);
   }

@@ -23,13 +23,16 @@
 enum class WebCommand : int32_t
 {
     go = 0,               // a: the screen (Screen: 0 home, 1 pair, 2 gamepad, 3 remote_play, 4 settings)
-    select = 1,           // a: HOME's selected host (index in hosts.known)
+    // select, forget, measure and move_device act on an index into a list the
+    // page read from its last poll, which may have changed: their `text` is the
+    // name the page saw at that index and the app refuses when it differs.
+    select = 1,           // a: HOME's selected host (index in hosts.known.list), text: its name
     menu = 2,             // a: 1 opens the quick menu, 0 closes it
     pair_enter = 3,       // text: the code typed (PAIR A DEVICE; in a browser ENTER A CODE at once)
     pair_cancel = 4,      // PAIR's CANCEL
     pair_done = 5,        // PAIRED's DONE: HOME with the new host
-    forget = 6,           // a: the known host to forget
-    measure = 7,          // a: the known host to speed-test
+    forget = 6,           // a: the known host to forget, text: its name
+    measure = 7,          // a: the known host to speed-test, text: its name
     set_name = 8,         // text: this device's name
     set_shader = 9,       // a: the preset index (the GPU path's list)
     set_pacing = 10,      // a: 0 latency, 1 balanced, 2 smooth
@@ -37,17 +40,16 @@ enum class WebCommand : int32_t
     headless = 12,        // a: 1 GO HEADLESS, 0 PLAY ON the host
     pause = 13,           // the host's PAUSE (toggles)
     devices = 14,         // a: 1 asks for the host's ports (DEVICES shown), 0 not
-    move_device = 15,     // a: index in the host's device list, b: the port (0-based; -1 = none)
+    move_device = 15,     // a: index in the host's device list, text: its name, b: the port (0-based; -1 = none)
     shader_answer = 16,   // a: 1 KEEP, 0 REVERT (the slow preset check)
     open_link = 17,       // text: a link (a guest link: straight into REMOTE PLAY)
     pair_lan = 18,        // a: PAIR with the found device `a` on the LAN, or ENTER A CODE (a = their count)
     pair_mode = 19,       // a: 0 PAIR A DEVICE, 1 GENERATE PAIRING CODE (shows a code)
 };
 
-// The page pad's own buttons past the RetroPad's 16 (frontends-common's web/multitap-pad.js: QUICK, MENU):
-// both open the quick menu here.
+// The page pad's own button past the RetroPad's 16 (frontends-common's web/multitap-pad.js: QUICK;
+// its MENU, bit 17, is piccolo's and the page never asks for it): the quick menu.
 constexpr uint32_t WEB_PAD_QUICK_BIT = 1u << 16;
-constexpr uint32_t WEB_PAD_MENU_BIT  = 1u << 17;
 
 constexpr size_t  WEB_SHELL_TEXT       = 512;
 constexpr int32_t WEB_SHELL_QUEUE      = 32;
