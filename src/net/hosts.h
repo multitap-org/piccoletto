@@ -305,6 +305,8 @@ struct Hosts
     std::string            identity_path;       // net_identity.cfg (the listener loads the key itself)
     std::string            trust_path;          // net_devices.cfg
     uint32_t               next_request = 1;    // ids for requests to the host
+    bool                   trust_unreadable = false;   // net_devices.cfg is there but could not be read: a pairing
+                                                       // isn't saved (the client's trust_readable, read each frame)
 
     // One part per file of src/net.
     HostsKnown             known;               // known_hosts.cpp

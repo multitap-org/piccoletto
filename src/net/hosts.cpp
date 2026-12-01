@@ -143,6 +143,7 @@ static void update_locked(Hosts* hosts, double now)
 {
     discovery_send(hosts, now);
     beacon_lookup_done(hosts);
+    hosts->trust_unreadable = !hosts->net.client.trust_readable;
     NetClientEvent event;
     while (net_client_service_next(&hosts->net, &event))
     {

@@ -252,6 +252,7 @@ void publish_web_state(App* app)
 
     // PAIR's logic runs here while it's open (its screen isn't drawn).
     web_shell_open(web, "pair", '{');
+    web_shell_bool(web, "paired_unreadable", app->hosts.trust_unreadable);   // n14
     if (app->screen == Screen::pair)
     {
         PairLists lists;

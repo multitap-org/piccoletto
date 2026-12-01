@@ -400,7 +400,8 @@ function piccoletto_pane_pair(s) {
              (busy_code ? ' disabled' : '') + '>Pair a device</button>' +
              '<button class="btn wide' + (p.mode === 'code' ? ' primary' : '') + '" data-act="pair_mode_code"' +
              (busy_device ? ' disabled' : '') + '>Generate pairing code</button></span></li>';
-  const error = p.error !== '' ? '<li class="block"><span class="hint" style="color:var(--accent)">' + piccoletto_esc(p.error) + '</span></li>' : '';
+  const error = (p.error !== '' ? '<li class="block"><span class="hint" style="color:var(--accent)">' + piccoletto_esc(p.error) + '</span></li>' : '') +
+    (p.paired_unreadable ? '<li class="block"><span class="hint" style="color:var(--accent)">Paired list unreadable: pairings aren\'t saved.</span></li>' : '');
   if (p.mode === 'device') {
     if (p.step === 'done') {
       return rows + piccoletto_pair_done(p);

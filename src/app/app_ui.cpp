@@ -13,6 +13,24 @@
 
 // --- Over the pads ----------------------------------------------------------
 
+// A line at the bottom of HOME and PAIR while the paired list
+// (net_devices.cfg) is there but could not be read: a pairing made now says
+// PAIRED WITH and isn't kept (n14; the library logs it, nobody said it).
+static void draw_trust_strip(App* app)
+{
+    if (!app->hosts.trust_unreadable || (app->screen != Screen::home && app->screen != Screen::pair))
+    {
+        return;
+    }
+    const char* text = "PAIRED LIST UNREADABLE: PAIRINGS AREN'T SAVED";
+    float text_width = touch_ui_text_width(&app->ui, text, TouchText::normal);
+    float text_height = touch_ui_text_height(&app->ui, TouchText::normal);
+    float x = (touch_ui_width(&app->ui) - text_width) / 2.0f;
+    float y = touch_ui_height(&app->ui) - text_height - 6.0f;
+    touch_ui_rect(&app->ui, x - 4.0f, y - 2.0f, text_width + 8.0f, text_height + 4.0f, 0xB0000000u);
+    touch_ui_text(&app->ui, x, y, text, app->ui.palette.text_highlight, TouchText::normal);
+}
+
 // The quick menu: SHADER / PACING picked in it are saved when it closes.
 // The host's game is paused (GAMEPAD / REMOTE PLAY): a strip at the top
 // says so and why, since the phone's START only reaches the game, never
@@ -379,6 +397,7 @@ void draw_screen(App* app)
     {
         draw_pause_banner(app);
     }
+    draw_trust_strip(app);
     if (app->screen == Screen::remote_play)
     {
         WatchCard card = watch_card_state(app);
