@@ -12,8 +12,10 @@
 //          moves are staged (the board shows where they go) and sent to the
 //          host (device_port) when DEVICES closes, by DONE or back.
 //
-// The list is the host's (hosts->ports.devices): only controllers that joined a
-// port. This phone's pads are marked, with this link's ping.
+// The list is the host's (hosts->ports.devices): its controllers, on a port or
+// connected on none (ports == 0: the board's DISABLED column, piccolo's OUT,
+// where a device can be moved too; an older host lists only those on a port,
+// and then it stays empty). This phone's pads are marked, with this link's ping.
 
 #include <cstdint>
 #include <vector>
@@ -40,6 +42,7 @@ struct PortsWidget
     PortsView              view;
     bool                   known = false;   // a list arrived (the summaries are taken)
     uint64_t               summary[PORTS_WIDGET_PORTS] = {};
+    uint64_t               out_summary = 0;   // DISABLED's (no tab: it only redraws the board's column)
     std::vector<NetDevice> last;            // the list last seen (to grey who left)
     // DEVICES' board (ports_widget_open / _close).
     bool                         open = false;

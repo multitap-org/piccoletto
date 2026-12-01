@@ -217,13 +217,14 @@ static std::vector<NetDevice>* ports_list(App* app, bool* known)
     }
     if (example->empty())
     {
-        static const char* const NAMES[] = {"8BITDO SN30 1", "MY PHONE 1", "ANA'S PHONE 1", "KEYBOARD 1"};
-        static const uint8_t PORTS[] = {1, 2, 4, 1};
-        for (uint32_t i = 0; i < 4; i++)
+        // (The last one on no port: DISABLED.)
+        static const char* const NAMES[] = {"8BITDO SN30 1", "MY PHONE 1", "ANA'S PHONE 1", "KEYBOARD 1", "8BITDO SN30 2"};
+        static const uint8_t PORTS[] = {1, 2, 4, 1, 0};
+        for (uint32_t i = 0; i < 5; i++)
         {
             NetDevice device;
             device.controller = i;
-            device.kind = i == 3 ? NetDeviceKind::keyboard : (i == 0 ? NetDeviceKind::gamepad : NetDeviceKind::network);
+            device.kind = i == 3 ? NetDeviceKind::keyboard : (i == 0 || i == 4 ? NetDeviceKind::gamepad : NetDeviceKind::network);
             device.ports = PORTS[i];
             device.owner = i == 1 ? NetDeviceOwner::yours : (i == 2 ? NetDeviceOwner::other : NetDeviceOwner::host);
             device.name = NAMES[i];

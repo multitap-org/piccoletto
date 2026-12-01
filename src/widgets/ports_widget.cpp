@@ -43,6 +43,22 @@ static uint64_t port_summary(const std::vector<NetDevice>* devices, uint32_t por
     return summary;
 }
 
+// Who is on no port (DISABLED), as port_summary.
+static uint64_t out_summary(const std::vector<NetDevice>* devices)
+{
+    uint64_t summary = 1469598103934665603ull;
+    for (size_t i = 0; i < devices->size(); i++)
+    {
+        const NetDevice* device = &(*devices)[i];
+        if (device->ports == 0)
+        {
+            summary = (summary ^ device->controller) * 1099511628211ull;
+            summary = (summary ^ device->device) * 1099511628211ull;
+        }
+    }
+    return summary;
+}
+
 static bool listed(const std::vector<NetDevice>* devices, const NetDevice* device)
 {
     for (size_t i = 0; i < devices->size(); i++)
@@ -69,6 +85,15 @@ static PortsViewChip chip_for(const NetDevice* device)
 // devices that left stay until the tabs go down.
 static void rebuild(PortsWidget* widget, const std::vector<NetDevice>* devices)
 {
+    // DISABLED (on no port): the board's first column, no tabs (no greyed copies).
+    widget->view.out.chips.clear();
+    for (size_t i = 0; i < devices->size(); i++)
+    {
+        if ((*devices)[i].ports == 0)
+        {
+            widget->view.out.chips.push_back(chip_for(&(*devices)[i]));
+        }
+    }
     for (uint32_t p = 0; p < PORTS_WIDGET_PORTS; p++)
     {
         PortsViewColumn* column = &widget->view.ports[p];
@@ -145,6 +170,16 @@ static const PortsStagedMove* staged_move(const PortsWidget* widget, const NetDe
 // rest where the host has them (piccolo's rebuild_staged).
 static void rebuild_staged(PortsWidget* widget, const std::vector<NetDevice>* devices)
 {
+    widget->view.out.chips.clear();
+    for (size_t i = 0; i < devices->size(); i++)
+    {
+        const NetDevice* device = &(*devices)[i];
+        const PortsStagedMove* move = staged_move(widget, device);
+        if (move != nullptr ? move->port < 0 : device->ports == 0)
+        {
+            widget->view.out.chips.push_back(chip_for(device));
+        }
+    }
     for (uint32_t p = 0; p < PORTS_WIDGET_PORTS; p++)
     {
         PortsViewColumn* column = &widget->view.ports[p];
@@ -206,7 +241,7 @@ void ports_widget_update(PortsWidget* widget, const std::vector<NetDevice>* devi
                           uint64_t now_ms)
 {
     PortsView* view = &widget->view;
-    view->show_out = false;   // the host lists only controllers on a port
+    view->show_out = true;   // DISABLED: the host's devices on no port (none from an older host)
     view->chip_height = CHIP_HEIGHT;
     view->port_count = PORTS_WIDGET_PORTS;
     if (!known)
@@ -229,6 +264,7 @@ void ports_widget_update(PortsWidget* widget, const std::vector<NetDevice>* devi
             {
                 widget->summary[p] = port_summary(devices, p);
             }
+            widget->out_summary = out_summary(devices);
             widget->last = *devices;
             widget->known = true;
         }
@@ -256,7 +292,10 @@ void ports_widget_update(PortsWidget* widget, const std::vector<NetDevice>* devi
             any = any || changed[p];
             widget->summary[p] = summary;
         }
-        if (!widget->known || any)
+        uint64_t out = out_summary(devices);
+        bool out_changed = widget->known && out != widget->out_summary;
+        widget->out_summary = out;
+        if (!widget->known || any || out_changed)
         {
             if (widget->known)
             {
@@ -275,7 +314,7 @@ void ports_widget_update(PortsWidget* widget, const std::vector<NetDevice>* devi
             }
             rebuild(widget, devices);
             widget->last = *devices;   // (only on a change)
-            if (widget->known)
+            if (widget->known && any)
             {
                 ports_view_pop(view, changed, now_ms);
             }
@@ -283,9 +322,9 @@ void ports_widget_update(PortsWidget* widget, const std::vector<NetDevice>* devi
         }
     }
     // This phone's pads: this link's ping.
-    for (uint32_t p = 0; p < PORTS_WIDGET_PORTS; p++)
+    for (uint32_t p = 0; p <= PORTS_WIDGET_PORTS; p++)
     {
-        std::vector<PortsViewChip>* chips = &view->ports[p].chips;
+        std::vector<PortsViewChip>* chips = p < PORTS_WIDGET_PORTS ? &view->ports[p].chips : &view->out.chips;
         for (size_t i = 0; i < chips->size(); i++)
         {
             if ((*chips)[i].has_ping)
