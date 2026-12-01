@@ -207,6 +207,7 @@ if [ "$with_librashader" = 1 ]; then
         echo "  install a current one with rustup (https://rustup.rs), or use --no-librashader" >&2
         exit 1
     fi
+    mkdir -p "$piccoletto_dir"   # a first install: the build may not have made it yet
     install -m755 local-builds/librashader/release/liblibrashader_capi.so "$piccoletto_dir/librashader.so"
     install -m644 deps/librashader/LICENSE.md "$piccoletto_dir/librashader-LICENSE.md"
 fi
