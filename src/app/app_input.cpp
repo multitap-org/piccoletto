@@ -40,7 +40,7 @@ void handle_events(App* app)
         }
         // Escape in a text field is the field's (it stops editing).
         if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat &&
-            (event.key.key == SDLK_AC_BACK || (event.key.key == SDLK_ESCAPE && !typing)))
+            (event.key.scancode == SDL_SCANCODE_AC_BACK || (event.key.key == SDLK_ESCAPE && !typing)))
         {
             go_back(app);
         }
