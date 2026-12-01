@@ -4,7 +4,13 @@
 // its taps do, the example steps for testing, SEND CODE.
 // (app_pair.cpp; each function's comment is at its definition.)
 
-#include "app_includes.h"
+#include <cstdint>
+#include <string>
+
+#include "hosts.h"
+#include "pair_screen.h"
+#include "pairing.h"
+#include "screens.h"
 
 struct App;
 

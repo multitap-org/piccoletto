@@ -6,6 +6,17 @@
 
 #include "platform.h"
 
+#include <cstdio>
+#include <cstring>
+#include <string>
+
+#include <SDL3/SDL.h>
+
+#include "hosts.h"
+#include "net_pair_link.h"
+#include "pair_screen.h"
+#include "pairing.h"
+
 // --- Words for a device -----------------------------------------------------
 
 // PICCOLO / PICCOLETTO / PICCOLINO: a device's kind, as the screens show it.

@@ -5,7 +5,11 @@
 // introduces itself; what the app does when the connection changes (hosts_follow).
 // (app_hosts.cpp; each function's comment is at its definition.)
 
-#include "app_includes.h"
+#include <cstdint>
+
+#include "home_screen.h"
+#include "hosts.h"
+#include "screens.h"
 
 struct App;
 

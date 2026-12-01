@@ -4,7 +4,12 @@
 // for this phone asks KEEP / REVERT.
 // (app_shaders.cpp; each function's comment is at its definition.)
 
-#include "app_includes.h"
+#include <cstdint>
+#include <string>
+
+#include "shader_check.h"
+#include "shader_check_view.h"   // ShaderCheckChoice
+#include "shader_library.h"
 
 struct App;
 

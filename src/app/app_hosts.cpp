@@ -7,6 +7,15 @@
 
 #include "app_ui_modes.h"
 
+#include <cstdio>
+
+#include <SDL3/SDL.h>
+
+#include "build_target.h"
+#include "hosts.h"
+#include "net_build.h"
+#include "piccoletto_version.h"
+
 // --- The selected host ------------------------------------------------------
 
 // The host the modes talk to: HOME's selection, or a guest link's host

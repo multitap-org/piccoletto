@@ -14,6 +14,31 @@
 #include "app_web.h"
 #include "platform.h"
 
+#include <string>
+#include <vector>
+
+#include <SDL3/SDL.h>
+
+#include "app_assets.h"
+#include "app_icon.h"
+#include "app_loop.h"
+#include "app_shell.h"
+#include "app_storage.h"
+#include "haptics.h"
+#include "imgui.h"
+#include "imgui_impl_sdl3.h"
+#include "piccoletto_version.h"
+#include "pixel_font.h"
+#include "pixel_font_imgui.h"
+#include "real_gamepad.h"
+#include "retro_ui.h"
+#include "shader_presets.h"
+#include "stream_view.h"
+#include "touch_fingers.h"
+#include "touch_pad.h"
+#include "touch_ui.h"
+#include "web_shell.h"
+
 // --- The options ------------------------------------------------------------
 
 // Desktop testing: --screen <name> opens on that screen (main has the names

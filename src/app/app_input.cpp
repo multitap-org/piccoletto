@@ -8,6 +8,17 @@
 #include "app_hosts.h"
 #include "app_ui_modes.h"
 
+#include <SDL3/SDL.h>
+
+#include "app_shell.h"
+#include "imgui.h"
+#include "imgui_impl_sdl3.h"
+#include "input_hold.h"
+#include "real_gamepad.h"
+#include "retropad.h"
+#include "touch_fingers.h"
+#include "touch_pad.h"
+
 // --- Events -----------------------------------------------------------------
 
 void handle_events(App* app)

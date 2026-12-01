@@ -7,6 +7,8 @@
 #include "app_files.h"
 #include "app_stream.h"
 
+#include <SDL3/SDL.h>
+
 // Every frame in REMOTE PLAY: one loop for the slow shader check, a sample
 // only while the stream's picture is drawn (not while connecting or waiting).
 void measure_shader_check(App* app, bool drawing)

@@ -11,6 +11,27 @@
 #include "app_shaders.h"
 #include "app_stream.h"
 
+#include <cstdio>
+#include <cstring>
+#include <vector>
+
+#include <SDL3/SDL.h>
+
+#include "gamepad_screen.h"
+#include "home_screen.h"
+#include "hosts.h"
+#include "imgui.h"
+#include "piccoletto_version.h"
+#include "ports_widget.h"
+#include "quick_menu.h"
+#include "real_gamepad.h"
+#include "remote_play_screen.h"
+#include "retropad.h"
+#include "settings_screen.h"
+#include "shader_check_view.h"
+#include "shader_presets.h"
+#include "touch_ui.h"
+
 // --- Over the pads ----------------------------------------------------------
 
 // A line at the bottom of HOME and PAIR while the paired list

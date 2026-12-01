@@ -6,6 +6,21 @@
 
 #include "platform.h"
 
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+
+#include <SDL3/SDL.h>
+
+#include "app_paths.h"
+#include "host_fs.h"
+#include "imgui.h"
+#include "piccoletto_settings.h"
+#include "retro_ui.h"
+#include "settings_file.h"
+#include "touch_pad.h"
+
 // --- The folder -------------------------------------------------------------
 
 // piccoletto's folder, like piccolo's (frontends-common's app_paths.h):

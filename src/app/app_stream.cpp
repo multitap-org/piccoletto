@@ -6,6 +6,15 @@
 
 #include "app_shaders.h"
 
+#include <string>
+
+#include <SDL3/SDL.h>
+
+#include "app_shell.h"
+#include "piccoletto_settings.h"
+#include "shader_presets.h"
+#include "stream_view.h"
+
 // --- The display -----------------------------------------------------------
 
 // The display's refresh: what a frame drawn with a preset must keep up with.

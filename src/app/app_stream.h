@@ -4,7 +4,10 @@
 // the stream's last second for the pads' status.
 // (app_stream.cpp; each function's comment is at its definition.)
 
-#include "app_includes.h"
+#include "net_client_service.h"
+#include "pad_link.h"
+#include "remote_play_screen.h"
+#include "stream_view.h"
 
 struct App;
 

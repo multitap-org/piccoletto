@@ -5,7 +5,8 @@
 // the quick menu open and closed, links, turning the screen.
 // (app_ui_modes.cpp; each function's comment is at its definition.)
 
-#include "app_includes.h"
+#include "quick_menu.h"
+#include "screens.h"
 
 struct App;
 

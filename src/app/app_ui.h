@@ -5,7 +5,14 @@
 // the quick menu, KEEP / REVERT).
 // (app_ui.cpp; each function's comment is at its definition.)
 
-#include "app_includes.h"
+#include <cstdint>
+#include <vector>
+
+#include "home_screen.h"
+#include "net_settings.h"
+#include "ports_widget.h"
+#include "settings_screen.h"
+#include "touch_pad.h"
 
 struct App;
 

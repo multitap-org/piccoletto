@@ -11,6 +11,18 @@
 #include "app_shaders.h"
 #include "app_stream.h"
 
+#include <cstdio>
+#include <cstring>
+#include <string>
+
+#include <SDL3/SDL.h>
+
+#include "hosts.h"
+#include "piccoletto_settings.h"
+#include "piccoletto_version.h"
+#include "shader_presets.h"
+#include "web_shell.h"
+
 // --- Names for the page -----------------------------------------------------
 
 static const char* screen_name(Screen screen)

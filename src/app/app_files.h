@@ -4,7 +4,9 @@
 // touch pad's is touch_pad.cpp's), and what follows the settings every frame.
 // (app_files.cpp; each function's comment is at its definition.)
 
-#include "app_includes.h"
+#include <string>
+
+#include "settings_file.h"
 
 struct App;
 

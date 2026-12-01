@@ -10,7 +10,12 @@
 // not piccolo's AppPaths (piccoletto keeps only settings/: no cores, saves or
 // states). See the coherence notes, l4 and l6.
 
-#include "app_includes.h"
+#include "app_shell.h"
+#include "hosts.h"
+#include "piccoletto_settings.h"
+#include "screens.h"
+#include "touch_ui.h"
+#include "web_shell.h"
 
 #include "app_files.h"
 #include "app_ui_modes.h"

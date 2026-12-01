@@ -4,7 +4,14 @@
 // HOME and the quick menu), and this phone's pad sent to the host.
 // (app_input.cpp; each function's comment is at its definition.)
 
-#include "app_includes.h"
+#include <cstdint>
+
+#include "haptics.h"
+#include "input_hold.h"
+#include "real_gamepad.h"
+#include "retropad.h"
+#include "touch_fingers.h"
+#include "touch_ui.h"
 
 struct App;
 

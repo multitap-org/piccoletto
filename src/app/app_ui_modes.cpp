@@ -9,6 +9,14 @@
 #include "app_hosts.h"
 #include "platform.h"
 
+#include <string>
+
+#include "pair_screen.h"
+#include "pairing.h"
+#include "quick_menu.h"
+#include "stream_view.h"
+#include "touch_pad.h"
+
 // --- The quick menu ---------------------------------------------------------
 
 void close_menu(App* app)
