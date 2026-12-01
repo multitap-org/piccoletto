@@ -245,7 +245,10 @@ static void follow_devices(App* app)
     bool open = app->overlays.devices_open && on_pads;
     if (open && !widget->open)
     {
-        ports_widget_open(widget);
+        // A real gamepad connected: port 1's first gamepad picked (as
+        // piccolo's); touch only: nothing (a finger picks).
+        bool known = false;
+        ports_widget_open(widget, ports_list(app, &known), real_gamepad_connected(&app->input.gamepad));
     }
     if (open || !widget->open)
     {

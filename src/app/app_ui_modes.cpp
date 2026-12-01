@@ -215,7 +215,7 @@ void handle_action(App* app, NavRequest action)
             // From the sheet: open it (SETTINGS granted only); from DEVICES: close it.
             close_menu(app);
             app->overlays.devices_open = !app->overlays.devices_open && selected_full_access(app);
-            app->screens.ports.view.has_pick = false;   // DEVICES opens with nothing picked
+            app->screens.ports.view.has_pick = false;   // (ports_widget_open picks, when it should)
             ports_view_open_board(&app->screens.ports.view);   // (slides up from the bottom)
             if (app->overlays.devices_open)
             {

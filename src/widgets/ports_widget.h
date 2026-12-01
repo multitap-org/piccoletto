@@ -63,8 +63,10 @@ void ports_widget_reset(PortsWidget* widget);
 // The tabs, in front of the screen; `hidden` while something covers it.
 void ports_widget_draw_tabs(PortsWidget* widget, const TouchUi* ui, const Localization* strings, bool hidden, uint64_t now_ms);
 
-// DEVICES opens: nothing staged.
-void ports_widget_open(PortsWidget* widget);
+// DEVICES opens: nothing staged. `pick_first` (a real gamepad drives it):
+// port 1's first gamepad picked (else whoever is first there), as piccolo's;
+// else nothing picked (a finger picks).
+void ports_widget_open(PortsWidget* widget, const std::vector<NetDevice>* devices, bool pick_first);
 
 // DEVICES closes (DONE, back): the staged moves go to *moves (the app sends
 // them), the board's columns go back to the host's list.

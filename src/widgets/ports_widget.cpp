@@ -221,12 +221,35 @@ static void stage(PortsWidget* widget, const NetDevice* device, int8_t port)
     widget->staged_dirty = true;
 }
 
-void ports_widget_open(PortsWidget* widget)
+void ports_widget_open(PortsWidget* widget, const std::vector<NetDevice>* devices, bool pick_first)
 {
     widget->open = true;
     widget->staged.clear();
     widget->staged_dirty = true;   // (the board's columns are drawn from the staged state at once)
     widget->refresh = false;
+    PortsView* view = &widget->view;
+    view->has_pick = false;
+    if (!pick_first)
+    {
+        return;
+    }
+    for (size_t i = 0; i < devices->size() && !view->has_pick; i++)
+    {
+        const NetDevice* device = &(*devices)[i];
+        if (on_port(device, 0) && device->kind == NetDeviceKind::gamepad)
+        {
+            view->picked = device->controller;
+            view->has_pick = true;
+        }
+    }
+    for (size_t i = 0; i < devices->size() && !view->has_pick; i++)
+    {
+        if (on_port(&(*devices)[i], 0))
+        {
+            view->picked = (*devices)[i].controller;
+            view->has_pick = true;
+        }
+    }
 }
 
 void ports_widget_close(PortsWidget* widget, std::vector<PortsStagedMove>* moves)
