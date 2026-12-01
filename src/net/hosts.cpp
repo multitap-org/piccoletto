@@ -128,12 +128,12 @@ const KnownHost* hosts_host(const Hosts* hosts, int32_t index)
 
 // --- What the connection reported -------------------------------------------
 
-// A message from the host (control or input).
+// A message from the host (control; a speed test's data on the input channel
+// never comes here: the connection's thread counts it, net_client_service.h).
 static void on_message(Hosts* hosts, const NetClientEvent* event)
 {
     if (event->channel == NetChannel::input)
     {
-        net_speed_receive(&hosts->speed.receiver, event->data, event->size, net_seconds());
         return;
     }
     NetSpeedReport report;

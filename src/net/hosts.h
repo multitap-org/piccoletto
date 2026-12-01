@@ -115,8 +115,7 @@ struct HostsSpeedTest
     uint32_t          step = 0;             // into the rates
     uint32_t          next_id = 1;
     double            asked_at = 0.0;       // a report that never comes ends the test
-    NetSpeedReceiver  receiver;             // down
-    NetSpeedSender    sender;               // up
+    NetSpeedSender    sender;               // up (down is counted on the connection's thread: net.speed)
 };
 
 // Outside the browser: a beacon's name to its addresses for UDP hole

@@ -13,7 +13,7 @@ static void speed_finish(Hosts* hosts)
     HostsSpeedTest* speed = &hosts->speed;
     speed->running = false;
     speed->waiting = false;
-    speed->receiver.active = false;
+    hosts->net.speed.active = false;
     speed->sender.active = false;
     if (hosts->linked >= 0 && hosts->linked < static_cast<int32_t>(hosts->known.size()))
     {
@@ -56,7 +56,7 @@ static void speed_next(Hosts* hosts)
     }
     if (speed->direction == NetSpeedDirection::down)
     {
-        net_speed_receiver_start(&speed->receiver, id, 0, 0.0);
+        net_speed_receiver_start(&hosts->net.speed, id, 0, 0.0);
     }
     else
     {
@@ -93,17 +93,17 @@ void speed_report(Hosts* hosts, const NetSpeedReport* report)
     double seconds = 0.0;
     if (report->direction == NetSpeedDirection::down)
     {
-        if (report->id != speed->receiver.id)
+        if (report->id != hosts->net.speed.id)
         {
             return;
         }
         NetSpeedReport ours;
-        net_speed_receiver_report(&speed->receiver, NetSpeedDirection::down, &ours);
+        net_speed_receiver_report(&hosts->net.speed, NetSpeedDirection::down, &ours);
         sent = report->packets;
         received = ours.packets;
         bytes = static_cast<double>(ours.bytes);
         seconds = report->seconds;
-        speed->receiver.active = false;
+        hosts->net.speed.active = false;
     }
     else
     {
