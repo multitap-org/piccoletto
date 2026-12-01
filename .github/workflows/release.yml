@@ -159,7 +159,9 @@ jobs:
           done
           for arch in x86_64 aarch64; do
             cp "$(one "piccoletto-$arch.flatpak")" "release/piccoletto-$version-linux-$arch.flatpak"
-            flatpak_exe_hash "linux-$arch" "release/piccoletto-$version-linux-$arch.flatpak" /files/bin/piccoletto
+            # /app/bin/piccoletto is a symlink to the program next to its files
+            # (flatpak/site.multitap.piccoletto.yml): hash the file itself.
+            flatpak_exe_hash "linux-$arch" "release/piccoletto-$version-linux-$arch.flatpak" /files/lib/piccoletto/piccoletto
           done
           # zip_exe_hash TARGET ZIP PATTERN: the same for the one file in a zip (an APK) matching PATTERN.
           zip_exe_hash() {
