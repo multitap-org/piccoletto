@@ -15,6 +15,8 @@
 
 #include <cstdint>
 
+#include "input_bindings.h"
+
 struct SDL_Gamepad;
 union SDL_Event;
 
@@ -34,6 +36,8 @@ struct RealGamepad
     float        right_y = 0.0f;
     float        left_trigger  = 0.0f; // 0..1
     float        right_trigger = 0.0f;
+    InputBindingSet keyboard = {};     // piccolo's default keys (real_gamepad_keyboard_retropad)
+    bool         keyboard_ready = false;
 };
 
 // Gamepads coming and going (SDL_EVENT_GAMEPAD_ADDED / _REMOVED).
@@ -55,7 +59,7 @@ void real_gamepad_retropad(const RealGamepad* pads, RetroPad* pad);
 // input_default_keyboard_bindings): arrows, X = A, Z = B, S = X, A = Y,
 // Q W = L R, E R = L2 R2, Enter = START, Right Shift = SELECT. Empty while
 // `typing` (a text field has the keys).
-void real_gamepad_keyboard_retropad(bool typing, RetroPad* pad);
+void real_gamepad_keyboard_retropad(RealGamepad* pads, bool typing, RetroPad* pad);
 
 bool real_gamepad_held(const RealGamepad* pads, int32_t button);
 bool real_gamepad_pressed(const RealGamepad* pads, int32_t button);

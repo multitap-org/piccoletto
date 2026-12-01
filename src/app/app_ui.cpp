@@ -378,7 +378,7 @@ void draw_screen(App* app)
     // A real gamepad lights the pads' parts too (retroui's touch pad takes it as a RetroPad).
     real_gamepad_retropad(&app->input.gamepad, &app->input.gamepad_pad);
     RetroPad keyboard;   // the keyboard lights them too
-    real_gamepad_keyboard_retropad(ImGui::GetIO().WantTextInput, &keyboard);
+    real_gamepad_keyboard_retropad(&app->input.gamepad, ImGui::GetIO().WantTextInput, &keyboard);
     retropad_merge(&app->input.gamepad_pad, &keyboard);
     app->ui.lit = &app->input.gamepad_pad;
     app->ui.action_lit = real_gamepad_held(&app->input.gamepad, SDL_GAMEPAD_BUTTON_GUIDE);

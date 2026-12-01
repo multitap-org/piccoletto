@@ -5,6 +5,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "input_bindings.h"
 #include "input_sdl.h"
 #include "retropad.h"
 
@@ -24,19 +25,10 @@ static void add(RealGamepad* pads, SDL_JoystickID id)
             return;
         }
     }
-    SDL_Gamepad* gamepad = SDL_OpenGamepad(id);
+    // Only a real gamepad, by piccolo's router's tests (frontends-common).
+    SDL_Gamepad* gamepad = input_sdl_open_real_gamepad(id);
     if (gamepad == nullptr)
     {
-        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Can't open gamepad %u: %s", static_cast<unsigned>(id), SDL_GetError());
-        return;
-    }
-    // The same tests as piccolo's router (frontends-common's input_sdl).
-    bool no_face_buttons = !input_sdl_has_face_buttons(gamepad);
-    if (no_face_buttons || input_sdl_axes_pinned(gamepad))
-    {
-        SDL_Log("Not a gamepad (%s), left out: %s", no_face_buttons ? "no face buttons" : "its axes are pinned",
-                SDL_GetGamepadName(gamepad));
-        SDL_CloseGamepad(gamepad);
         return;
     }
     pads->open[pads->count] = gamepad;
@@ -216,33 +208,21 @@ void real_gamepad_retropad(const RealGamepad* pads, RetroPad* pad)
     pad->analog[1][1] = retropad_axis(pads->right_y);
 }
 
-void real_gamepad_keyboard_retropad(bool typing, RetroPad* pad)
+void real_gamepad_keyboard_retropad(RealGamepad* pads, bool typing, RetroPad* pad)
 {
     *pad = RetroPad{};
     if (typing)
     {
         return;
     }
-    struct KeyMap
+    // piccolo's default keyboard, built at the first call (frontends-common:
+    // the keys bound to the RetroPad's buttons).
+    if (!pads->keyboard_ready)
     {
-        SDL_Scancode   key;
-        RetroPadButton retro;
-    };
-    static const KeyMap MAP[] = {
-        {SDL_SCANCODE_UP, RetroPadButton::up},       {SDL_SCANCODE_DOWN, RetroPadButton::down},
-        {SDL_SCANCODE_LEFT, RetroPadButton::left},   {SDL_SCANCODE_RIGHT, RetroPadButton::right},
-        {SDL_SCANCODE_X, RetroPadButton::a},         {SDL_SCANCODE_Z, RetroPadButton::b},
-        {SDL_SCANCODE_S, RetroPadButton::x},         {SDL_SCANCODE_A, RetroPadButton::y},
-        {SDL_SCANCODE_Q, RetroPadButton::l},         {SDL_SCANCODE_W, RetroPadButton::r},
-        {SDL_SCANCODE_E, RetroPadButton::l2},        {SDL_SCANCODE_R, RetroPadButton::r2},
-        {SDL_SCANCODE_RETURN, RetroPadButton::start}, {SDL_SCANCODE_RSHIFT, RetroPadButton::select},
-    };
-    const bool* keys = SDL_GetKeyboardState(nullptr);
-    for (size_t i = 0; i < sizeof(MAP) / sizeof(MAP[0]); i++)
-    {
-        if (keys[MAP[i].key])
-        {
-            retropad_press(pad, MAP[i].retro);
-        }
+        input_default_keyboard_bindings(&pads->keyboard);
+        pads->keyboard_ready = true;
     }
+    int count = 0;
+    const bool* keys = SDL_GetKeyboardState(&count);
+    pad->buttons = input_keyboard_pad_buttons(&pads->keyboard, keys, static_cast<uint32_t>(count));
 }

@@ -152,7 +152,7 @@ void send_pad(App* app)
         real_gamepad_retropad(&app->input.gamepad, &gamepad);
         retropad_merge(&pad, &gamepad);
         RetroPad keyboard;
-        real_gamepad_keyboard_retropad(ImGui::GetIO().WantTextInput, &keyboard);
+        real_gamepad_keyboard_retropad(&app->input.gamepad, ImGui::GetIO().WantTextInput, &keyboard);
         retropad_merge(&pad, &keyboard);
         if (app->web.active)
         {
