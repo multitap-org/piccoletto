@@ -135,7 +135,9 @@ add_subdirectory(deps/common/retroui)
 # Where builds are copied so they're easy to find and run, like piccolo's
 # (hosts-common's multitap_default_install_dir: Linux
 # $XDG_DATA_HOME/piccoletto, macOS ~/Library/Application Support/piccoletto,
-# Windows %USERPROFILE%/piccoletto; nothing from sanitizer builds). Empty =
+# Windows %USERPROFILE%/piccoletto; nothing from sanitizer builds): the same
+# folder piccoletto keeps its files in (app_files.cpp, frontends-common's
+# app_paths_root; on Windows next to the program). Empty =
 # don't copy. A git worktree doesn't copy unless MULTITAP_COPY_FROM_WORKTREE
 # is on (multitap_install_dir_for_checkout): parallel work would otherwise
 # overwrite the piccoletto being tried. The copy steps use

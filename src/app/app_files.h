@@ -12,6 +12,7 @@ struct App;
 
 struct AppFiles
 {
+    std::string    root;                 // piccoletto's folder ("" = none: nothing is saved)
     std::string    settings_folder;      // settings/ ("" = nothing is saved)
     std::string    settings_path;     // settings/piccoletto.cfg ("" = nothing is saved)
     SettingsFile   settings_file;

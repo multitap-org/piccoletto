@@ -35,9 +35,10 @@ constexpr bool PICCOLETTO_MOBILE = true;
 constexpr bool PICCOLETTO_MOBILE = false;
 #endif
 
-// piccoletto's folder is looked for under $XDG_DATA_HOME / $HOME first
-// (find_files in app_files.cpp). Not on Android: apps may have a HOME that
-// isn't theirs, so only SDL's folder is used there.
+// Where piccoletto's folder was before it followed piccolo's rules: under
+// $XDG_DATA_HOME / $HOME first (old_root in app_files.cpp, which moves the
+// settings once). Not on Android: apps may have a HOME that isn't theirs, so
+// only SDL's folder was used there.
 constexpr bool PICCOLETTO_FOLDER_UNDER_HOME = !PICCOLETTO_MOBILE;
 
 // Full screen on a phone, always: SDL's activity hides the status and

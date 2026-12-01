@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <vector>
 
 #include <SDL3/SDL.h>
 
@@ -24,35 +25,102 @@
 
 // --- The folder -------------------------------------------------------------
 
-// piccoletto's folder, like piccolo's (frontends-common's app_paths.h):
-// $XDG_DATA_HOME/piccoletto or ~/.local/share/piccoletto; where SDL keeps an
-// app's files elsewhere (Android). Its settings/ folder is made here.
+// Where piccoletto kept its folder before it followed piccolo's rules:
+// $XDG_DATA_HOME/piccoletto or ~/.local/share/piccoletto where there is a
+// HOME (not on Android), else SDL's folder for the app. Only asked to move
+// the user's settings once (move_old_settings).
+static bool old_root(std::string* root)
+{
+    if (PICCOLETTO_FOLDER_UNDER_HOME &&
+        app_paths_xdg_root(std::getenv("XDG_DATA_HOME"), std::getenv("HOME"), "piccoletto", root))
+    {
+        return true;
+    }
+    char* pref = SDL_GetPrefPath("multitap", "piccoletto");
+    if (pref == nullptr)
+    {
+        return false;
+    }
+    *root = pref;
+    SDL_free(pref);
+    while (root->size() > 1 && root->back() == '/')
+    {
+        root->pop_back();
+    }
+    return true;
+}
+
+// The one-time move to piccolo's place: when `root`'s settings/ isn't there
+// yet and the old place (old_root) has one, its files are copied (never over a
+// file already there) into settings.moving/, which becomes settings/ only
+// once everything is in: a copy cut halfway is tried again at the next start,
+// never taken for the user's settings. The old folder is left for the user.
+// False if the copy couldn't be done: piccoletto then keeps using the old
+// folder (`*used_root` is set to it). On Linux both places are the same.
+static void move_old_settings(const std::string& root, std::string* used_root)
+{
+    *used_root = root;
+    std::string settings = root + "/settings";
+    if (host_fs_exists(settings.c_str()))
+    {
+        return;
+    }
+    std::string old;
+    if (!old_root(&old) || old == root)
+    {
+        return;
+    }
+    std::string old_settings = old + "/settings";
+    if (!host_fs_is_directory(old_settings.c_str()))
+    {
+        return;
+    }
+    std::vector<HostFsEntry> entries;
+    std::string moving = root + "/settings.moving";
+    bool copied = host_fs_list_directory(old_settings.c_str(), &entries) && host_fs_make_directories(moving.c_str());
+    for (size_t i = 0; copied && i < entries.size(); i++)
+    {
+        std::string from = old_settings + "/" + entries[i].name;
+        std::string to = moving + "/" + entries[i].name;
+        copied = host_fs_copy(from.c_str(), to.c_str());
+    }
+    if (copied)
+    {
+        copied = host_fs_rename(moving.c_str(), settings.c_str());
+    }
+    if (!copied)
+    {
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Can't copy piccoletto's settings from %s to %s: still using the old folder",
+                     old_settings.c_str(), settings.c_str());
+        *used_root = old;
+        return;
+    }
+    SDL_Log("piccoletto's settings copied from %s to %s (the old folder is left as it was)", old_settings.c_str(),
+            settings.c_str());
+}
+
+// piccoletto's folder, with piccolo's rules (frontends-common's
+// app_paths_root): Linux $XDG_DATA_HOME/piccoletto or
+// ~/.local/share/piccoletto, Windows next to the program (portable), macOS
+// Application Support/piccoletto, Android MULTITAP_DATA_DIR/piccoletto when
+// the activity sets it, else the app's private folder. Its settings/ folder is
+// made here, after the one-time move from the old place.
 void find_files(App* app)
 {
     std::string root;
-    bool found = false;
-    if (PICCOLETTO_FOLDER_UNDER_HOME)
+    if (!app_paths_root("piccoletto", &root))
     {
-        // (Android apps may have a HOME that isn't theirs: only SDL's folder there.)
-        found = app_paths_xdg_root(std::getenv("XDG_DATA_HOME"), std::getenv("HOME"), "piccoletto", &root);
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "No folder for piccoletto's settings: nothing will be saved");
+        return;
     }
-    if (!found)
-    {
-        char* pref = SDL_GetPrefPath("multitap", "piccoletto");
-        if (pref == nullptr)
-        {
-            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "No folder for piccoletto's settings: nothing will be saved");
-            return;
-        }
-        root = pref;
-        SDL_free(pref);
-    }
+    move_old_settings(root, &root);
     std::string settings = root + "/settings";
     if (!host_fs_make_directories(settings.c_str()))
     {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Can't create %s: nothing will be saved", settings.c_str());
         return;
     }
+    app->files.root = root;
     app->files.settings_folder = settings;
     app->files.settings_path = settings + "/piccoletto.cfg";
 }
@@ -114,7 +182,7 @@ void find_unreadable_files(App* app)
 
 // LANGUAGE -> the screens' words. Only redone when the setting changes: AUTO
 // asks the system and the .po file is read, which allocates. The user's copy
-// of lang/ is in piccoletto's folder, the parent of settings/.
+// of lang/ is in piccoletto's folder.
 static void apply_language(App* app)
 {
     if (app->settings.language == app->strings_setting)
@@ -123,8 +191,7 @@ static void apply_language(App* app)
     }
     app->strings_setting = app->settings.language;
     AppLanguage language = piccoletto_settings_language(&app->settings);
-    std::string root = app->files.settings_folder.empty() ? std::string() : app->files.settings_folder + "/..";
-    piccoletto_text_load_language(&app->strings, language, root.c_str());
+    piccoletto_text_load_language(&app->strings, language, app->files.root.c_str());
     SDL_Log("Language: %s", app_language_key(language));
 }
 
