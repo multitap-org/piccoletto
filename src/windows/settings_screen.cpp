@@ -190,6 +190,12 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
     y += CONTROL + ROW_GAP;
 
     y = label(ui, x, y, piccoletto_text(strings, Str::settings_paired));
+    if (paired_count == 0)
+    {
+        // piccolo's line, pointing at HOME's "+" (piccolo's points at TOOLS > PAIR...).
+        y += touch_ui_text_wrapped(ui, x + 2.0f, y, column - 2.0f, piccoletto_text(strings, Str::settings_no_paired), palette->text,
+                                   TouchText::normal) + GAP;
+    }
     for (int32_t i = 0; i < paired_count; i++)
     {
         touch_ui_rect(ui, x, y, column, CONTROL + 4.0f, palette->panel_face);

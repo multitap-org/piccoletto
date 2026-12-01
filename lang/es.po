@@ -311,6 +311,10 @@ msgctxt "settings_paired"
 msgid "PAIRED DEVICES"
 msgstr "DISPOSITIVOS VINCULADOS"
 
+msgctxt "settings_no_paired"
+msgid "NO DEVICES PAIRED YET (+ ON HOME)"
+msgstr "TODAVÍA NO HAY DISPOSITIVOS VINCULADOS (+ EN INICIO)"
+
 msgctxt "settings_forget"
 msgid "FORGET"
 msgstr "OLVIDAR"
