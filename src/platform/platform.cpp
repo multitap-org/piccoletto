@@ -120,6 +120,8 @@ bool platform_host_name(char* out, size_t capacity)
         out[0] = '\0';
     }
     out[capacity - 1] = '\0';   // (cut names aren't ended)
+#else
+    (void)capacity;   // Android, the browser: no host name worth showing
 #endif
     return out[0] != '\0';
 }
