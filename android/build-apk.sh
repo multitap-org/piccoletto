@@ -46,6 +46,7 @@ root=$(cd "$here/.." && pwd)
 build="$here/build"
 native="$build/native"
 apk_dir="$build/apk"
+host_build="$build/host"
 
 ANDROID_JAR=${ANDROID_JAR:-/usr/lib/android-sdk/platforms/android-35/android.jar}
 AAPT_ANDROID_JAR=${AAPT_ANDROID_JAR:-/usr/lib/android-sdk/platforms/android-32/android.jar}
@@ -81,6 +82,17 @@ for f in "$ANDROID_JAR" "$AAPT_ANDROID_JAR" "$D8_JAR" "$JAVA_HOME/bin/javac"; do
     fi
 done
 
+echo "== build tools for this machine"
+# piccoletto's build runs multitap_strings_generator (the string IDs, from
+# src/ui/strings.txt); a cross build can't run what it builds, so it's built
+# for this machine first (as piccolo's build-apk.sh). SDL_UNIX_CONSOLE_BUILD:
+# nothing here opens a window, so SDL needn't find X11 / Wayland development
+# packages on the build machine (CI runners).
+cmake -S "$root" -B "$host_build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DMULTITAP_BUILD_TESTS=OFF \
+    -DMULTITAP_PICCOLETTO_DIR= -DSDL_UNIX_CONSOLE_BUILD=ON >/dev/null
+cmake --build "$host_build" --target multitap_strings_generator
+generator=$(find "$host_build" -type f -name multitap_strings_generator | head -n 1)
+
 echo "== native library"
 # piccoletto's own CMakeLists: with ANDROID set (the toolchain) it builds
 # libmain.so instead of the program. WebRTC (deps/libdatachannel) comes with
@@ -90,7 +102,7 @@ echo "== native library"
 cmake -S "$root" -B "$native" -G Ninja -DCMAKE_BUILD_TYPE="$BUILD_TYPE" \
     -DCMAKE_TOOLCHAIN_FILE="$root/deps/common/hosts-common/cmake/android-toolchain.cmake" \
     -DMULTITAP_ANDROID_ABI="$ABI" -DMULTITAP_ANDROID_API="$MIN_API" $gpu_flags \
-    -DMULTITAP_BUILD_TESTS=OFF -DMULTITAP_WARNINGS_AS_ERRORS=ON >/dev/null
+    -DMULTITAP_BUILD_TESTS=OFF -DMULTITAP_WARNINGS_AS_ERRORS=ON -DMULTITAP_STRINGS_GENERATOR="$generator" >/dev/null
 cmake --build "$native" --target piccoletto
 
 # Version: piccoletto's (the build's piccoletto_version.h) as versionName; the
@@ -148,6 +160,10 @@ pack_shaders "$root/deps/piccolo-shaders-legacy" gl
 if [ "$legacy" = 0 ]; then
     pack_shaders "$root/deps/piccolo-shaders" presets
 fi
+# The translations (lang/<code>.po): read straight from the APK (SDL's base
+# path on Android is its assets, and frontends-common's localization reads
+# through SDL's files), as piccolo's: nothing to copy out.
+cp -r "$root/lang" "$apk_dir/assets/"
 # The legacy APK: minSdk 21, no Vulkan requirement (the uses-feature line
 # would hide it from devices without Vulkan), its own name; the overlay
 # (android/res-legacy: the LEGACY banner) and its own package.

@@ -51,11 +51,12 @@ modules:
       # MULTITAP_PICCOLETTO_DIR empty: don't copy the build to ~/.local/share.
       - cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DMULTITAP_PICCOLETTO_DIR= -DMULTITAP_BUILD_TESTS=OFF
       - cmake --build build --target piccoletto
-      # piccoletto reads shaders/ (the presets) and librashader.so next to its
-      # program (SDL_GetBasePath, which follows the symlink in /app/bin);
-      # CMake's POST_BUILD copy leaves the presets in build/shaders.
+      # piccoletto reads lang/ (the translations), shaders/ (the presets) and
+      # librashader.so next to its program (SDL_GetBasePath, which follows the
+      # symlink in /app/bin); CMake's POST_BUILD copy leaves the presets in
+      # build/shaders.
       - install -Dm755 build/piccoletto /app/lib/piccoletto/piccoletto
-      - cp -r build/shaders /app/lib/piccoletto/
+      - cp -r lang build/shaders /app/lib/piccoletto/
       - mkdir -p /app/bin && ln -s ../lib/piccoletto/piccoletto /app/bin/piccoletto
       - install -Dm644 assets/linux/site.multitap.piccoletto.desktop /app/share/applications/site.multitap.piccoletto.desktop
       - install -Dm644 assets/linux/site.multitap.piccoletto.metainfo.xml /app/share/metainfo/site.multitap.piccoletto.metainfo.xml
