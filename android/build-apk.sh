@@ -3,7 +3,10 @@
 # ships aapt2 for x86_64; the development machine is Linux arm64). The same
 # steps as piccolo's android/build-apk.sh.
 #
-#   android/build-apk.sh      debug build -> android/build/piccoletto.apk
+#   android/build-apk.sh      debug build -> android/build/piccoletto.apk: arm64-v8a,
+#       armeabi-v7a (TVs and phones with a 32-bit system) and x86_64
+#       (Chromebooks, emulators) in one APK, Android 9+. PICCOLETTO_ABIS="arm64-v8a"
+#       builds fewer (quicker for a test on one device).
 #   android/build-apk.sh --legacy  -> android/build/piccoletto-legacy.apk: Android 5+
 #       on 32-bit ARM, OpenGL ES 2 only (the SHIELD Portable, Tegra 4), as
 #       piccolo's --legacy. No Vulkan in it (Android 5 has no libvulkan.so):
@@ -54,26 +57,26 @@ D8_JAR=${D8_JAR:-$HOME/Android/r8/r8.jar}
 JAVA_HOME=${JAVA_HOME:-/usr/lib/jvm/java-21-openjdk-arm64}
 BUILD_TYPE=${BUILD_TYPE:-Debug}
 
-# The main APK: arm64, Android 9+ (its libvulkan exports Vulkan 1.1), Vulkan
-# with an OpenGL ES 3 fallback. --legacy: see the top of this file.
+# The main APK: arm64-v8a, armeabi-v7a and x86_64, Android 9+ (its libvulkan
+# exports Vulkan 1.1), Vulkan with an OpenGL ES 3 fallback. --legacy: see the
+# top of this file.
 legacy=0
 if [ "${1:-}" = "--legacy" ]; then
     legacy=1
 fi
 if [ "$legacy" = 1 ]; then
     MIN_API=21
-    ABI=${PICCOLETTO_LEGACY_ABI:-armeabi-v7a}
-    native="$build/native-legacy-$ABI"
+    ABIS=${PICCOLETTO_LEGACY_ABI:-armeabi-v7a}
     apk_dir="$build/apk-legacy"
     apk_name=piccoletto-legacy.apk
     gpu_flags="-DMULTITAP_GPU_VULKAN=OFF -DMULTITAP_GL_ES2=ON"
 else
     MIN_API=28
-    ABI=arm64-v8a
+    ABIS=${PICCOLETTO_ABIS:-arm64-v8a armeabi-v7a x86_64}
     apk_name=piccoletto.apk
     gpu_flags=""
 fi
-echo "piccoletto: $ABI, minSdk $MIN_API${gpu_flags:+ ($gpu_flags)}"
+echo "piccoletto: $ABIS, minSdk $MIN_API${gpu_flags:+ ($gpu_flags)}"
 
 for f in "$ANDROID_JAR" "$AAPT_ANDROID_JAR" "$D8_JAR" "$JAVA_HOME/bin/javac"; do
     if [ ! -e "$f" ]; then
@@ -94,17 +97,25 @@ cmake -S "$root" -B "$host_build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DMULTITAP
 cmake --build "$host_build" --target multitap_strings_generator
 generator=$(find "$host_build" -type f -name multitap_strings_generator | head -n 1)
 
-echo "== native library"
 # piccoletto's own CMakeLists: with ANDROID set (the toolchain) it builds
 # libmain.so instead of the program. WebRTC (deps/libdatachannel) comes with
 # it, its TLS and DTLS from deps/mbedtls: multitap-net turns
 # MULTITAP_NET_RTC_MBEDTLS on for Android by itself (no OpenSSL there).
-# shellcheck disable=SC2086 # $gpu_flags is a list of words without spaces
-cmake -S "$root" -B "$native" -G Ninja -DCMAKE_BUILD_TYPE="$BUILD_TYPE" \
-    -DCMAKE_TOOLCHAIN_FILE="$root/deps/common/hosts-common/cmake/android-toolchain.cmake" \
-    -DMULTITAP_ANDROID_ABI="$ABI" -DMULTITAP_ANDROID_API="$MIN_API" $gpu_flags \
-    -DMULTITAP_BUILD_TESTS=OFF -DMULTITAP_WARNINGS_AS_ERRORS=ON -DMULTITAP_STRINGS_GENERATOR="$generator" >/dev/null
-cmake --build "$native" --target piccoletto
+# One build folder per ABI.
+for ABI in $ABIS; do
+    echo "== native library ($ABI)"
+    if [ "$legacy" = 1 ]; then
+        native="$build/native-legacy-$ABI"
+    else
+        native="$build/native-$ABI"
+    fi
+    # shellcheck disable=SC2086 # $gpu_flags is a list of words without spaces
+    cmake -S "$root" -B "$native" -G Ninja -DCMAKE_BUILD_TYPE="$BUILD_TYPE" \
+        -DCMAKE_TOOLCHAIN_FILE="$root/deps/common/hosts-common/cmake/android-toolchain.cmake" \
+        -DMULTITAP_ANDROID_ABI="$ABI" -DMULTITAP_ANDROID_API="$MIN_API" $gpu_flags \
+        -DMULTITAP_BUILD_TESTS=OFF -DMULTITAP_WARNINGS_AS_ERRORS=ON -DMULTITAP_STRINGS_GENERATOR="$generator" >/dev/null
+    cmake --build "$native" --target piccoletto
+done
 
 # Version: piccoletto's (the build's piccoletto_version.h) as versionName; the
 # number of commits as versionCode, which only grows on one branch (CI checks
@@ -119,7 +130,7 @@ echo "piccoletto $version_name (versionCode $version_code)"
 
 echo "== java"
 rm -rf "$apk_dir"
-mkdir -p "$apk_dir/classes" "$apk_dir/dex" "$apk_dir/lib/$ABI"
+mkdir -p "$apk_dir/classes" "$apk_dir/dex"
 # SDL's Java side straight from the submodule, plus our activity.
 find "$root/deps/SDL/android-project/app/src/main/java" "$here/java" -name '*.java' > "$apk_dir/sources.txt"
 # Java 8 bytecode against android.jar as the boot class path (not the JDK's
@@ -187,16 +198,26 @@ fi
 # --replace-version: the version flags only fill in a missing version otherwise.
 aapt2 link --manifest "$manifest" -I "$AAPT_ANDROID_JAR" -R "$apk_dir/res.zip" -R "$apk_dir/res-backup.zip" $variant_flags --auto-add-overlay \
     -A "$apk_dir/assets" --replace-version --version-name "$version_name" --version-code "$version_code" -o "$apk_dir/unaligned.apk"
-cp "$native/libmain.so" "$apk_dir/lib/$ABI/libmain.so"
-# librashader (android/build-librashader.sh), loaded at run time: without it,
-# no shaders. It's arm64 and Vulkan only: never in the legacy APK.
-libs="lib/$ABI/libmain.so"
-if [ "$legacy" = 0 ] && [ -f "$build/librashader/librashader.so" ]; then
-    cp "$build/librashader/librashader.so" "$apk_dir/lib/$ABI/librashader.so"
-    libs="$libs lib/$ABI/librashader.so"
-elif [ "$legacy" = 0 ]; then
-    echo "note: no android/build/librashader/librashader.so (android/build-librashader.sh): the APK has no shaders"
-fi
+# Each ABI's libraries in lib/<abi>/: Android installs the ones for the
+# device's ABI. librashader (android/build-librashader.sh), loaded at run
+# time: without it, no shaders. It's Vulkan only: never in the legacy APK.
+libs=""
+for ABI in $ABIS; do
+    if [ "$legacy" = 1 ]; then
+        native="$build/native-legacy-$ABI"
+    else
+        native="$build/native-$ABI"
+    fi
+    mkdir -p "$apk_dir/lib/$ABI"
+    cp "$native/libmain.so" "$apk_dir/lib/$ABI/libmain.so"
+    libs="$libs lib/$ABI/libmain.so"
+    if [ "$legacy" = 0 ] && [ -f "$build/librashader/$ABI/librashader.so" ]; then
+        cp "$build/librashader/$ABI/librashader.so" "$apk_dir/lib/$ABI/librashader.so"
+        libs="$libs lib/$ABI/librashader.so"
+    elif [ "$legacy" = 0 ]; then
+        echo "note: no android/build/librashader/$ABI/librashader.so (android/build-librashader.sh): no shaders on $ABI"
+    fi
+done
 # Paths inside the APK are relative to the folder zip runs in.
 (cd "$apk_dir/dex" && zip -q "$apk_dir/unaligned.apk" classes.dex)
 # shellcheck disable=SC2086

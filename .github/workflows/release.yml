@@ -174,7 +174,11 @@ jobs:
           }
           cp "$(one piccoletto.apk)" "release/piccoletto-$version-android-arm64-v8a.apk"
           cp "$(one piccoletto-legacy.apk)" "release/piccoletto-$version-android-armeabi-v7a-legacy.apk"
+          # The main APK keeps its asset name and holds three ABIs: one record
+          # each, as build_target() names them.
           zip_exe_hash android-arm64-v8a "release/piccoletto-$version-android-arm64-v8a.apk" 'lib/arm64-v8a/libmain.so'
+          zip_exe_hash android-armeabi-v7a "release/piccoletto-$version-android-arm64-v8a.apk" 'lib/armeabi-v7a/libmain.so'
+          zip_exe_hash android-x86_64 "release/piccoletto-$version-android-arm64-v8a.apk" 'lib/x86_64/libmain.so'
           zip_exe_hash android-armeabi-v7a-legacy "release/piccoletto-$version-android-armeabi-v7a-legacy.apk" 'lib/*/libmain.so'
 
           if [ "${{ github.ref_type }}" = tag ]; then

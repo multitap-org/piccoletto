@@ -1,10 +1,14 @@
 #!/bin/sh
-# librashader for the APK: deps/librashader's C API built for arm64 Android,
-# Vulkan runtime only, into android/build/librashader/librashader.so (the APK
-# carries it in lib/arm64-v8a; frontends-common's shader_chain loads it at run
-# time). Same toolchain as the rest of the APK: the distro's clang + lld with
+# librashader for the APK: deps/librashader's C API built for each of the
+# main APK's ABIs, Vulkan runtime only, into
+# android/build/librashader/<abi>/librashader.so (the APK carries it in
+# lib/<abi>; frontends-common's shader_chain loads it at run time).
+#
+#   android/build-librashader.sh                 arm64-v8a, armeabi-v7a, x86_64
+#   android/build-librashader.sh arm64-v8a ...   only those Same toolchain as the rest of the APK: the distro's clang + lld with
 # the NDK's sysroot (hosts-common's android-toolchain.cmake does the same for
-# CMake), and rustup's aarch64-linux-android target.
+# CMake), and rustup's Android targets (aarch64-linux-android,
+# armv7-linux-androideabi, x86_64-linux-android).
 #
 # Environment (all optional):
 #   ANDROID_NDK_ROOT     the unpacked NDK (default ~/Android/ndk/android-ndk-r30)
@@ -21,8 +25,6 @@ CARGO=${CARGO:-$HOME/.cargo/bin/cargo}
 MIN_API=${MIN_API:-28}
 
 sysroot="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
-# libunwind (Rust's std links it) sits with clang's runtime in the NDK.
-unwind_dir=$(dirname "$(find "$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/lib/clang" -path '*linux/aarch64/libunwind.a' | head -1)")
 for f in "$sysroot/usr/include/android/api-level.h" "$MULTITAP_LLVM_ROOT/bin/clang" "$CARGO" \
          "$root/deps/librashader/Cargo.toml"; do
     if [ ! -e "$f" ]; then
@@ -33,41 +35,55 @@ done
 
 out="$here/build/librashader"
 mkdir -p "$out"
+# Build output outside the submodule (deps/ stays untouched); one folder for
+# every target.
+export CARGO_TARGET_DIR="$out/target"
+abis=${*:-arm64-v8a armeabi-v7a x86_64}
 
-# cargo calls the linker (and cc-rs the C compiler) by name: small wrappers
-# that are clang for Android with the NDK's sysroot. Our --target goes last:
-# cc-rs passes its own without the API level, and the last one wins.
-cat > "$out/clang-android" <<EOF
+for abi in $abis; do
+    # The ABI's clang target (without the API level), Rust's target and the
+    # folder of clang's runtime in the NDK.
+    case "$abi" in
+        arm64-v8a)   clang_target=aarch64-linux-android; rust_target=aarch64-linux-android; runtime=aarch64 ;;
+        armeabi-v7a) clang_target=armv7a-linux-androideabi; rust_target=armv7-linux-androideabi; runtime=arm ;;
+        x86_64)      clang_target=x86_64-linux-android; rust_target=x86_64-linux-android; runtime=x86_64 ;;
+        *) echo "build-librashader.sh: unknown ABI $abi" >&2; exit 1 ;;
+    esac
+    rust_env=$(echo "$rust_target" | tr '-' '_')
+    # libunwind (Rust's std links it) sits with clang's runtime in the NDK.
+    unwind_dir=$(dirname "$(find "$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/lib/clang" -path "*linux/$runtime/libunwind.a" | head -1)")
+    mkdir -p "$out/$abi"
+
+    # cargo calls the linker (and cc-rs the C compiler) by name: small wrappers
+    # that are clang for Android with the NDK's sysroot. Our --target goes last:
+    # cc-rs passes its own without the API level, and the last one wins.
+    cat > "$out/$abi/clang-android" <<EOF
 #!/bin/sh
 # Linking the library: libc++abi too (the static libc++ needs it; cc-rs only
 # asks for libc++_static), and 16 KB page alignment (Android 15+ devices with
 # 16 KB pages refuse a 4 KB-aligned library; target 35).
 case " \$* " in
-    *" -shared "*) exec "$MULTITAP_LLVM_ROOT/bin/clang" "\$@" --target=aarch64-linux-android$MIN_API --sysroot="$sysroot" -fuse-ld=lld -L"$unwind_dir" -Wl,-z,max-page-size=16384 -lc++abi ;;
+    *" -shared "*) exec "$MULTITAP_LLVM_ROOT/bin/clang" "\$@" --target=$clang_target$MIN_API --sysroot="$sysroot" -fuse-ld=lld -L"$unwind_dir" -Wl,-z,max-page-size=16384 -lc++abi ;;
 esac
-exec "$MULTITAP_LLVM_ROOT/bin/clang" "\$@" --target=aarch64-linux-android$MIN_API --sysroot="$sysroot" -fuse-ld=lld -L"$unwind_dir"
+exec "$MULTITAP_LLVM_ROOT/bin/clang" "\$@" --target=$clang_target$MIN_API --sysroot="$sysroot" -fuse-ld=lld -L"$unwind_dir"
 EOF
-cat > "$out/clang++-android" <<EOF
+    cat > "$out/$abi/clang++-android" <<EOF
 #!/bin/sh
-exec "$MULTITAP_LLVM_ROOT/bin/clang++" "\$@" --target=aarch64-linux-android$MIN_API --sysroot="$sysroot" -fuse-ld=lld
+exec "$MULTITAP_LLVM_ROOT/bin/clang++" "\$@" --target=$clang_target$MIN_API --sysroot="$sysroot" -fuse-ld=lld
 EOF
-chmod +x "$out/clang-android" "$out/clang++-android"
+    chmod +x "$out/$abi/clang-android" "$out/$abi/clang++-android"
 
-export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$out/clang-android"
-export CC_aarch64_linux_android="$out/clang-android"
-export CXX_aarch64_linux_android="$out/clang++-android"
-export AR_aarch64_linux_android="$MULTITAP_LLVM_ROOT/bin/llvm-ar"
-# libc++ linked in (glslang, SPIRV-Cross are C++), so the APK needs no
-# libc++_shared.so next to it.
-export CXXSTDLIB_aarch64_linux_android=c++_static
-# Build output outside the submodule (deps/ stays untouched).
-export CARGO_TARGET_DIR="$out/target"
+    echo "== librashader ($abi Android, Vulkan)"
+    # libc++ linked in (glslang, SPIRV-Cross are C++), so the APK needs no
+    # libc++_shared.so next to it.
+    (cd "$root/deps/librashader" && \
+        env "CARGO_TARGET_$(echo "$rust_env" | tr 'a-z' 'A-Z')_LINKER=$out/$abi/clang-android" \
+            "CC_$rust_env=$out/$abi/clang-android" "CXX_$rust_env=$out/$abi/clang++-android" \
+            "AR_$rust_env=$MULTITAP_LLVM_ROOT/bin/llvm-ar" "CXXSTDLIB_$rust_env=c++_static" \
+        "$CARGO" build --locked -p librashader-capi --profile optimized --target "$rust_target" \
+            --no-default-features --features runtime-vulkan)
 
-echo "== librashader (arm64 Android, Vulkan)"
-cd "$root/deps/librashader"
-"$CARGO" build --locked -p librashader-capi --profile optimized --target aarch64-linux-android \
-    --no-default-features --features runtime-vulkan
-
-cp "$CARGO_TARGET_DIR/aarch64-linux-android/optimized/liblibrashader_capi.so" "$out/librashader.so"
-"$MULTITAP_LLVM_ROOT/bin/llvm-strip" "$out/librashader.so"
-echo "built $out/librashader.so"
+    cp "$CARGO_TARGET_DIR/$rust_target/optimized/liblibrashader_capi.so" "$out/$abi/librashader.so"
+    "$MULTITAP_LLVM_ROOT/bin/llvm-strip" "$out/$abi/librashader.so"
+    echo "built $out/$abi/librashader.so"
+done
