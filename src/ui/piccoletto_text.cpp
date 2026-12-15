@@ -11,8 +11,11 @@
 
 // In RetroUiTheme's order; the console themes are named after the hardware
 // their colors come from.
-static const Str THEME_NAMES[] = {Str::theme_blue,  Str::theme_purple, Str::theme_zsnes,   Str::theme_black,
-                                  Str::theme_gray8, Str::theme_red8,   Str::theme_gray16a, Str::theme_gray16b};
+static const Str THEME_NAMES[] = {Str::theme_blue,          Str::theme_purple,        Str::theme_zsnes,
+                                  Str::theme_black,         Str::theme_gray8,         Str::theme_red8,
+                                  Str::theme_gray16a,       Str::theme_gray16b,       Str::theme_xenon_white,
+                                  Str::theme_acid_black,    Str::theme_dolphin_white, Str::theme_dolphin_black,
+                                  Str::theme_gray32,        Str::theme_monolith_black};
 static_assert(sizeof(THEME_NAMES) / sizeof(THEME_NAMES[0]) == static_cast<size_t>(RetroUiTheme::count),
               "a name for every theme");
 

@@ -375,6 +375,30 @@ msgctxt "theme_gray16b"
 msgid "16-BIT GRAY B"
 msgstr "16-BIT GRIS B"
 
+msgctxt "theme_xenon_white"
+msgid "XENON WHITE"
+msgstr "XENON BLANCO"
+
+msgctxt "theme_acid_black"
+msgid "ACID BLACK"
+msgstr "ÁCIDO NEGRO"
+
+msgctxt "theme_dolphin_white"
+msgid "DOLPHIN WHITE"
+msgstr "DELFÍN BLANCO"
+
+msgctxt "theme_dolphin_black"
+msgid "DOLPHIN BLACK"
+msgstr "DELFÍN NEGRO"
+
+msgctxt "theme_gray32"
+msgid "32-BIT GRAY"
+msgstr "32-BIT GRIS"
+
+msgctxt "theme_monolith_black"
+msgid "MONOLITH BLACK"
+msgstr "MONOLITO NEGRO"
+
 msgctxt "debug_title"
 msgid "DEBUG"
 msgstr "DEPURACIÓN"

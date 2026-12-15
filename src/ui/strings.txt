@@ -121,6 +121,12 @@ theme_gray8 = 8-BIT GRAY
 theme_red8 = 8-BIT RED
 theme_gray16a = 16-BIT GRAY A
 theme_gray16b = 16-BIT GRAY B
+theme_xenon_white = XENON WHITE
+theme_acid_black = ACID BLACK
+theme_dolphin_white = DOLPHIN WHITE
+theme_dolphin_black = DOLPHIN BLACK
+theme_gray32 = 32-BIT GRAY
+theme_monolith_black = MONOLITH BLACK
 
 # DEBUG (the previews' own names stay English: a tool for whoever tests)
 debug_title = DEBUG
