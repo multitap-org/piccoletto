@@ -135,9 +135,11 @@ bool hosts_headless_offered(const Hosts* hosts)
     return hosts->link.linked != HOSTS_GUEST;
 }
 
+// ▶ GBA N, the owner's too (Andrés, 2026-12-16): a guest link never shows
+// it, whatever the host sent (it drops a guest's console start anyway).
 const char* hosts_console_offered(const Hosts* hosts)
 {
-    if (!hosts_streaming(hosts) || hosts->stream.console_offer.number == 0)
+    if (!hosts_streaming(hosts) || hosts->link.linked == HOSTS_GUEST || hosts->stream.console_offer.number == 0)
     {
         return "";
     }

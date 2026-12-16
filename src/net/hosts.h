@@ -402,7 +402,8 @@ void hosts_move_device(Hosts* hosts, const NetDevice* device, int8_t port);
 void hosts_go_headless(Hosts* hosts, bool on);
 // GO HEADLESS is offered: the owner's (a paired host), never a guest's.
 bool hosts_headless_offered(const Hosts* hosts);
-// ▶ GBA N: the console offered (its short name, "" = none), and starting it.
+// ▶ GBA N: the console offered (its short name, "" = none; never on a guest
+// link), and starting it.
 const char* hosts_console_offered(const Hosts* hosts);
 void hosts_start_console(Hosts* hosts);
 // Whether REMOTE PLAY's stream is running now (asked for and connected).
