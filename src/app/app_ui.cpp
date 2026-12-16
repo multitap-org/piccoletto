@@ -21,6 +21,8 @@
 
 #include "gamepad_screen.h"
 #include "home_screen.h"
+#include "hud_view.h"
+#include "input_hold.h"
 #include "hosts.h"
 #include "imgui.h"
 #include "piccoletto_text.h"
@@ -191,6 +193,77 @@ static WatchCard watch_card_state(App* app)
     }
     card.shown = true;
     return card;
+}
+
+// --- GO HEADLESS's card --------------------------------------------------------
+
+constexpr uint64_t HEADLESS_CARD_MS = 8000;
+
+bool headless_card_shown(App* app, uint64_t now_ms)
+{
+    AppScreens* screens = &app->screens;
+    if (app->testing_headless_card)
+    {
+        screens->headless_card_since = screens->headless_card_since != 0 ? screens->headless_card_since : now_ms;
+        return app->screen == Screen::remote_play;   // (the preview stays)
+    }
+    if (!hosts_streaming(&app->hosts))
+    {
+        screens->headless_card_done = false;   // the next stream shows it again
+        screens->headless_card_since = 0;
+        return false;
+    }
+    bool offered = app->screen == Screen::remote_play && hosts_headless_offered(&app->hosts) && !app->hosts.stream.headless_on &&
+                   hosts_game_running(&app->hosts) == 1;
+    if (offered && !screens->headless_card_done)
+    {
+        screens->headless_card_done = true;
+        screens->headless_card_since = now_ms;
+    }
+    if (!offered || screens->headless_card_since == 0 || now_ms - screens->headless_card_since >= HEADLESS_CARD_MS)
+    {
+        screens->headless_card_since = 0;
+        return false;
+    }
+    return true;
+}
+
+// retroui's HUD card, as piccolo's: "[HEADLESS] ONLY YOU SEE THE GAME" /
+// "[START]o GO HEADLESS", the ring filling while START is held.
+static void draw_headless_card(App* app, uint64_t now_ms)
+{
+    if (!headless_card_shown(app, now_ms))
+    {
+        return;
+    }
+    const Localization* strings = &app->strings;
+    HudCard card;
+    std::snprintf(card.chip, sizeof(card.chip), "%s", piccoletto_text(strings, Str::status_headless));
+    std::snprintf(card.title, sizeof(card.title), "%s", piccoletto_text(strings, Str::card_headless_offer));
+    std::snprintf(card.key, sizeof(card.key), "%s", "START");
+    std::snprintf(card.after, sizeof(card.after), "%s", piccoletto_text(strings, Str::quick_go_headless));
+    card.hold = true;
+    const InputHold* hold = &app->input.start_hold;
+    if (hold->since_ms != 0 && !hold->fired && now_ms > hold->since_ms)
+    {
+        float held = static_cast<float>(now_ms - hold->since_ms) / static_cast<float>(INPUT_LONG_PRESS_MS);
+        card.key_fill = held < 1.0f ? held : 1.0f;
+    }
+    card.since_ms = app->screens.headless_card_since;
+    if (!app->testing_headless_card && now_ms - card.since_ms > HEADLESS_CARD_MS - 500)
+    {
+        card.alpha = static_cast<float>(HEADLESS_CARD_MS - (now_ms - card.since_ms)) / 500.0f;   // fading out
+    }
+    HudStack stack;
+    hud_view_clear(&stack);
+    hud_view_add_card(&stack, &card);
+    const ImGuiViewport* screen = ImGui::GetMainViewport();
+    float scale = static_cast<float>(app->ui.scale > 0 ? app->ui.scale : 1);
+    HudArea area;
+    area.right = screen->Size.x / scale;
+    area.top = 0.0f;
+    area.bottom = screen->Size.y / scale * 0.5f;   // the upper half: the pads stay clear
+    hud_view_draw(&stack, &area, app->ui.font, app->ui.scale, now_ms, true);
 }
 
 // Draws it as retroui's touch card; true when OK was tapped.
@@ -410,10 +483,23 @@ void draw_screen(App* app)
                                          selected_allows(app, NET_CAP_STREAM), &app->screens.touch_pad.layouts, &app->screens.touch_pad.editor);
             break;
         case Screen::remote_play:
-            action = remote_play_screen_draw(&app->ui, &app->strings, selected_host(app), hosts_pad_port(&app->hosts), &link,
+        {
+            // The host, and the console we stream when it's a link cable's (HOST · GBA 2).
+            char host[160];
+            const NetStreamConsole* console = &app->hosts.stream.console;
+            if (app->hosts.stream.console_known && !console->short_name.empty())
+            {
+                std::snprintf(host, sizeof(host), "%s · %s", selected_host(app), console->short_name.c_str());
+            }
+            else
+            {
+                std::snprintf(host, sizeof(host), "%s", selected_host(app));
+            }
+            action = remote_play_screen_draw(&app->ui, &app->strings, host, hosts_pad_port(&app->hosts), &link,
                                              selected_allows(app, NET_CAP_STREAM), show_touch, &app->stream.shape, &app->screens.touch_pad.layouts,
                                              &app->screens.touch_pad.editor);
             break;
+        }
         case Screen::debug:
             action = draw_debug(app, &taps.debug_pick);
             break;
@@ -445,6 +531,7 @@ void draw_screen(App* app)
     {
         WatchCard card = watch_card_state(app);
         taps.card_ok = card.shown && draw_watch_card(app, &card);
+        draw_headless_card(app, SDL_GetTicks());
     }
     // A settings file that could not be read, over any screen until OK.
     if (app->files.error_open && !taps.card_ok)
@@ -526,7 +613,7 @@ void draw_screen(App* app)
         input.devices = selected_full_access(app);
         input.touch_toggle = app->screen == Screen::remote_play && gamepad_connected && !watch_only(app);
         input.touch_shown = show_touch;
-        if (app->screen == Screen::remote_play && hosts_streaming(&app->hosts))
+        if (app->screen == Screen::remote_play && hosts_streaming(&app->hosts) && hosts_headless_offered(&app->hosts))
         {
             if (!app->hosts.stream.headless_on)
             {
@@ -535,6 +622,14 @@ void draw_screen(App* app)
             else if (app->hosts.stream.headless_yours)
             {
                 input.headless = HeadlessItem::give_back;
+            }
+        }
+        if (app->screen == Screen::remote_play)
+        {
+            input.start_console = hosts_console_offered(&app->hosts);
+            if (app->testing && app->hosts.stream.console_offer.number != 0)
+            {
+                input.start_console = app->hosts.stream.console_offer.short_name.c_str();   // (DEBUG's example)
             }
         }
         uint32_t pause_causes = 0;

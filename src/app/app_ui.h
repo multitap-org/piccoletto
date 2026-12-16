@@ -28,8 +28,18 @@ struct AppScreens
     TouchPad       touch_pad;         // the pad's layouts, EDIT LAYOUT and touch_layouts.cfg (touch_pad.h)
     uint64_t       guest_ready_at = 0;   // a guest's REMOTE PLAY: when what it may do was last shown
     uint32_t       guest_shown_what = 0xffffffffu;
+    // GO HEADLESS's card (Andrés, 2026-12-16, Q9): once a stream, to the
+    // owner (a paired host), a few seconds; HOLD START takes the game.
+    uint64_t       headless_card_since = 0;   // shown since (0: not now)
+    bool           headless_card_done = false;   // already shown in this stream
+
     Screen         debug_back = Screen::settings;   // where DEBUG's back goes: the screen it was opened from
 };
 
 // The frame
 void draw_screen(App* app);
+
+// GO HEADLESS's card shows now (it starts with the owner's stream, and
+// goes after a few seconds or once headless). While it shows, HOLD START
+// takes the game instead of opening the quick menu.
+bool headless_card_shown(App* app, uint64_t now_ms);

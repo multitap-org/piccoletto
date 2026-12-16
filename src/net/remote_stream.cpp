@@ -113,7 +113,7 @@ void hosts_stream_stats(Hosts* hosts, NetClientStreamStats* stats)
 
 void hosts_go_headless(Hosts* hosts, bool on)
 {
-    if (!hosts_streaming(hosts))
+    if (!hosts_streaming(hosts) || !hosts_headless_offered(hosts))
     {
         return;
     }
@@ -125,6 +125,39 @@ void hosts_go_headless(Hosts* hosts, bool on)
         net_client_send(&hosts->net.client, NetChannel::control, message, size);
         net_client_service_unlock(&hosts->net);
         SDL_Log("Network: %s", on ? "GO HEADLESS asked for" : "giving the game back to the host");
+    }
+}
+
+// GO HEADLESS is the owner's only (Andrés, 2026-12-16, Q12): a paired
+// host, never a guest link's.
+bool hosts_headless_offered(const Hosts* hosts)
+{
+    return hosts->link.linked != HOSTS_GUEST;
+}
+
+const char* hosts_console_offered(const Hosts* hosts)
+{
+    if (!hosts_streaming(hosts) || hosts->stream.console_offer.number == 0)
+    {
+        return "";
+    }
+    return hosts->stream.console_offer.short_name.c_str();
+}
+
+void hosts_start_console(Hosts* hosts)
+{
+    if (hosts_console_offered(hosts)[0] == '\0')
+    {
+        return;
+    }
+    uint8_t message[4];
+    size_t size = net_stream_write_console_start(message, sizeof(message), hosts->stream.console_offer.number);
+    if (size > 0)
+    {
+        net_client_service_lock(&hosts->net);
+        net_client_send(&hosts->net.client, NetChannel::control, message, size);
+        net_client_service_unlock(&hosts->net);
+        SDL_Log("Network: starting console %u on our port", hosts->stream.console_offer.number);
     }
 }
 
@@ -236,6 +269,36 @@ bool remote_stream_message(Hosts* hosts, const NetClientEvent* event)
             }
             hosts->stream.pause_offered = offered;
             hosts->stream.pause_causes = offered ? causes : 0;
+        }
+        return true;
+    }
+    // The console we stream (sent when we start watching one, and on each
+    // change: a PORT MANAGER move, a console starting on our port).
+    if (event->size > 0 && event->data[0] == NET_STREAM_CONSOLE)
+    {
+        NetStreamConsole console;
+        if (net_stream_read_console(event->data, event->size, &console))
+        {
+            bool changed = hosts->stream.console_known && console.number != hosts->stream.console.number;
+            if (changed)
+            {
+                hosts->stream.console_changes++;
+            }
+            SDL_Log("Network: streaming console %u%s%s", console.number, console.short_name.empty() ? "" : ": ",
+                    console.short_name.c_str());
+            hosts->stream.console = console;
+            hosts->stream.console_known = true;
+        }
+        return true;
+    }
+    // ▶ GBA N: the console we may start on our port (0 = none).
+    if (event->size > 0 && event->data[0] == NET_STREAM_CONSOLE_OFFER)
+    {
+        NetStreamConsole offer;
+        if (net_stream_read_console_offer(event->data, event->size, &offer))
+        {
+            SDL_Log("Network: %s", offer.number != 0 ? "the host offers our port's console" : "no console offered");
+            hosts->stream.console_offer = offer;
         }
         return true;
     }

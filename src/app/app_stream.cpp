@@ -13,6 +13,7 @@
 #include "app_shell.h"
 #include "piccoletto_settings.h"
 #include "piccoletto_text.h"
+#include "screen_effect_signal.h"
 #include "shader_presets.h"
 #include "stream_view.h"
 
@@ -101,6 +102,19 @@ void update_stream(App* app)
         stream_view_set_shader(view, &app->shaders.library, &app->shell, app->shaders.path.c_str());
     }
     stream_view_update(view, &app->hosts, &app->shell);
+    // Another console on the host (a PORT MANAGER move): TUNING.
+    uint64_t now_ms = SDL_GetTicks();
+    if (app->hosts.stream.console_changes != app->stream.console_changes)
+    {
+        app->stream.console_changes = app->hosts.stream.console_changes;
+        app->stream.tuning = true;
+        app->stream.tuning_start_ms = now_ms;
+    }
+    view->effect = ScreenEffectParams{};
+    if (app->stream.tuning)
+    {
+        app->stream.tuning = screen_effect_tuning_at(now_ms - app->stream.tuning_start_ms, &view->effect);
+    }
     measure_shader_check(app, view->has_picture);
     // The last second's rates, for the status line.
     double now = static_cast<double>(SDL_GetTicks()) / 1000.0;

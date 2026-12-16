@@ -55,6 +55,7 @@ struct QuickMenuState
     HeadlessItem headless = HeadlessItem::none;   // `host` names the host for giving it back
     bool        pause = false;               // the host offers PAUSE (REMOTE PLAY granted, a game running)
     bool        paused = false;              // ... and a player paused it (it reads RESUME)
+    const char* start_console = nullptr;     // REMOTE PLAY: the host offers our port's console ("GBA 2": ▶ GBA 2)
 };
 
 // Starts it sliding in from the right, its list at the top.

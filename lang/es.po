@@ -539,6 +539,10 @@ msgctxt "card_watching"
 msgid "WATCHING"
 msgstr "VIENDO"
 
+msgctxt "card_headless_offer"
+msgid "ONLY YOU SEE THE GAME"
+msgstr "SOLO TÚ VES EL JUEGO"
+
 msgctxt "card_no_gamepad"
 msgid "THIS HOST GAVE REMOTE PLAY WITHOUT GAMEPAD"
 msgstr "ESTE ANFITRIÓN DIO JUGAR A DISTANCIA SIN GAMEPAD"

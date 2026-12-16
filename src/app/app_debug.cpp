@@ -35,6 +35,8 @@ static const DebugPreview PREVIEWS[] = {
     {"remote_play", "REMOTE PLAY"},
     {"remote_play-watching", "REMOTE PLAY: WATCHING"},
     {"remote_play-menu", "REMOTE PLAY: QUICK MENU"},
+    {"remote_play-headless", "REMOTE PLAY: GO HEADLESS CARD"},
+    {"remote_play-console", "REMOTE PLAY: A LINK CONSOLE (GBA 2, ▶ GBA 3 IN THE QUICK MENU)"},
     {"settings", "SETTINGS"},
     {"settings-themes", "SETTINGS: THEME'S LIST"},
     {"files-unreadable", "SETTINGS COULD NOT BE READ"},
@@ -56,6 +58,13 @@ void debug_preview_clear(App* app)
 {
     app->testing = false;
     app->testing_watch = false;
+    app->testing_headless_card = false;
+    app->screens.headless_card_since = 0;
+    if (app->hosts.link.status != LinkStatus::ready)
+    {
+        app->hosts.stream.console_known = false;   // (the console preview's example)
+        app->hosts.stream.console_offer = NetStreamConsole{0, "", ""};
+    }
     app->pair.example = 0;
     app->screens.settings.theme_list_open = false;
     app->screens.settings.beacon_shown = -1;
@@ -95,6 +104,26 @@ bool debug_preview_setup(App* app, const char* name, Screen* screen, PreviewOver
         // REMOTE PLAY as a host that gave no GAMEPAD shows it (no host needed).
         app->testing = true;
         app->testing_watch = true;
+        *screen = Screen::remote_play;
+        return true;
+    }
+    if (std::strcmp(name, "remote_play-headless") == 0)
+    {
+        // GO HEADLESS's card, as the owner sees it when the stream starts (no host needed).
+        app->testing = true;
+        app->testing_headless_card = true;
+        *screen = Screen::remote_play;
+        return true;
+    }
+    if (std::strcmp(name, "remote_play-console") == 0)
+    {
+        // Streaming a link cable's console: its name after the host's (no host needed).
+        app->testing = true;
+        app->hosts.stream.console_known = true;
+        app->hosts.stream.console.number = 2;
+        app->hosts.stream.console.short_name = "GBA 2";
+        app->hosts.stream.console.full_name = "GAME BOY ADVANCE 2";
+        app->hosts.stream.console_offer = NetStreamConsole{3, "GBA 3", "GAME BOY ADVANCE 3"};   // the quick menu's ▶ GBA 3
         *screen = Screen::remote_play;
         return true;
     }

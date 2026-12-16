@@ -25,6 +25,7 @@ enum class NavRequest
     go_headless,      // REMOTE PLAY: take the game (the host's window hides)
     play_on_host,     // REMOTE PLAY: give it back (the host shows its window again)
     pause,            // GAMEPAD / REMOTE PLAY: the host's PAUSE (REMOTE PLAY granted): pause or resume its game
+    start_console,    // REMOTE PLAY: ▶ GBA N, the link cable console of our port starts on the host
     debug,            // SETTINGS' DEBUG: the previews (from DEBUG: back to SETTINGS)
 };
 

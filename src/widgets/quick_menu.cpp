@@ -43,6 +43,7 @@ const char* nav_request_name(NavRequest action)
         case NavRequest::go_headless: return "GO HEADLESS";
         case NavRequest::play_on_host: return "PLAY ON THE HOST";
         case NavRequest::pause:       return "PAUSE";
+        case NavRequest::start_console: return "START CONSOLE";
         case NavRequest::debug:       return "DEBUG";
         default:                     return "?";
     }
@@ -166,9 +167,16 @@ NavRequest quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const Localizatio
     }
 
     // The rest: two columns in landscape (less to scroll on 195 retro pixels), one in portrait.
-    const char* labels[6] = {};
-    NavRequest actions[6] = {};
+    const char* labels[8] = {};
+    NavRequest actions[8] = {};
     int32_t count = 0;
+    char start_console[80];
+    if (input->start_console != nullptr && input->start_console[0] != '\0')
+    {
+        std::snprintf(start_console, sizeof(start_console), "\xE2\x96\xB6 %s", input->start_console);   // ▶ GBA 2
+        labels[count] = start_console;
+        actions[count++] = NavRequest::start_console;
+    }
     if (input->pause)
     {
         labels[count] = piccoletto_text(strings, input->paused ? Str::quick_resume : Str::quick_pause);

@@ -6,6 +6,7 @@
 
 #include "app_files.h"
 #include "app_hosts.h"
+#include "app_ui.h"
 #include "app_ui_modes.h"
 
 #include <string>
@@ -103,10 +104,21 @@ void update_gamepad_ui(App* app, uint64_t now_ms)
         }
         // Holding START opens the quick menu (START reaches the host
         // meanwhile: the game may pause, which fits a menu opening).
+        // While GO HEADLESS's card shows, it takes the hold instead.
         if (input_hold_update(&app->input.start_hold, real_gamepad_held(pads, SDL_GAMEPAD_BUTTON_START), now_ms, INPUT_LONG_PRESS_MS))
         {
-            SDL_Log("START held: quick menu");
-            open_menu(app);
+            if (headless_card_shown(app, now_ms))
+            {
+                SDL_Log("START held: GO HEADLESS (its card)");
+                hosts_go_headless(&app->hosts, true);
+                app->screens.headless_card_since = 0;
+                app->testing_headless_card = false;
+            }
+            else
+            {
+                SDL_Log("START held: quick menu");
+                open_menu(app);
+            }
         }
         return;
     }

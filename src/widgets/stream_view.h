@@ -22,6 +22,7 @@
 
 #include "net_stream.h"
 #include "shader_library.h"   // ShaderLibrary
+#include "screen_effect_params.h"
 #include "video_output.h"
 #include "video_texture.h"
 
@@ -45,6 +46,7 @@ struct StreamView
     VideoOutput          output;
     const ShaderLibrary* library = nullptr;  // nullptr / not loaded: no shaders on Vulkan (OpenGL ES needs none)
     bool                 drawn = false;      // this frame drew the picture (record it)
+    ScreenEffectParams   effect = {};        // this frame's screen effect (TUNING when the console changes)
 };
 
 // The preset to run (a .slangp path; "" = none). Loads it (waits for the GPU)

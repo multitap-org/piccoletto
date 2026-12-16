@@ -212,6 +212,15 @@ struct HostsStream
     // its action list (sent when connected and whenever it changes).
     bool                   pause_offered = false;
     uint32_t               pause_causes = 0;         // NET_PAUSE_* (net_settings.h): USER is the toggle
+    // The console we stream (stream_console: a link cable console, GBA 2),
+    // once the host named it; `console_changes` counts its changes of
+    // number (the app plays TUNING on each).
+    bool                   console_known = false;
+    NetStreamConsole       console;
+    uint32_t               console_changes = 0;
+    // The console the host lets us start on our port (console_offer: ▶ GBA
+    // N; number 0 = none), sent when it changes.
+    NetStreamConsole       console_offer = {0, "", ""};
 };
 
 // This phone's pad and DEVICES (host_ports.cpp).
@@ -391,6 +400,11 @@ void hosts_move_device(Hosts* hosts, const NetDevice* device, int8_t port);
 // stream running) or give it back. The host answers with its state
 // (headless_on / headless_yours), also when it refused.
 void hosts_go_headless(Hosts* hosts, bool on);
+// GO HEADLESS is offered: the owner's (a paired host), never a guest's.
+bool hosts_headless_offered(const Hosts* hosts);
+// ▶ GBA N: the console offered (its short name, "" = none), and starting it.
+const char* hosts_console_offered(const Hosts* hosts);
+void hosts_start_console(Hosts* hosts);
 // Whether REMOTE PLAY's stream is running now (asked for and connected).
 bool hosts_streaming(const Hosts* hosts);
 

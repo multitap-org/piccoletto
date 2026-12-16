@@ -139,6 +139,9 @@ void hosts_forget_state(Hosts* hosts)
     hosts->stream.headless_on = false;
     hosts->stream.headless_yours = false;
     hosts->stream.has_tuning_result = false;
+    hosts->stream.console_known = false;
+    hosts->stream.console = NetStreamConsole{};
+    hosts->stream.console_offer = NetStreamConsole{0, "", ""};
     hosts->ports.pad_sender = NetRetroPadSender{};
     hosts->ports.pad_port = -1;
     hosts->ports.controllers_known = false;

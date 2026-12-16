@@ -119,6 +119,7 @@ bool stream_view_draw(StreamView* view, const TouchUi* ui, AppShell* shell, floa
         return false;
     }
     // A shader preset when there's one and it can run; else the picture as is.
+    video_output_set_effect(&view->output, &view->effect);
     if (!video_output_prepare(&view->output, shell, &view->texture, &viewport))
     {
         return false;
