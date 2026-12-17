@@ -35,6 +35,9 @@
                   font: 600 17px/1 var(--font-heading); white-space: nowrap; }
   #strip a.home img { width: 22px; height: 22px; }
   #strip a.home span { font: 400 13px/1 var(--font-text); color: var(--muted); }
+  /* DEV and piccoletto's commit (piccolo's web/package.sh fills it in), as piccolo's pages. */
+  #strip .channel { padding: 1px 6px; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 11px; letter-spacing: 0.08em;
+                    white-space: nowrap; }
   #strip .hostchip { display: flex; align-items: center; gap: 6px; padding: 2px 8px; border: 2px solid var(--edge); font-size: 11px;
                      letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   #strip .space { flex: 1; }
@@ -227,6 +230,7 @@
     #strip { gap: 6px; padding: 0 6px; }
     #strip a.home { font-size: 0; gap: 0; }
     #strip a.home span, #strip .space, #strip .hostchip { display: none; }
+    #strip .channel { font-size: 10px; padding: 1px 4px; }
     #strip button { flex: 1 1 0; min-width: 0; padding: 2px 4px; overflow: hidden; text-overflow: ellipsis; }
     #strip .long { display: none; }
     #strip .short { display: inline; }
@@ -235,10 +239,11 @@
   body.app-ui #strip, body.app-ui #cover, body.app-ui #pane, body.app-ui .chip, body.app-ui #menu-open { display: none !important; }
 </style>
 </head>
-<body>
+<body data-channel="@CHANNEL@">
 <div id="app">
   <div id="strip">
     <a class="home" href="../" title="Back to piccolo in the browser"><img src="icon-32.png" alt="">piccolo <span>play / piccoletto</span></a>
+    <span class="channel" id="channel" hidden>DEV @COMMIT@</span>
     <span class="hostchip" id="strip-host" hidden></span>
     <span class="space"></span>
     <button id="pair-open" type="button" title="Pair with a piccolo">Pair</button>

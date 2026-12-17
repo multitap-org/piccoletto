@@ -60,6 +60,11 @@ function piccoletto_page_started() {
 }
 
 function piccoletto_page_start() {
+  // The dev channel says so, with piccoletto's commit (piccolo's
+  // web/package.sh fills both in); a release says nothing.
+  if (document.body.dataset.channel === 'dev') {
+    document.getElementById('channel').hidden = false;
+  }
   multitap_page_start({
     name: 'piccoletto',
     title: 'PICCOLETTO',
