@@ -174,8 +174,10 @@ static float draw_tabs(PairScreen* pair, const TouchUi* ui, const PairScreenStat
 }
 
 // DISCOVER DEVICES as cards, then ENTER A CODE; the picked one outlined.
-// Returns the y under them.
-static float draw_list(PairScreen* pair, const TouchUi* ui, const PairScreenState* view, float x, float y, float width)
+// ENTER A CODE opens the code's entry at once (there is nothing to pick
+// with it): `tap` gets PAIR. Returns the y under them.
+static float draw_list(PairScreen* pair, const TouchUi* ui, const PairScreenState* view, float x, float y, float width,
+                       PairScreenPress* tap)
 {
     const RetroUiPalette* palette = &ui->palette;
     y = label(ui, x, y, piccoletto_text(view->strings, Str::pair_discover), width);
@@ -192,6 +194,10 @@ static float draw_list(PairScreen* pair, const TouchUi* ui, const PairScreenStat
         {
             // A device already paired can't be picked: PAIR greys.
             pair->selected = !enter && view->found_paired[i] ? -1 : i;
+            if (enter)
+            {
+                *tap = PairScreenPress::pair;
+            }
         }
         float text_y = touch_ui_centered_text_y(ui, y, ROW_HEIGHT, TouchText::normal);
         if (enter)
@@ -466,7 +472,7 @@ static void draw_device(PairScreen* pair, const TouchUi* ui, const PairScreenSta
     }
     if (view->step == NetPairStep::list)
     {
-        float end = draw_list(pair, ui, view, at->left_x, at->y, column);
+        float end = draw_list(pair, ui, view, at->left_x, at->y, column, tap);
         draw_error(ui, view, at->landscape ? at->right_x : at->left_x, at->landscape ? at->y : end + 4.0f, column);
         bool picked = pair->selected >= 0 && pair->selected <= view->found_count;
         if (draw_buttons(ui, piccoletto_text(view->strings, Str::pair_button), picked, nullptr, at->right_x, at->bottom, column,
