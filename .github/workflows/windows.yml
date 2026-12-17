@@ -154,6 +154,24 @@ jobs:
             exit 1
           fi
 
+      # A GUI program (no console window on a double click), whose text still
+      # reaches a pipe: --version, --help, and an unknown option's exit 2
+      # (as piccolo's windows.yml).
+      - name: Check GUI subsystem and command line
+        run: |
+          objdump=$(command -v objdump || command -v llvm-objdump)
+          "$objdump" -p dist/piccoletto/piccoletto.exe | grep -i '^Subsystem' | tee subsystem.txt
+          grep -qiE '00000002|GUI' subsystem.txt || { echo "piccoletto.exe isn't a GUI program"; exit 1; }
+          version=$(dist/piccoletto/piccoletto.exe --version | cat)
+          echo "$version"
+          case "$version" in piccoletto\ *) ;; *) echo "--version printed nothing"; exit 1 ;; esac
+          dist/piccoletto/piccoletto.exe --help | grep -q -- '--join LINK' || { echo "--help printed nothing"; exit 1; }
+          set +e
+          dist/piccoletto/piccoletto.exe --no-such-option 2>&1 | cat
+          code=${PIPESTATUS[0]}
+          set -e
+          [ "$code" = 2 ] || { echo "an unknown option exited $code, not 2"; exit 1; }
+
       - uses: actions/upload-artifact@v4
         with:
           name: piccoletto-windows-${{ matrix.arch }}

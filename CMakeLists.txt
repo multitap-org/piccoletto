@@ -286,6 +286,10 @@ if(WIN32)
     configure_file(src/piccoletto.rc.in "${PICCOLETTO_GENERATED}/piccoletto.rc" @ONLY)
     target_sources(piccoletto PRIVATE "${PICCOLETTO_GENERATED}/piccoletto.rc")
     set_source_files_properties("${PICCOLETTO_GENERATED}/piccoletto.rc" PROPERTIES OBJECT_DEPENDS "${PICCOLETTO_ICO}")
+    # A GUI program, as piccolo: a double click opens no console window
+    # (Andrés, 2026-12-17). SDL_main.h gives it its WinMain; from a terminal
+    # its text still shows there (frontends-common's app_console_attach).
+    set_target_properties(piccoletto PROPERTIES WIN32_EXECUTABLE ON)
 endif()
 
 multitap_set_project_flags(piccoletto)

@@ -22,6 +22,7 @@
 #include "app_assets.h"
 #include "app_icon.h"
 #include "app_args.h"
+#include "app_console.h"
 #include "app_links.h"
 #include "app_loop.h"
 #include "app_shell.h"
@@ -398,6 +399,7 @@ int main(int argc, char** argv)
 {
     // The command line first: --help and --version print and leave before
     // anything starts (the browser has none: argc 1, nothing to read).
+    app_console_attach();   // Windows: a GUI program's text to the terminal that started it
     AppOptions options;
     int exit_code = parse_options(argc, argv, &options);
     if (exit_code >= 0)
