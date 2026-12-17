@@ -29,6 +29,7 @@
 #include "hd_font_imgui.h"
 #include "imgui.h"
 #include "imgui_impl_sdl3.h"
+#include "net_http.h"
 #include "piccoletto_text.h"
 #include "piccoletto_version.h"
 #include "pixel_font.h"
@@ -403,6 +404,10 @@ int main(int argc, char** argv)
         return 0;
     }
     app_links_register("piccoletto", "piccoletto");   // Windows: this program opens piccoletto:// links (per user)
+    // HTTP's one setup, on the main thread (curl's isn't thread safe) and
+    // before the network starts: it fetches this build's signed record
+    // (net_device_info), which said "net_http_init wasn't called" without it.
+    net_http_init("piccoletto/" PICCOLETTO_VERSION);
     if (!app_startup(app, &options))
     {
         app_shutdown(app);
