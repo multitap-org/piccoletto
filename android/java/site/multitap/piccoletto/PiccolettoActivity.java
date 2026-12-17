@@ -42,7 +42,7 @@ public class PiccolettoActivity extends SDLActivity {
         }
         // The default DEVICE NAME (hosts-common's platform_host_name, as
         // piccolo's): the name the user gave the device, as the desktop uses
-        // the host name: "<NAME> (piccoletto)".
+        // the host name: "<NAME>".
         nativeSetenv("MULTITAP_DEVICE_NAME", deviceName());
     }
 

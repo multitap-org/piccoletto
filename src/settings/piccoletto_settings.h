@@ -78,7 +78,7 @@ struct SettingsChange
 // multibyte UTF-8 character is never left in half).
 void piccoletto_settings_set_name(PiccolettoSettings* settings, const char* name);
 
-// This device's own name plus " (piccoletto)" (frontends-common's
+// This device's own name, no app suffix (frontends-common's
 // net_device_default_name, at most NET_DEVICE_NAME_TYPED_MAX characters):
 // the host name on the desktop, the device's name on Android (the model if
 // it has none), the browser's name in the browser; else MY PHONE. What a

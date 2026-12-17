@@ -99,18 +99,18 @@ void piccoletto_settings_set_name(PiccolettoSettings* settings, const char* name
 
 void piccoletto_settings_default_name(char* out, size_t size)
 {
-    // As piccolo's (frontends-common): "<HOST NAME> (piccoletto)" from this
-    // device's name when it can be found (Android: the activity passes the
-    // device's name, else the model); in the browser the browser's name the
-    // same way ("FIREFOX (piccoletto)"); else MY PHONE.
+    // As piccolo's (frontends-common): "<HOST NAME>" from this device's name
+    // when it can be found (Android: the activity passes the device's name,
+    // else the model); in the browser the browser's name the same way
+    // ("FIREFOX"); else MY PHONE.
     char browser[32];
-    if (net_device_default_name_here(NetAppKind::piccoletto, out, size))
+    if (net_device_default_name_here(out, size))
     {
         return;
     }
     if (platform_browser_name(browser, sizeof(browser)))
     {
-        net_device_default_name(browser, NetAppKind::piccoletto, out, size);
+        net_device_default_name(browser, out, size);
         if (out[0] != '\0')
         {
             return;

@@ -82,8 +82,8 @@ bool platform_start_link(char* out, size_t capacity);
 void platform_clear_start_link();
 
 // The browser: its name from the user agent (EDGE, OPERA, SAMSUNG INTERNET,
-// FIREFOX, CHROME, SAFARI), for a device name never set ("FIREFOX
-// (piccoletto)" as the desktop's "<HOST NAME> (piccoletto)"). False, and
+// FIREFOX, CHROME, SAFARI), for a device name never set ("FIREFOX" as the
+// desktop's "<HOST NAME>"). False, and
 // `out` "", elsewhere or when the browser isn't one of those.
 bool platform_browser_name(char* out, size_t capacity);
 

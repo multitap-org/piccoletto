@@ -46,14 +46,14 @@ int main()
     // The default name and the host name are the libraries' now (their own
     // tests: frontends-common's frontend_net_device_info for the cut, the
     // capitals and the first label, hosts-common's host_name_test for the
-    // machine's name). What stays piccoletto's: its suffix, and a file that
-    // never named the phone starts with this machine's name or MY PHONE.
+    // machine's name). What stays piccoletto's: a file that never named the
+    // phone starts with this machine's name or MY PHONE.
     char name[32];
-    net_device_default_name("kitchen", NetAppKind::piccoletto, name, sizeof(name));
-    check(std::strcmp(name, "KITCHEN (piccoletto)") == 0, "default: host name, capitals, piccoletto's suffix");
+    net_device_default_name("kitchen", name, sizeof(name));
+    check(std::strcmp(name, "KITCHEN") == 0, "default: host name, capitals, no app suffix");
     {
         char here[PHONE_NAME_SIZE];
-        bool found = net_device_default_name_here(NetAppKind::piccoletto, here, sizeof(here));
+        bool found = net_device_default_name_here(here, sizeof(here));
         PiccolettoSettings unnamed;
         SettingsFile empty;
         piccoletto_settings_load(&unnamed, &empty);
