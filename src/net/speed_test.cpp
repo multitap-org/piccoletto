@@ -41,6 +41,15 @@ static void speed_end(Hosts* hosts, bool complete, bool counts)
         return;
     }
     host->measured = host->measured || counts;
+    // A direction that got nothing through (its first rate lost too much,
+    // or its report never came) leaves the test half done: no data either,
+    // never "0.0 MBPS" beside the other direction's speed.
+    if (complete && (speed->down_kbps == 0 || speed->up_kbps == 0))
+    {
+        SDL_Log("Network: the speed test to %s measured only one direction (%.1f down, %.1f up)", host->name.c_str(),
+                speed->down_kbps / 1000.0, speed->up_kbps / 1000.0);
+        complete = false;
+    }
     if (complete)
     {
         host->down_kbps = speed->down_kbps;
