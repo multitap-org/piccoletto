@@ -28,6 +28,7 @@ const PICCOLETTO_PACING = ['Latency', 'Balanced', 'Smooth'];
 
 const piccoletto_shell = {
   state: null,          // the app's, last read
+  colors: '',           // the theme colors last put on the page (JSON)
   text: '',             // its JSON (redrawn only when it changes)
   active: false,        // the app has its web shell on (else ?ui=app: the page steps aside)
   pane_open: false,
@@ -198,6 +199,23 @@ function piccoletto_host_where(host) {
 
 // --- drawing the page ------------------------------------------------------------
 
+// The picked theme's colors over site.css's (the state's settings.colors, by
+// site.css's variable names), so the page wears the theme the app draws with.
+function piccoletto_apply_colors(colors) {
+  if (colors === undefined || piccoletto_shell.colors === JSON.stringify(colors)) {
+    return;
+  }
+  piccoletto_shell.colors = JSON.stringify(colors);
+  const root = document.documentElement.style;
+  for (const name in colors) {
+    root.setProperty('--' + name, colors[name]);
+  }
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta !== null) {
+    meta.setAttribute('content', colors.band);
+  }
+}
+
 function piccoletto_render() {
   const s = piccoletto_shell.state;
   const modes = s.screen === 'gamepad' || s.screen === 'remote_play';
@@ -212,6 +230,7 @@ function piccoletto_render() {
     piccoletto_shell.pane_open = true;
     piccoletto_shell.pane_page = 'pair';
   }
+  piccoletto_apply_colors(s.settings.colors);
   piccoletto_render_strip(s);
   piccoletto_render_cover(s);
   piccoletto_render_picture(s);

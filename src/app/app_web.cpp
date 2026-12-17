@@ -404,6 +404,32 @@ void publish_web_state(App* app)
         web_shell_close(web, '}');
     }
     web_shell_close(web, ']');
+    // The picked theme's colors, as the page's CSS variables (site.css's
+    // names), so the page's own screens wear the theme the app draws with.
+    RetroUiPalette palette = piccoletto_theme_palette(settings);
+    struct CssColor
+    {
+        const char* name;
+        uint32_t    argb;
+    };
+    const CssColor CSS_COLORS[] = {
+        {"bg", palette.background},         {"band", palette.panel_face},
+        {"card", palette.panel_face},       {"card-on-band", palette.background},
+        {"text", palette.text},             {"muted", palette.text_disabled},
+        {"shadow", palette.panel_dark},     {"edge", palette.button_light},
+        {"grid", palette.field_face},       {"accent", palette.highlight},
+        {"on-accent", palette.text_highlight}, {"heading-accent", palette.highlight},
+        {"link", palette.section},          {"good", palette.check},
+        {"code-bg", palette.field_face},
+    };
+    web_shell_open(web, "colors", '{');
+    for (const CssColor& color : CSS_COLORS)
+    {
+        char hex[8];
+        std::snprintf(hex, sizeof(hex), "#%06X", static_cast<unsigned>(color.argb & 0xFFFFFFu));
+        web_shell_string(web, color.name, hex);
+    }
+    web_shell_close(web, '}');
     web_shell_bool(web, "vibrate", settings->vibrate);
     web_shell_int(web, "pacing", static_cast<int32_t>(settings->pacing));
     web_shell_int(web, "shader", settings->shader);
