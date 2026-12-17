@@ -224,7 +224,7 @@ static void update_locked(Hosts* hosts, double now)
     }
     host_link_update(hosts, now);
     speed_test_update(hosts);
-    paired_link_update(hosts, now);
+    paired_link_update(hosts);
 }
 
 void hosts_update(Hosts* hosts, double now)
