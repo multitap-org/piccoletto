@@ -79,6 +79,16 @@ static uint32_t modes_silent_ms(App* app, uint64_t now_ms)
     return hosts_pad_link(&app->hosts).silent_ms;
 }
 
+// Whether the modes' connection is there to hold (DEBUG's preview: always).
+static bool modes_connected(App* app)
+{
+    if (app->screen != Screen::gamepad && app->screen != Screen::remote_play)
+    {
+        return false;
+    }
+    return app->testing_silent_since != 0 || hosts_pad_link(&app->hosts).state == LinkShown::ready;
+}
+
 // REMOTE PLAY: the newest picture uploaded; the stream's shape, or why
 // there's no picture. GAMEPAD and REMOTE PLAY: CONNECTING held while the
 // host is silent.
@@ -88,7 +98,7 @@ void update_stream(App* app)
     stream->view = &app->stream.view;
     stream->shell = &app->shell;
     apply_pacing(app);
-    held_connecting_update(&app->stream.held, modes_silent_ms(app, SDL_GetTicks()), SDL_GetTicks());
+    held_connecting_update(&app->stream.held, modes_silent_ms(app, SDL_GetTicks()), modes_connected(app), SDL_GetTicks());
     if (app->screen != Screen::remote_play)
     {
         if (app->shaders.check.state == ShaderCheckState::asking)

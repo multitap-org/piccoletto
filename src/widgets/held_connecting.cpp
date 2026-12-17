@@ -18,10 +18,15 @@ constexpr float    DIM = 0.45f;          // the pad dimmed behind it, at full no
 constexpr uint32_t WHITE = 0xFFFFFFFFu;
 constexpr uint32_t BLACK = 0xFF000000u;
 
-void held_connecting_update(HeldConnecting* held, uint32_t silent_ms, uint64_t now_ms)
+void held_connecting_update(HeldConnecting* held, uint32_t silent_ms, bool connected, uint64_t now_ms)
 {
     held->params = ScreenEffectParams{};
     held->caption = ScreenEffectCaption{};
+    if (!connected)
+    {
+        *held = HeldConnecting{};
+        return;
+    }
     if (silent_ms >= NET_SESSION_SILENT_MS)
     {
         held->held = true;

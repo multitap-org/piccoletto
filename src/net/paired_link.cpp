@@ -152,7 +152,14 @@ void paired_link_update(Hosts* hosts)
     bool feature = hosts->link.status == LinkStatus::ready && linked >= 0 &&
                    linked < static_cast<int32_t>(hosts->known.list.size());
     bool feature_lan = feature && !hosts->net.client.via_beacon && !hosts->net.client.via_signal;
+    // Silent from NET_SESSION_SILENT_MS (heard again at the next datagram of
+    // any kind: multitap-net counts from it, so a ping's answer ends it and
+    // a lossy path doesn't flicker on acks alone). RECONNECTING through it
+    // lasts NET_LINK_RECONNECTING_SECONDS, as a link's does; then OFFLINE
+    // while the session holds on.
+    constexpr uint32_t RECONNECTING_MS = static_cast<uint32_t>(NET_LINK_RECONNECTING_SECONDS * 1000.0);
     bool feature_silent = feature && hosts->link.silent_ms >= NET_SESSION_SILENT_MS;
+    bool feature_lost = feature_silent && hosts->link.silent_ms >= NET_SESSION_SILENT_MS + RECONNECTING_MS;
     // Every paired host with a LAN address (the last one it was reached at,
     // or where discovery found it now); in a browser every paired host,
     // through its beacon.
@@ -185,7 +192,7 @@ void paired_link_update(Hosts* hosts)
         // silent while its link on the LAN is fine, and the other way round.
         bool same_way = (modes && feature_lan) || !hosts->lan;
         bool reconnecting = !up && (net_paired_links_reconnecting(&hosts->paired.links, host->key) ||
-                                    (modes && same_way && feature_silent));
+                                    (modes && same_way && feature_silent && !feature_lost));
         if (!hosts->lan)
         {
             // A browser: everything is through the beacon (REMOTE, never ONLINE).

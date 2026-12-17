@@ -33,8 +33,11 @@ struct HeldConnecting
 };
 
 // Each frame, from how long the session has been silent (PadLink's
-// silent_ms; 0 = it's heard).
-void held_connecting_update(HeldConnecting* held, uint32_t silent_ms, uint64_t now_ms);
+// silent_ms; 0 = it's heard) and whether it's still there (`connected`: in
+// a mode, the connection ready). A hold that ends without it (closed at
+// NET_SESSION_HOLD_MS, or the mode left) just stops: CONNECTING's release
+// is only for a session heard again.
+void held_connecting_update(HeldConnecting* held, uint32_t silent_ms, bool connected, uint64_t now_ms);
 
 // Whether anything shows this frame (held, or its end playing).
 bool held_connecting_shown(const HeldConnecting* held);
