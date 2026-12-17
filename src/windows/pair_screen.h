@@ -7,10 +7,12 @@
 //
 // PAIR A DEVICE
 //   1. list: DISCOVER DEVICES (those offering something the phone uses) as
-//      cards, then ENTER A CODE (a device elsewhere shows one); PAIR.
+//      cards, then ENTER A CODE (a device elsewhere shows one: picking it
+//      opens the typing at once); PAIR for a device picked.
 //   2. typing: TYPE THE CODE SHOWN ON <NAME> (on this network the device has
 //      popped it up; WAITING FOR <NAME> until it has), nine boxes and a
-//      number pad; PAIR, CANCEL.
+//      number pad (the keyboard's digits, Backspace and Enter work too);
+//      PAIR, CANCEL.
 //   3. done: the device, PERMISSIONS GRANTED ON <NAME>; DONE goes home.
 // GENERATE PAIRING CODE (across the internet: a piccolo types it in its
 // ENTER A CODE)

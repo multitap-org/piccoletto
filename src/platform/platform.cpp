@@ -124,3 +124,24 @@ void platform_clear_start_link()
     emscripten_run_script("history.replaceState(null, '', location.pathname + location.search)");
 #endif
 }
+
+bool platform_browser_name(char* out, size_t capacity)
+{
+    out[0] = '\0';
+#if defined(SDL_PLATFORM_EMSCRIPTEN)
+    // The order matters: Edge and Opera say Chrome too, Chrome says Safari.
+    const char* name = emscripten_run_script_string(
+        "(function(u){return /Edg(e|A|iOS)?\\//.test(u)?'EDGE':/OPR\\/|Opera/.test(u)?'OPERA':"
+        "/SamsungBrowser/.test(u)?'SAMSUNG INTERNET':/Firefox\\/|FxiOS/.test(u)?'FIREFOX':"
+        "/Chrome\\/|CriOS/.test(u)?'CHROME':/Safari\\//.test(u)?'SAFARI':'';})(navigator.userAgent)");
+    if (name == nullptr || name[0] == '\0')
+    {
+        return false;
+    }
+    std::snprintf(out, capacity, "%s", name);
+    return true;
+#else
+    (void)capacity;
+    return false;
+#endif
+}

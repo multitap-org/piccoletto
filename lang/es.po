@@ -43,9 +43,9 @@ msgctxt "home_online"
 msgid "ONLINE"
 msgstr "EN LÍNEA"
 
-msgctxt "home_internet"
-msgid "INTERNET"
-msgstr "INTERNET"
+msgctxt "home_remote"
+msgid "REMOTE"
+msgstr "REMOTO"
 
 msgctxt "home_offline"
 msgid "OFFLINE"
@@ -554,6 +554,10 @@ msgstr "TRANSMISIÓN TERMINADA"
 msgctxt "card_session_full"
 msgid "SESSION FULL"
 msgstr "SESIÓN LLENA"
+
+msgctxt "card_removed"
+msgid "REMOVED"
+msgstr "FUERA DE LA SESIÓN"
 
 msgctxt "card_couldnt_join"
 msgid "COULDN'T JOIN"

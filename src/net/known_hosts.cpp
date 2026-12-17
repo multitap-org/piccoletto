@@ -35,6 +35,13 @@ static void read_info(const Hosts* hosts, const NetTrustedDevice* device, KnownH
     const char* up = settings_file_get(&hosts->known.info, section.c_str(), "up_kbps");
     host->down_kbps = down != nullptr ? static_cast<uint32_t>(std::strtoul(down, nullptr, 10)) : 0;
     host->up_kbps = up != nullptr ? static_cast<uint32_t>(std::strtoul(up, nullptr, 10)) : 0;
+    // A half test (one direction measured nothing; older builds saved it)
+    // is no data: HOME shows no speed line, never "0.0 MBPS".
+    if (host->down_kbps == 0 || host->up_kbps == 0)
+    {
+        host->down_kbps = 0;
+        host->up_kbps = 0;
+    }
 }
 
 // hosts.cfg, unless it was there and could not be read (its hosts' addresses

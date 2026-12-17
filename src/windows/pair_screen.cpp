@@ -9,6 +9,7 @@
 
 #include <SDL3/SDL_timer.h>
 
+#include "imgui.h"
 #include "piccoletto_text.h"
 #include "pixel_font_imgui.h"
 #include "touch_header.h"
@@ -173,8 +174,10 @@ static float draw_tabs(PairScreen* pair, const TouchUi* ui, const PairScreenStat
 }
 
 // DISCOVER DEVICES as cards, then ENTER A CODE; the picked one outlined.
-// Returns the y under them.
-static float draw_list(PairScreen* pair, const TouchUi* ui, const PairScreenState* view, float x, float y, float width)
+// ENTER A CODE opens the code's entry at once (there is nothing to pick
+// with it): `tap` gets PAIR. Returns the y under them.
+static float draw_list(PairScreen* pair, const TouchUi* ui, const PairScreenState* view, float x, float y, float width,
+                       PairScreenPress* tap)
 {
     const RetroUiPalette* palette = &ui->palette;
     y = label(ui, x, y, piccoletto_text(view->strings, Str::pair_discover), width);
@@ -191,6 +194,10 @@ static float draw_list(PairScreen* pair, const TouchUi* ui, const PairScreenStat
         {
             // A device already paired can't be picked: PAIR greys.
             pair->selected = !enter && view->found_paired[i] ? -1 : i;
+            if (enter)
+            {
+                *tap = PairScreenPress::pair;
+            }
         }
         float text_y = touch_ui_centered_text_y(ui, y, ROW_HEIGHT, TouchText::normal);
         if (enter)
@@ -279,6 +286,34 @@ static float draw_keypad(PairScreen* pair, const TouchUi* ui, bool active, float
         }
     }
     return y + 3.0f * key_height + 2.0f * GAP;
+}
+
+// The physical keyboard types the code too (the number row and the keypad's
+// digits; Backspace takes the last one off). Returns true when Enter was
+// pressed: PAIR, if the code can be sent.
+static bool type_from_keyboard(PairScreen* pair, bool active)
+{
+    if (!active)
+    {
+        return false;
+    }
+    for (int32_t i = 0; i < 10; i++)
+    {
+        ImGuiKey row = static_cast<ImGuiKey>(ImGuiKey_0 + i);
+        ImGuiKey keypad = static_cast<ImGuiKey>(ImGuiKey_Keypad0 + i);
+        size_t typed = std::strlen(pair->typed);
+        if ((ImGui::IsKeyPressed(row) || ImGui::IsKeyPressed(keypad)) && typed < NET_PAIR_CODE_DIGITS)
+        {
+            pair->typed[typed] = static_cast<char>('0' + i);
+            pair->typed[typed + 1] = '\0';
+        }
+    }
+    size_t typed = std::strlen(pair->typed);
+    if (ImGui::IsKeyPressed(ImGuiKey_Backspace) && typed > 0)
+    {
+        pair->typed[typed - 1] = '\0';
+    }
+    return ImGui::IsKeyPressed(ImGuiKey_Enter, false) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false);
 }
 
 // The four lamps, one lit at a time (1 2 3 4 3 2 1 ...), then `text`
@@ -437,7 +472,7 @@ static void draw_device(PairScreen* pair, const TouchUi* ui, const PairScreenSta
     }
     if (view->step == NetPairStep::list)
     {
-        float end = draw_list(pair, ui, view, at->left_x, at->y, column);
+        float end = draw_list(pair, ui, view, at->left_x, at->y, column, tap);
         draw_error(ui, view, at->landscape ? at->right_x : at->left_x, at->landscape ? at->y : end + 4.0f, column);
         bool picked = pair->selected >= 0 && pair->selected <= view->found_count;
         if (draw_buttons(ui, piccoletto_text(view->strings, Str::pair_button), picked, nullptr, at->right_x, at->bottom, column,
@@ -473,10 +508,11 @@ static void draw_device(PairScreen* pair, const TouchUi* ui, const PairScreenSta
     {
         draw_waiting_for(ui, view->strings, at->right_x, pad_y + 8.0f, view->host_name, column);
     }
+    bool enter = type_from_keyboard(pair, active);
     bool complete = net_pair_code_valid(pair->typed) && view->code_ready && !view->checking;
     int32_t tapped = draw_buttons(ui, piccoletto_text(view->strings, Str::pair_button), complete,
                                   piccoletto_text(view->strings, Str::common_cancel), at->right_x, at->bottom, column, at->landscape);
-    if (tapped == 1)
+    if (tapped == 1 || (enter && complete))
     {
         *tap = PairScreenPress::submit;
     }

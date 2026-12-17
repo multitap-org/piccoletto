@@ -16,6 +16,7 @@
 #include "net_device_info.h"
 #include "net_trust.h"
 #include "piccoletto_version.h"
+#include "stream_view.h"
 
 // --- The selected host ------------------------------------------------------
 
@@ -176,6 +177,16 @@ void hosts_follow(App* app)
         SDL_Log("Network: lost %s (%s): HOME", selected_host(app),
                 net_client_refusal_english(app->hosts.link.refusal));
         go_to(app, Screen::home);
+    }
+    // A guest whose visit ended (kicked, the host ended it, the connection
+    // went) stays on REMOTE PLAY with the card that says why until OK: the
+    // last picture goes, so the page shows the card too (it shows it only
+    // where no picture is).
+    if (app->screen == Screen::remote_play && guest_mode(app) && app->hosts.link.status == LinkStatus::failed &&
+        app->stream.view.has_picture && !app->testing)
+    {
+        SDL_Log("Network: the guest visit ended (%s)", net_client_refusal_english(app->hosts.link.refusal));
+        stream_view_clear(&app->stream.view);
     }
     if (app->screen == Screen::remote_play && !selected_allows(app, NET_CAP_STREAM) && !app->testing)
     {

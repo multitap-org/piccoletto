@@ -145,7 +145,7 @@ function piccoletto_host_where(host) {
   if (host.online) {
     return 'On the LAN';
   }
-  return host.internet ? 'Internet' : 'Offline';
+  return host.internet ? 'Remote' : 'Offline';
 }
 
 // --- drawing the page ------------------------------------------------------------
@@ -275,11 +275,14 @@ function piccoletto_render_picture(s) {
     chip.innerHTML = text;
   }
   let reason = '';
-  if (streaming && !s.link.picture) {
+  // (A guest's failure shows over a picture too: the app clears it then, but not at once.)
+  if (streaming && (!s.link.picture || (s.guest.on && s.link.state === 'failed'))) {
     if (s.guest.on && s.link.state === 'connecting') {
       reason = 'Joining ' + piccoletto_wait_lights();
     } else if (s.guest.on && s.link.state === 'failed') {
-      reason = piccoletto_esc(s.link.refusal || 'Couldn\'t join') + '<br><br><button class="btn" data-act="home">OK</button>';
+      // KICK at the host: Removed and why; OK goes home, as the session's end.
+      reason = (s.guest.kicked ? '<b>Removed</b><br>' : '') + piccoletto_esc(s.link.refusal || 'Couldn\'t join') +
+               '<br><br><button class="btn" data-act="home">OK</button>';
     } else {
       reason = piccoletto_esc(s.link.status || '');
     }
@@ -775,6 +778,17 @@ function piccoletto_shell_start() {
       const target = event.target;
       if (target !== null && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
         event.stopPropagation();
+        // Enter in the code's field is PAIR (as the app's own screen).
+        if (type === 'keydown' && event.key === 'Enter' && target.id === 'pair-code') {
+          const pair = document.querySelector('[data-act="pair_enter"]');
+          if (pair !== null && !pair.disabled) {
+            piccoletto_act('pair_enter');
+          }
+        }
+        // ... and in the name's field, SAVE.
+        if (type === 'keydown' && event.key === 'Enter' && target.id === 'name-field') {
+          piccoletto_act('name');
+        }
       }
     });
   }

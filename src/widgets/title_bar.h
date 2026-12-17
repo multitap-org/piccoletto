@@ -6,6 +6,7 @@
 // PLAY: the port's LEDs and the ping. (The pads have no title bar: the quick
 // menu's arrow is theirs, quick_menu.h.)
 
+#include <cstddef>
 #include <cstdint>
 
 #include "localization.h"
@@ -30,9 +31,15 @@ float title_bar_port_leds(const TouchUi* ui, float x, float y, int32_t port);
 // The ping as three bars (Andrés): under 16 ms three green, under 48 ms two
 // yellow, else one red; all dim while connecting or offline. Then the ms
 // and the packet loss ("20 MS 0%"), "…" while connecting or OFFLINE.
+// REMOTE PLAY adds the stream's part ("60 FPS 11.9 MBPS · DELAY 7") unless
+// `with_stream` is false (portrait's second line, title_bar_stream_text).
 // Returns the width.
-float title_bar_ping(const TouchUi* ui, const Localization* strings, float x, float y, const PadLink* link, uint32_t text_argb);
-float title_bar_ping_width(const TouchUi* ui, const Localization* strings, const PadLink* link);
+float title_bar_ping(const TouchUi* ui, const Localization* strings, float x, float y, const PadLink* link, bool with_stream,
+                     uint32_t text_argb);
+float title_bar_ping_width(const TouchUi* ui, const Localization* strings, const PadLink* link, bool with_stream);
+
+// Only the stream's part of the ping's text ("" when not streaming).
+void title_bar_stream_text(const Localization* strings, const PadLink* link, char* out, size_t capacity);
 
 // The pads' status in the screen's bottom left corner: the port LEDs and the ping.
 void title_bar_pad_status(const TouchUi* ui, const Localization* strings, int32_t port, const PadLink* link, uint32_t text_argb);

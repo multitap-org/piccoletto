@@ -8,6 +8,7 @@
 
 #include "piccoletto_text.h"
 #include "pixel_font_imgui.h"
+#include "port_indicators.h"
 #include "quick_menu.h"
 #include "stream_view.h"
 #include "title_bar.h"
@@ -15,6 +16,32 @@
 
 // The line under the picture in portrait (the port LEDs, the host, the latency), retro pixels.
 constexpr float STATUS_HEIGHT = 12.0f;
+constexpr float STATUS_LINE_GAP = 3.0f;   // between its two lines, when it takes two
+constexpr float STATUS_LEDS_WIDTH = static_cast<float>(TITLE_BAR_PORTS) * PORT_LED_SIZE +
+                                    static_cast<float>(TITLE_BAR_PORTS - 1) * PORT_LED_GAP;
+
+// Whether the status line needs two lines (a narrow portrait screen): the
+// LEDs, the host and the ping don't fit on one. Measured with the widest
+// numbers the fields take, not this second's, so the line (and the pad
+// under it) doesn't jump as they change.
+static bool status_two_lines(const TouchUi* ui, const Localization* strings, const char* host, const PadLink* link, float width)
+{
+    if (link->state != LinkShown::ready || !link->streaming)
+    {
+        return false;
+    }
+    PadLink widest = *link;
+    widest.ping_ms = 999;
+    widest.loss = 1.0f;
+    widest.fps = 999;
+    widest.kbps = 99900;
+    widest.delay_ms = link->delay_ms >= 0 ? 99 : -1;
+    widest.lost = 0;
+    widest.audio_gaps = 0;
+    float needed = 4.0f + STATUS_LEDS_WIDTH + 6.0f + touch_ui_text_width(ui, host, TouchText::normal) + 12.0f +
+                   title_bar_ping_width(ui, strings, &widest, true) + 4.0f;
+    return needed > width;
+}
 
 // The picture's place: the stream's size and aspect until there's video.
 static void draw_picture(const TouchUi* ui, const Localization* strings, const RemoteStream* stream, float x, float y, float width,
@@ -97,12 +124,15 @@ NavRequest remote_play_screen_draw(const TouchUi* ui, const Localization* string
     // Landscape over the picture; upright under it if it fits (with the
     // status line between), else over a tall picture (the DS): retroui
     // decides, the same as piccolo's on-screen pad.
-    PadPlacement placement = pad_layouts_place(layouts, width, height, stream->aspect, STATUS_HEIGHT);
+    bool two_lines = status_two_lines(ui, strings, host, link, width);
+    float line_height = touch_ui_text_height(ui, TouchText::normal);
+    float status_height = two_lines ? STATUS_HEIGHT + line_height + STATUS_LINE_GAP : STATUS_HEIGHT;
+    PadPlacement placement = pad_layouts_place(layouts, width, height, stream->aspect, status_height);
     PadLayout* layout = pad_layouts_get(layouts, placement.id);
     if (placement.below)
     {
         float ph = placement.picture_height;
-        float pad_top = ph + STATUS_HEIGHT;
+        float pad_top = ph + status_height;
         if (show_touch || editor->active)
         {
             // The space the picture leaves empty: the pad's background (BACKGROUND OPACITY).
@@ -117,9 +147,17 @@ NavRequest remote_play_screen_draw(const TouchUi* ui, const Localization* string
         float status_y = ph + 2.0f;
         float leds = title_bar_port_leds(ui, 4.0f, status_y, port);
         touch_ui_text(ui, 4.0f + leds + 6.0f, status_y, host, palette->text_disabled, TouchText::normal);
-        // The ping at the right.
-        float ping_width = title_bar_ping_width(ui, strings, link);
-        title_bar_ping(ui, strings, width - 4.0f - ping_width, status_y, link, palette->text_disabled);
+        // The ping at the right; on a narrow screen the stream's part
+        // (FPS, MBPS, DELAY...) goes to a second line.
+        float ping_width = title_bar_ping_width(ui, strings, link, !two_lines);
+        title_bar_ping(ui, strings, width - 4.0f - ping_width, status_y, link, !two_lines, palette->text_disabled);
+        if (two_lines)
+        {
+            char stream_text[96];
+            title_bar_stream_text(strings, link, stream_text, sizeof(stream_text));
+            touch_ui_text(ui, 4.0f, status_y + line_height + STATUS_LINE_GAP, stream_text, palette->text_disabled,
+                          TouchText::normal);
+        }
         NavRequest action = NavRequest::none;
         if (!editor->active && quick_menu_arrow(ui))
         {
