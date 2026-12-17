@@ -137,6 +137,15 @@ static WatchCard watch_card_state(App* app)
 {
     const Localization* strings = &app->strings;
     WatchCard card;
+    if (app->testing_removed)
+    {
+        // DEBUG's preview of a kicked guest's card.
+        card.failed = true;
+        card.title = piccoletto_text(strings, Str::card_removed);
+        card.line = piccoletto_text(strings, Str::net_refused_guest_kicked);
+        card.shown = true;
+        return card;
+    }
     card.failed = guest_mode(app) && app->hosts.link.status == LinkStatus::failed;
     if (!guest_mode(app))
     {
@@ -158,8 +167,11 @@ static WatchCard watch_card_state(App* app)
     }
     else if (card.failed)
     {
+        // KICK (or BAN) at the host: REMOVED and why, as the other ends.
         Str title = app->hosts.guest.ended ? Str::card_stream_ended
-                    : app->hosts.link.refusal == NetClientRefusal::guest_full ? Str::card_session_full : Str::card_couldnt_join;
+                    : app->hosts.link.refusal == NetClientRefusal::guest_full   ? Str::card_session_full
+                    : app->hosts.link.refusal == NetClientRefusal::guest_kicked ? Str::card_removed
+                                                                                : Str::card_couldnt_join;
         card.title = piccoletto_text(strings, title);
         card.line = piccoletto_text(strings, hosts_failure_text(&app->hosts));
     }
@@ -408,6 +420,7 @@ static void apply_taps(App* app, const ScreenTaps* taps)
     }
     if (taps->card_ok)
     {
+        app->testing_removed = false;   // (DEBUG's preview of it)
         go_to(app, Screen::home);
     }
     if (taps->action != NavRequest::none)

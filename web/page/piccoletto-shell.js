@@ -275,11 +275,14 @@ function piccoletto_render_picture(s) {
     chip.innerHTML = text;
   }
   let reason = '';
-  if (streaming && !s.link.picture) {
+  // (A guest's failure shows over a picture too: the app clears it then, but not at once.)
+  if (streaming && (!s.link.picture || (s.guest.on && s.link.state === 'failed'))) {
     if (s.guest.on && s.link.state === 'connecting') {
       reason = 'Joining ' + piccoletto_wait_lights();
     } else if (s.guest.on && s.link.state === 'failed') {
-      reason = piccoletto_esc(s.link.refusal || 'Couldn\'t join') + '<br><br><button class="btn" data-act="home">OK</button>';
+      // KICK at the host: Removed and why; OK goes home, as the session's end.
+      reason = (s.guest.kicked ? '<b>Removed</b><br>' : '') + piccoletto_esc(s.link.refusal || 'Couldn\'t join') +
+               '<br><br><button class="btn" data-act="home">OK</button>';
     } else {
       reason = piccoletto_esc(s.link.status || '');
     }

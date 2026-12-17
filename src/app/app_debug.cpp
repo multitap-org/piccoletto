@@ -34,6 +34,7 @@ static const DebugPreview PREVIEWS[] = {
     {"gamepad-menu", "GAMEPAD: QUICK MENU"},
     {"remote_play", "REMOTE PLAY"},
     {"remote_play-watching", "REMOTE PLAY: WATCHING"},
+    {"remote_play-removed", "REMOTE PLAY: A GUEST REMOVED BY THE HOST"},
     {"remote_play-menu", "REMOTE PLAY: QUICK MENU"},
     {"remote_play-headless", "REMOTE PLAY: GO HEADLESS CARD"},
     {"remote_play-console", "REMOTE PLAY: A LINK CONSOLE (GBA 2, ▶ GBA 3 IN THE QUICK MENU)"},
@@ -58,6 +59,7 @@ void debug_preview_clear(App* app)
 {
     app->testing = false;
     app->testing_watch = false;
+    app->testing_removed = false;
     app->testing_headless_card = false;
     app->screens.headless_card_since = 0;
     if (app->hosts.link.status != LinkStatus::ready)
@@ -104,6 +106,14 @@ bool debug_preview_setup(App* app, const char* name, Screen* screen, PreviewOver
         // REMOTE PLAY as a host that gave no GAMEPAD shows it (no host needed).
         app->testing = true;
         app->testing_watch = true;
+        *screen = Screen::remote_play;
+        return true;
+    }
+    if (std::strcmp(name, "remote_play-removed") == 0)
+    {
+        // A guest the host KICKed: REMOVED and why, OK goes home (no host needed).
+        app->testing = true;
+        app->testing_removed = true;
         *screen = Screen::remote_play;
         return true;
     }

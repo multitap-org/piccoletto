@@ -178,6 +178,7 @@ card_headless_offer = ONLY YOU SEE THE GAME
 card_no_gamepad = THIS HOST GAVE REMOTE PLAY WITHOUT GAMEPAD
 card_stream_ended = STREAM ENDED
 card_session_full = SESSION FULL
+card_removed = REMOVED
 card_couldnt_join = COULDN'T JOIN
 card_joining = JOINING
 card_connecting = CONNECTING TO THE HOST...

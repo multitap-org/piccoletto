@@ -344,6 +344,7 @@ void publish_web_state(App* app)
     web_shell_bool(web, "play", hosts->guest.level == NetGuestLevel::play);
     web_shell_int(web, "port", hosts->guest.port == NET_GUEST_NO_PORT ? -1 : static_cast<int32_t>(hosts->guest.port));
     web_shell_bool(web, "full", hosts->link.refusal == NetClientRefusal::guest_full);
+    web_shell_bool(web, "kicked", hosts->link.status == LinkStatus::failed && hosts->link.refusal == NetClientRefusal::guest_kicked);
     web_shell_close(web, '}');
 
     web_shell_open(web, "devices", '{');

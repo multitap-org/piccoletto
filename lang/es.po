@@ -555,6 +555,10 @@ msgctxt "card_session_full"
 msgid "SESSION FULL"
 msgstr "SESIÓN LLENA"
 
+msgctxt "card_removed"
+msgid "REMOVED"
+msgstr "FUERA DE LA SESIÓN"
+
 msgctxt "card_couldnt_join"
 msgid "COULDN'T JOIN"
 msgstr "NO SE PUDO UNIR"
