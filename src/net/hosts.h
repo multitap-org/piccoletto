@@ -61,12 +61,21 @@
 // (hosts_set_guest): not in `known`, never saved, met only through the
 // beacon; the throwaway key is net_client's.
 //
-// Discovery asks piccolo's and piccolino's ports; only devices offering
-// something the phone uses are listed for pairing (an old one, whose reply
-// says nothing about that, too). A discovered host is matched to a paired
-// one by its last address: the discovery reply has no key (a fingerprint in it would match after an
-// address change; to talk over with the netcode side). A host is "online"
-// while it keeps answering discovery.
+// Discovery asks the LAN; only devices offering something the phone uses are
+// listed for pairing (an old one, whose reply says nothing about that, too). A discovered host is matched to a paired one by
+// its key id (discovery v3), which gives its LAN address now.
+//
+// The paired link (Andrés, 2026-12-17: two paired devices that are both
+// online always keep a basic connection, even with no feature in use;
+// paired_link.cpp on multitap-net's NetPairedLinks): a quiet connection to
+// every paired host on the LAN, so FORGET there, a change of what it lets
+// this phone use and presence reach the phone at once. A host is ONLINE
+// while its link (or the connection the modes use, on the LAN) is up, and
+// OFFLINE within a second of it no longer answering; REMOTE (across the
+// internet) only while its beacon says it's registered there, or the modes'
+// connection to it went through the beacon. In a browser (no LAN, no
+// paired link) a host is REMOTE until a try to reach it fails.
+
 
 #include <cstdint>
 #include <string>
@@ -83,6 +92,7 @@
 #include "net_host.h"
 #include "net_input.h"
 #include "net_pair_flow.h"
+#include "net_paired_links.h"
 #include "net_service.h"
 #include "net_settings.h"   // NetDevice
 #include "net_speed.h"
@@ -104,9 +114,13 @@ struct KnownHost
     bool           internet = false;        // paired or last connected across the internet
     NetAppKind     kind = NetAppKind::piccolo;
     NetCaps        granted = 0;             // what it lets this phone use (its last word)
-    bool           online = false;          // answering discovery now
-    bool           unreachable = false;     // this run: the last try to reach it (the LAN, then its beacon) found
-                                            // nobody; until it answers again HOME says OFFLINE
+    bool           online = false;          // ONLINE: its paired link (or the modes' connection) is up on the LAN
+    bool           remote = false;          // REMOTE: not online, and its beacon says it's there (or the modes'
+                                            // connection to it went through the beacon)
+    double         held_until = 0.0;        // the modes' connection to it on the LAN just ended: ONLINE until then
+                                            // while its paired link comes back (a moment)
+    bool           unreachable = false;     // (a browser) this run: the last try to reach it (its beacon) found
+                                            // nobody; until a connection gets through HOME says OFFLINE
     uint32_t       down_kbps = 0;           // last completed speed test: what got through, host -> phone
                                             // (0 = no data: never measured, or this run's test didn't complete)
     uint32_t       up_kbps = 0;             // phone -> host
@@ -194,6 +208,19 @@ struct HostsCode
     NetService             service;
 };
 
+// The paired links (paired_link.cpp): multitap-net's NetPairedLinks, and the
+// modes' connection's host it leaves out (by key: the list may move).
+struct HostsPaired
+{
+    NetPairedLinks         links;
+    bool                   running = false;     // started (not in a browser: no LAN there)
+    bool                   feature = false;     // the modes' connection is up to `feature_key`
+    bool                   feature_lan = false; // ... on the LAN (not through the beacon)
+    uint8_t                feature_key[NET_KEY_SIZE] = {};
+    std::vector<NetPairedLinkWant>  wants;      // (reused each frame)
+    std::vector<NetPairedLinkEvent> events;
+};
+
 // REMOTE PLAY and the host's game (remote_stream.cpp).
 struct HostsStream
 {
@@ -279,6 +306,7 @@ struct Hosts
     HostsStream            stream;              // remote_stream.cpp
     HostsPorts             ports;               // host_ports.cpp
     HostsGuest             guest;               // guest_link.cpp
+    HostsPaired            paired;              // paired_link.cpp
 };
 
 // `settings_folder`: where the files above go; `info`: this phone (its name,
@@ -346,12 +374,12 @@ int32_t hosts_pad_port(const Hosts* hosts);
 // that host already: right away; else it connects, measures and leaves.
 // False when it can't (no such host, offline, busy).
 bool hosts_measure(Hosts* hosts, int32_t index);
-// A host that isn't on the LAN now may still be met across the internet:
-// every paired host has a beacon (the default one for a LAN pairing; the
-// phone left home, Andrés 2026-11-21), so it is INTERNET until proven
-// otherwise. OFFLINE is what is known: networking is down here, or the last
-// try to reach this host found nobody (KnownHost::unreachable, until it
-// answers discovery or a connection gets through).
+// A host that isn't ONLINE now may still be met across the internet: REMOTE
+// (Andrés, 2026-12-17, replacing 2026-11-30's "INTERNET until a try fails")
+// only while its beacon says it's registered there or the modes' connection
+// went through it (KnownHost::remote); else OFFLINE. In a browser (no LAN, no
+// presence) every paired host is met through its beacon, so it is REMOTE
+// until a try to reach it finds nobody (KnownHost::unreachable).
 bool hosts_over_internet(const Hosts* hosts, const KnownHost* host);
 // A speed test for that host is running (or connecting to run one).
 bool hosts_measuring(const Hosts* hosts, int32_t index);

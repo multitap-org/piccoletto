@@ -140,7 +140,11 @@ void known_hosts_forget_info(Hosts* hosts, const uint8_t* key)
 
 bool hosts_over_internet(const Hosts* hosts, const KnownHost* host)
 {
-    return hosts->ok && !host->unreachable;
+    if (hosts->paired.running)
+    {
+        return host->remote;   // the beacon said so, or the modes' connection went through it
+    }
+    return hosts->ok && !host->unreachable;   // a browser: until a try finds nobody
 }
 
 // The known list from the client's trusted hosts (after loading, pairing, forgetting).

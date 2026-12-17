@@ -180,6 +180,7 @@ set(PICCOLETTO_NET_SOURCES
     src/net/known_hosts.cpp
     src/net/discovery.cpp
     src/net/host_link.cpp
+    src/net/paired_link.cpp
     src/net/speed_test.cpp
     src/net/pairing.cpp
     src/net/remote_stream.cpp

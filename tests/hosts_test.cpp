@@ -776,6 +776,152 @@ static void code_typed_never_ticked(Pump* pump, const std::string& root, const c
     net_keypair_wipe(&identity);
 }
 
+
+// --- The paired link (Andrés, 2026-12-17) -----------------------------------
+
+// Pumps until the only paired host is (or isn't) ONLINE; the seconds it took,
+// or a negative number if it didn't within `seconds`.
+static double pump_until_online(Pump* pump, bool online, double seconds)
+{
+    double start = now_seconds();
+    while (now_seconds() - start < seconds)
+    {
+        pump_once(pump);
+        Hosts* hosts = pump->hosts;
+        if (hosts->known.list.size() == 1 && hosts->known.list[0].online == online)
+        {
+            return now_seconds() - start;
+        }
+    }
+    return -1.0;
+}
+
+// The host's connections from paired devices now.
+static uint32_t host_authorized_peers(const NetAccess* access)
+{
+    uint32_t count = 0;
+    for (uint32_t i = 0; i < NET_MAX_PEERS; i++)
+    {
+        count += access->peers[i].state == NetAccessPeerState::authorized ? 1u : 0u;
+    }
+    return count;
+}
+
+// Two paired devices that are both online always keep a basic connection
+// (bugs 2, 3 and 7 of 2026-12-16): with no mode open the phone's paired link
+// is up, a change of grants on the host reaches it (and is kept), a host
+// that stops answering is OFFLINE within a second and ONLINE again within a
+// second of coming back, and FORGET on the host reaches the idle phone. The
+// phone is paired with the test host (one host) on entry, and again on exit.
+static void paired_link_checks(Pump* pump, const std::string& phone_dir, const NetDeviceInfo* phone_info,
+                               NetAddress address)
+{
+    hosts_disconnect(pump->hosts);
+    pump_for(pump, 0.3);   // the modes' connection gone
+    check(pump->hosts->known.list.size() == 1, "paired link: one paired host");
+    if (pump->hosts->known.list.size() != 1)
+    {
+        return;
+    }
+    check(pump_until_online(pump, true, 3.0) >= 0.0 &&
+              net_paired_links_up(&pump->hosts->paired.links, pump->hosts->known.list[0].key) &&
+              pump->hosts->link.status != LinkStatus::ready,
+          "paired link: with no mode open the host is ONLINE through its paired link");
+    pump_for(pump, 0.2);
+    check(host_authorized_peers(pump->access) == 1, "paired link: the host sees the phone connected (one connection)");
+
+    // A change of what the host lets the phone use reaches it idle (bug 3),
+    // saved in its paired list, and kept after the phone restarts.
+    NetCaps before = pump->hosts->known.list[0].granted;
+    NetCaps changed = before == (NET_CAP_GAMEPAD | NET_CAP_STREAM) ? NET_CAP_GAMEPAD : (NET_CAP_GAMEPAD | NET_CAP_STREAM);
+    check(pump->access->trust.devices.size() == 1, "paired link: the host lists the phone");
+    net_access_set_grants(pump->access, 0, changed);
+    double start = now_seconds();
+    while (now_seconds() - start < 3.0 && pump->hosts->known.list[0].granted != changed)
+    {
+        pump_once(pump);
+    }
+    double took = now_seconds() - start;
+    std::printf("paired link: a grant change reached the idle phone in %.3f s\n", took);
+    check(pump->hosts->known.list[0].granted == changed && took < 1.0,
+          "paired link: a grant change on the host reaches the idle phone within a second");
+    pump_for(pump, 0.1);
+    {
+        NetTrust saved;
+        net_trust_file_lock();
+        bool read = net_trust_load(&saved, (phone_dir + "/net_devices.cfg").c_str());
+        net_trust_file_unlock();
+        check(read && saved.devices.size() == 1 && saved.devices[0].granted == changed,
+              "paired link: ... saved in the phone's paired list");
+    }
+    hosts_destroy(pump->hosts);
+    delete pump->hosts;
+    pump->hosts = new Hosts{};
+    check(hosts_create(pump->hosts, phone_dir.c_str(), phone_info), "paired link: the phone starts again");
+    check(pump->hosts->known.list.size() == 1 && pump->hosts->known.list[0].granted == changed,
+          "paired link: ... and it is what HOME shows after a restart");
+    check(pump_until_online(pump, true, 3.0) >= 0.0 && pump->hosts->known.list[0].granted == changed,
+          "paired link: up again after the restart, the grant still the host's");
+    // Changed while the phone was away: its next link's welcome says it.
+    hosts_destroy(pump->hosts);
+    delete pump->hosts;
+    pump->hosts = nullptr;
+    net_access_set_grants(pump->access, 0, before);
+    for (int32_t i = 0; i < 50; i++)
+    {
+        NetAccessEvent event;
+        while (net_access_poll(pump->access, &event))
+        {
+        }
+        SDL_Delay(2);
+    }
+    pump->hosts = new Hosts{};
+    check(hosts_create(pump->hosts, phone_dir.c_str(), phone_info), "paired link: the phone starts once more");
+    start = now_seconds();
+    while (now_seconds() - start < 3.0 && pump->hosts->known.list[0].granted != before)
+    {
+        pump_once(pump);
+    }
+    check(pump->hosts->known.list[0].granted == before,
+          "paired link: a grant changed while the phone was away comes with the next link");
+
+    // The host stops answering (frozen, unplugged): OFFLINE within a second,
+    // not REMOTE (bug 7: the beacon hasn't vouched for it).
+    check(pump_until_online(pump, true, 3.0) >= 0.0, "paired link: ONLINE before the host goes quiet");
+    start = now_seconds();
+    while (now_seconds() - start < 3.0 && pump->hosts->known.list[0].online)
+    {
+        hosts_update(pump->hosts, now_seconds());   // (the phone only: the host isn't pumped)
+        SDL_Delay(1);
+    }
+    took = now_seconds() - start;
+    std::printf("paired link: OFFLINE %.3f s after the host stopped answering\n", took);
+    check(!pump->hosts->known.list[0].online && took <= 1.2,
+          "paired link: a host that stops answering is OFFLINE within a second");
+    check(!hosts_over_internet(pump->hosts, &pump->hosts->known.list[0]),
+          "paired link: ... OFFLINE, not REMOTE (its beacon hasn't said it's there)");
+    took = pump_until_online(pump, true, 3.0);
+    std::printf("paired link: ONLINE %.3f s after the host answered again\n", took);
+    check(took >= 0.0 && took <= 1.2, "paired link: answering again, it is ONLINE within a second");
+
+    // FORGET on the host reaches the idle phone (bug 2): it forgets the host too.
+    pump_for(pump, 0.3);
+    net_access_remove_device(pump->access, 0);
+    start = now_seconds();
+    while (now_seconds() - start < 3.0 && !pump->hosts->known.list.empty())
+    {
+        pump_once(pump);
+    }
+    took = now_seconds() - start;
+    std::printf("paired link: FORGET on the host reached the idle phone in %.3f s\n", took);
+    check(pump->hosts->known.list.empty() && took < 1.0,
+          "paired link: FORGET on the host reaches the idle phone, which forgets it too");
+    pump_for(pump, 0.3);
+    check(pair_lan(pump, address) && pump->hosts->pair.try_.step == NetPairStep::done, "paired link: paired again");
+    pairing_back_to_list(pump->hosts);   // DONE
+    pump_for(pump, 0.3);
+}
+
 int main(int argc, char** argv)
 {
     if (argc < 2)
@@ -883,21 +1029,28 @@ int main(int argc, char** argv)
         hosts->known.list.erase(hosts->known.list.begin() + 2);
         check(pairing_host_index(hosts) == -1, "pairing: a host forgotten before DONE is none");
         hosts->known.list.clear();
-        // Which hosts HOME may call INTERNET (hosts_over_internet).
+        // Which hosts HOME may call REMOTE (hosts_over_internet; Andrés,
+        // 2026-12-17: REMOTE only once it answers through the beacon).
         {
-            KnownHost away;        // paired, not on the LAN now: through its beacon until proven otherwise
-            KnownHost nobody;      // the last try found nobody
+            KnownHost away;        // paired, not on the LAN now, the beacon hasn't said it's there
+            KnownHost present;     // its beacon says it's registered there
+            present.remote = true;
+            KnownHost nobody;      // (a browser) the last try found nobody
             nobody.unreachable = true;
+            check(hosts->paired.running, "remote: the paired links run on the LAN");
+            check(!hosts_over_internet(hosts, &away), "remote: a host not ONLINE that the beacon hasn't vouched for is OFFLINE");
+            check(hosts_over_internet(hosts, &present), "remote: one its beacon says is there is REMOTE");
+            // A browser: no LAN, no presence: REMOTE until a try finds nobody.
             bool was_ok = hosts->ok;
-            bool was_lan = hosts->lan;
+            bool was_running = hosts->paired.running;
             hosts->ok = true;
-            hosts->lan = true;
-            check(hosts_over_internet(hosts, &away), "internet: a paired host away from the LAN is met through its beacon");
-            check(!hosts_over_internet(hosts, &nobody), "internet: one the last try found nobody at is OFFLINE");
+            hosts->paired.running = false;
+            check(hosts_over_internet(hosts, &away), "remote (browser): a paired host is met through its beacon");
+            check(!hosts_over_internet(hosts, &nobody), "remote (browser): one the last try found nobody at is OFFLINE");
             hosts->ok = false;
-            check(!hosts_over_internet(hosts, &away), "internet: with networking down none is");
+            check(!hosts_over_internet(hosts, &away), "remote (browser): with networking down none is");
             hosts->ok = was_ok;
-            hosts->lan = was_lan;
+            hosts->paired.running = was_running;
         }
         // Back to the list (DONE, CANCEL).
         pairing_back_to_list(hosts);
@@ -1266,6 +1419,11 @@ int main(int argc, char** argv)
     // A second paired device whose last address is a long IPv6 one.
     ghost_host(&pump, phone_dir, access, address);
 
+    // The paired link: no mode open, the host's FORGET, grants and presence
+    // reach the phone (bugs 2, 3, 7).
+    paired_link_checks(&pump, phone_dir, &phone_info, address);
+    hosts = pump.hosts;
+
     // FORGET with the host online: it's told and forgets this phone too.
     end = now_seconds() + 5.0;
     while (now_seconds() < end && !(hosts->known.list.size() == 1 && hosts->known.list[0].online))
@@ -1287,8 +1445,14 @@ int main(int argc, char** argv)
     pump.grant = NET_CAP_GAMEPAD | NET_CAP_STREAM;
     check(pair_lan(&pump, address) && hosts->pair.try_.step == NetPairStep::done, "paired again");
     pairing_back_to_list(hosts);   // DONE
-    // The list was rebuilt: the host still answering discovery is paired and
-    // online at once, not offered for pairing until its next reply.
+    // The list was rebuilt: the host still answering discovery is paired,
+    // not offered for pairing until its next reply, and online as soon as its
+    // paired link is up (a moment).
+    end = now_seconds() + 2.0;
+    while (now_seconds() < end && !(hosts->known.list.size() == 1 && hosts->known.list[0].online))
+    {
+        pump_once(&pump);
+    }
     {
         bool still_offered = false;
         for (int32_t i = 0; i < hosts_unpaired_count(hosts); i++)
@@ -1296,7 +1460,7 @@ int main(int argc, char** argv)
             still_offered = still_offered || hosts_unpaired(hosts, i)->address.port == test_port;
         }
         check(!still_offered && hosts->known.list.size() == 1 && hosts->known.list[0].online,
-              "paired again: online at once, no longer offered for pairing");
+              "paired again: online within a moment, no longer offered for pairing");
     }
     check(hosts->known.list.size() == 1 && hosts->known.list[0].granted == (NET_CAP_GAMEPAD | NET_CAP_STREAM),
           "given REMOTE PLAY: the phone keeps it");

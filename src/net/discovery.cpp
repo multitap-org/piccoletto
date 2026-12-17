@@ -11,9 +11,12 @@
 // The found list matched again against the paired one, after that changed
 // (rebuilt: a pairing, FORGET, a host unpairing us; or a host's address
 // learnt), and after every step of the list: each found device's `paired`
-// mark from the client's paired list, and each paired host online when it
-// answers (by its key, wherever DHCP put it: that address is the one to
-// connect to now), else offline.
+// mark from the client's paired list, and each paired host's address where
+// it answers (by its key, wherever DHCP put it: that address is the one its
+// paired link and the modes connect to now). ONLINE is its paired link's
+// (paired_link.cpp), not discovery's: a host that answers discovery may not
+// let us in, and one that left keeps its place in the list for
+// NET_DISCOVERY_LIST_GONE_SECONDS.
 void discovery_match_known(Hosts* hosts)
 {
     net_discovery_list_mark_paired(&hosts->found.list, &hosts->net.client.trust);
@@ -21,7 +24,6 @@ void discovery_match_known(Hosts* hosts)
     {
         KnownHost* host = &hosts->known.list[i];
         int32_t found = net_discovery_list_find_key(&hosts->found.list, host->key);
-        host->online = found >= 0;
         if (found >= 0)
         {
             host->address = hosts->found.list.found[static_cast<size_t>(found)].address;

@@ -9,6 +9,7 @@
 #include "host_ports.h"
 #include "host_texts.h"
 #include "known_hosts.h"
+#include "paired_link.h"
 #include "pairing.h"
 #include "remote_stream.h"
 #include "speed_test.h"
@@ -55,9 +56,9 @@ bool hosts_create(Hosts* hosts, const char* settings_folder, const NetDeviceInfo
     known_hosts_move_reach(hosts, hosts->trust_path.c_str());   // hosts.cfg's addresses and beacons, once
     hosts->device_info = *info;
     bool created = net_client_service_start(&hosts->net, &identity, info, hosts->trust_path.c_str());
-    net_keypair_wipe(&identity);
     if (!created)
     {
+        net_keypair_wipe(&identity);
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Network: no socket; pairing and playing are off");
         net_client_service_stop(&hosts->net);
         net_shutdown();
@@ -70,6 +71,10 @@ bool hosts_create(Hosts* hosts, const char* settings_folder, const NetDeviceInfo
     {
         SDL_Log("Network: no LAN here: hosts are met across the internet (pair links)");
     }
+    // A quiet link to every paired host on the LAN (it doesn't stop
+    // networking when it can't start).
+    paired_link_start(hosts, &identity);
+    net_keypair_wipe(&identity);
     net_client_service_lock(&hosts->net);
     known_hosts_rebuild(hosts);
     net_client_service_unlock(&hosts->net);
@@ -87,6 +92,7 @@ void hosts_destroy(Hosts* hosts)
         return;
     }
     pairing_end_shown(hosts);
+    paired_link_stop(hosts);
     net_client_service_lock(&hosts->net);
     net_client_close(&hosts->net.client);
     net_client_service_unlock(&hosts->net);
@@ -109,6 +115,7 @@ void hosts_set_name(Hosts* hosts, const char* phone_name)
     net_client_service_lock(&hosts->net);
     net_client_set_name(&hosts->net.client, phone_name);
     net_client_service_unlock(&hosts->net);
+    paired_link_set_name(hosts, phone_name);
 }
 
 const KnownHost* hosts_host(const Hosts* hosts, int32_t index)
@@ -213,6 +220,7 @@ static void update_locked(Hosts* hosts, double now)
     }
     host_link_update(hosts, now);
     speed_test_update(hosts);
+    paired_link_update(hosts, now);
 }
 
 void hosts_update(Hosts* hosts, double now)
