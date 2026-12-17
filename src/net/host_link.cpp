@@ -234,6 +234,7 @@ PadLink hosts_pad_link(const Hosts* hosts)
     if (hosts->link.status == LinkStatus::ready && hosts->link.has_stats)
     {
         link.state = LinkShown::ready;
+        link.silent_ms = hosts->link.silent_ms;
     }
     else if (hosts->link.status == LinkStatus::connecting || hosts->link.status == LinkStatus::ready)
     {
@@ -437,6 +438,7 @@ void host_link_update(Hosts* hosts, double now)
             hosts->link.refusal = NetClientRefusal::connection;
         }
     }
+    hosts->link.silent_ms = hosts->link.status == LinkStatus::ready ? net_client_silent_ms(&hosts->net.client) : 0;
     if (hosts->link.status != LinkStatus::ready)
     {
         hosts->link.has_stats = false;

@@ -210,6 +210,7 @@ set(PICCOLETTO_SOURCES
     src/widgets/quick_menu.cpp
     src/widgets/ports_widget.cpp
     src/widgets/stream_view.cpp
+    src/widgets/held_connecting.cpp
     src/widgets/touch_pad.cpp
     src/input/real_gamepad.cpp
     src/ui/web_shell.cpp

@@ -4,6 +4,7 @@
 // the stream's last second for the pads' status.
 // (app_stream.cpp; each function's comment is at its definition.)
 
+#include "held_connecting.h"
 #include "net_client_service.h"
 #include "pad_link.h"
 #include "remote_play_screen.h"
@@ -23,6 +24,9 @@ struct AppStream
     uint32_t       console_changes = 0;   // hosts' count already played
     bool           tuning = false;
     uint64_t       tuning_start_ms = 0;
+    // CONNECTING held (Andrés, 2026-12-17): the host silent for a second,
+    // over GAMEPAD and REMOTE PLAY with its countdown (held_connecting.h).
+    HeldConnecting held = {};
 };
 
 // The display

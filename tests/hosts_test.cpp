@@ -862,31 +862,39 @@ static void paired_link_checks(Pump* pump, const std::string& phone_dir, const N
               net_access_link_count(pump->access) == 1 && net_access_session_count(pump->access) == 1 &&
               host_authorized_peers(pump->access) == 1 && pump->hosts->known.list[0].online,
           "paired link: it survives a mode (one session and the link, the host sees one device)");
-    // The host dies mid-mode (frozen, no goodbye): OFFLINE within a second
-    // through the link, while the modes' connection (ENet's defaults) is still
-    // up; that one is let go about a second later.
+    // The host goes silent mid-mode for 5 s (frozen, no goodbye; Andrés,
+    // 2026-12-17): RECONNECTING within about a second through the link; the
+    // modes' connection isn't dropped: it's silent (CONNECTING held with a
+    // countdown) and simply goes on when the host answers again.
     {
         double start = now_seconds();
-        while (now_seconds() - start < 3.0 && pump->hosts->known.list[0].online)
+        while (now_seconds() - start < 3.0 && !pump->hosts->known.list[0].reconnecting)
         {
             hosts_update(pump->hosts, now_seconds());   // (the phone only: the host isn't pumped)
             SDL_Delay(1);
         }
-        double offline = now_seconds() - start;
-        std::printf("paired link: OFFLINE %.3f s after the host died mid-mode\n", offline);
-        check(!pump->hosts->known.list[0].online && offline <= 1.2,
-              "paired link: a host that dies mid-mode is OFFLINE within a second");
-        check(pump->hosts->link.status == LinkStatus::ready && pump->hosts->paired.shortened,
-              "paired link: ... before the modes' connection noticed, whose timeout is made short");
-        while (now_seconds() - start < 5.0 && pump->hosts->link.status == LinkStatus::ready)
+        double reconnecting = now_seconds() - start;
+        std::printf("paired link: RECONNECTING %.3f s after the host went silent mid-mode\n", reconnecting);
+        check(!pump->hosts->known.list[0].online && pump->hosts->known.list[0].reconnecting && reconnecting <= 1.5,
+              "paired link: a host silent mid-mode is RECONNECTING within about a second");
+        bool held = false;
+        while (now_seconds() - start < 5.0)
         {
             hosts_update(pump->hosts, now_seconds());
+            held = held || hosts_pad_link(pump->hosts).silent_ms >= NET_SESSION_SILENT_MS;
             SDL_Delay(1);
         }
-        double ended = now_seconds() - start;
-        std::printf("paired link: the mode ended %.3f s after the host died\n", ended);
-        check(pump->hosts->link.status != LinkStatus::ready && ended <= 3.0,
-              "paired link: ... and the mode ends soon after (not ENet's 5-30 s)");
+        check(held && pump->hosts->link.status == LinkStatus::ready && hosts_pad_link(pump->hosts).silent_ms >= 4000,
+              "paired link: ... the mode holds through 5 s of silence (CONNECTING held, not dropped)");
+        double back = now_seconds();
+        while (now_seconds() - back < 2.0 && hosts_pad_link(pump->hosts).silent_ms >= NET_SESSION_SILENT_MS)
+        {
+            pump_once(pump);
+        }
+        check(pump->hosts->link.status == LinkStatus::ready && hosts_pad_link(pump->hosts).silent_ms < NET_SESSION_SILENT_MS,
+              "paired link: the host answers again and the mode just goes on");
+        check(pump_until_online(pump, true, 3.0) >= 0.0 && !pump->hosts->known.list[0].reconnecting,
+              "paired link: ... and the host is ONLINE again");
     }
     hosts_disconnect(pump->hosts);
     pump_for(pump, 0.3);
@@ -947,24 +955,43 @@ static void paired_link_checks(Pump* pump, const std::string& phone_dir, const N
     check(pump->hosts->known.list[0].granted == before,
           "paired link: a grant changed while the phone was away comes with the next link");
 
-    // The host stops answering (frozen, unplugged): OFFLINE within a second,
-    // not REMOTE (bug 7: the beacon hasn't vouched for it).
+    // The host stops answering (frozen, unplugged; Andrés, 2026-12-17):
+    // RECONNECTING after about a second, not REMOTE (bug 7: the beacon hasn't
+    // vouched for it); OFFLINE once 30 s more have gone; ONLINE again soon
+    // after it answers.
     check(pump_until_online(pump, true, 3.0) >= 0.0, "paired link: ONLINE before the host goes quiet");
     start = now_seconds();
-    while (now_seconds() - start < 3.0 && pump->hosts->known.list[0].online)
+    while (now_seconds() - start < 3.0 && !pump->hosts->known.list[0].reconnecting)
     {
         hosts_update(pump->hosts, now_seconds());   // (the phone only: the host isn't pumped)
         SDL_Delay(1);
     }
     took = now_seconds() - start;
-    std::printf("paired link: OFFLINE %.3f s after the host stopped answering\n", took);
-    check(!pump->hosts->known.list[0].online && took <= 1.2,
-          "paired link: a host that stops answering is OFFLINE within a second");
+    std::printf("paired link: RECONNECTING %.3f s after the host stopped answering\n", took);
+    check(!pump->hosts->known.list[0].online && pump->hosts->known.list[0].reconnecting && took >= 0.8 && took <= 1.5,
+          "paired link: a host that stops answering is RECONNECTING after about a second");
     check(!hosts_over_internet(pump->hosts, &pump->hosts->known.list[0]),
-          "paired link: ... OFFLINE, not REMOTE (its beacon hasn't said it's there)");
+          "paired link: ... RECONNECTING, not REMOTE (its beacon hasn't said it's there)");
+    bool steady = true;
+    while (now_seconds() - start < NET_LINK_RECONNECTING_SECONDS && pump->hosts->known.list[0].reconnecting)
+    {
+        hosts_update(pump->hosts, now_seconds());
+        SDL_Delay(5);
+    }
+    steady = now_seconds() - start >= NET_LINK_RECONNECTING_SECONDS - 0.5;
+    while (now_seconds() - start < NET_LINK_RECONNECTING_SECONDS + 3.0 && pump->hosts->known.list[0].reconnecting)
+    {
+        hosts_update(pump->hosts, now_seconds());
+        SDL_Delay(5);
+    }
+    took = now_seconds() - start;
+    std::printf("paired link: OFFLINE %.3f s after the host stopped answering\n", took);
+    check(steady && !pump->hosts->known.list[0].reconnecting && !pump->hosts->known.list[0].online &&
+              !hosts_over_internet(pump->hosts, &pump->hosts->known.list[0]),
+          "paired link: ... RECONNECTING for 30 s, then OFFLINE");
     took = pump_until_online(pump, true, 3.0);
     std::printf("paired link: ONLINE %.3f s after the host answered again\n", took);
-    check(took >= 0.0 && took <= 1.2, "paired link: answering again, it is ONLINE within a second");
+    check(took >= 0.0 && took <= 1.6, "paired link: answering again, it is ONLINE within about a second");
 
     // FORGET on the host reaches the idle phone (bug 2): it forgets the host too.
     pump_for(pump, 0.3);

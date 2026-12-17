@@ -8,34 +8,36 @@
 // Light (Andrés, 2026-12-17: a keepalive that shows "connected" and nothing
 // more, and takes none of the host's 8 places): the host counts a link apart
 // and shows it nowhere, so it stays up while GAMEPAD or REMOTE PLAY run on
-// the modes' connection to the same host. That connection keeps ENet's
-// default timeouts (a stream fills it and delays the acks); when the host's
-// link goes down during a mode, the host is OFFLINE at once and the modes'
-// connection gets NET_LINK_LOST_TIMEOUT_MS until the link is back, so a host
-// that died mid-game ends the mode about a second later instead of 5-30 s.
+// the modes' connection to the same host. That connection has its own timers
+// (multitap-net's NET_SESSION_*: it holds through a silence up to 60 s,
+// host_link.cpp and held_connecting.h); the link going down doesn't touch it
+// (Andrés, 2026-12-17, replacing "a lost link shortens the mode's
+// connection").
 //
-// ONLINE: the host's link is up, or the modes' connection to it on the LAN
-// (while its link hasn't gone down during the mode). OFFLINE within a second
-// of the link no longer answering (its ENet timeout,
-// NET_PAIRED_LINK_TIMEOUT_MS), and ONLINE again within a second of it coming
-// back (a try every NET_PAIRED_LINK_TIMEOUT_MS + NET_PAIRED_LINK_RETRY_SECONDS
-// at its last address; discovery gives a new one). REMOTE: not ONLINE, and
-// the default beacon says it's registered there (asked every
-// NET_PAIRED_LINKS_PRESENCE_SECONDS), or the modes' connection to it went
-// through the beacon. Decided by me (check): presence asks the default beacon
-// only; a host paired through another one shows REMOTE only while connected
-// through it.
+// The timers are multitap-net's (net_timing.h, NET_LINK_*). ONLINE: the
+// host's link is up, or the modes' connection to it on the LAN is up and
+// heard. RECONNECTING: not ONLINE, and its link went silent (timed out) less
+// than NET_LINK_RECONNECTING_SECONDS ago, or the modes' connection to it is
+// silent (NET_SESSION_SILENT_MS): tried again all the while (every
+// NET_LINK_RETRY_SECONDS after its 1 s timeout; discovery gives a new
+// address). RECONNECTING comes before REMOTE (decided by me, check: a link
+// that was up on the LAN a second ago is most likely a stall; the beacon
+// keeps a registration a while after a host is gone), and HOME's buttons
+// stay as REMOTE's or OFFLINE's would be (it can still be met through the
+// beacon). REMOTE: neither, and the default beacon says it's registered
+// there (asked every NET_LINK_PRESENCE_SECONDS), or the modes' connection
+// to it went through the beacon. OFFLINE: none of these. Decided by me
+// (check): presence asks the default beacon only; a host paired through
+// another one shows REMOTE only while connected through it.
 //
 // In a browser (no LAN, no UDP: hosts.h) the same light link per paired host
 // goes through the beacon (WebRTC, its signaling: NetPairedLinkWant's
-// beacon), with NetHost's own pings over the data channel
-// (NET_LINK_REMOTE_PING_MS, gone after NET_LINK_REMOTE_TIMEOUT_MS), so FORGET
-// and a change of what it lets this phone use arrive at once there too.
-// REMOTE: its link is up, or the modes' connection to it, or its first try
-// hasn't ended yet (the old rule: HOME doesn't hide every button while it
-// tries); OFFLINE once a try found nobody (or the link went down). A try
-// every NET_PAIRED_LINK_REMOTE_RETRY_SECONDS; at most
-// NET_PAIRED_LINKS_REMOTE_MAX hosts (more keep the old rule).
+// beacon), with NetHost's own pings over the data channel (the same 150 ms,
+// down after 1 s), so FORGET and a change of what it lets this phone use
+// arrive at once there too. REMOTE: its link is up, or the modes' connection
+// to it, or its first try hasn't ended yet (HOME doesn't hide every button
+// while it tries); RECONNECTING as above; OFFLINE once a try found nobody.
+// At most NET_PAIRED_LINKS_REMOTE_MAX hosts (more keep the old rule).
 
 #include "paired_link.h"
 
@@ -114,17 +116,9 @@ static void take_events(Hosts* hosts)
             {
                 host->granted = event->caps;
             }
-            if (hosts->paired.feature && std::memcmp(event->key, hosts->paired.feature_key, NET_KEY_SIZE) == 0)
-            {
-                hosts->paired.lost = false;
-            }
             break;
         case NetPairedLinkEventType::down:
             SDL_Log("Network: %s stopped answering (paired link closed)", name);
-            if (hosts->paired.feature && std::memcmp(event->key, hosts->paired.feature_key, NET_KEY_SIZE) == 0)
-            {
-                hosts->paired.lost = true;   // during a mode: OFFLINE now, the mode follows (paired_link_update)
-            }
             break;
         case NetPairedLinkEventType::caps:
             SDL_Log("Network: %s lets this phone use: %s (paired link)", name, net_caps_name(event->caps).c_str());
@@ -143,36 +137,9 @@ static void take_events(Hosts* hosts)
     }
 }
 
-// The modes' connection during a mode whose host's link went down: it gives
-// up after NET_LINK_LOST_TIMEOUT_MS unanswered (NET_LINK_REMOTE_TIMEOUT_MS
-// over WebRTC); the defaults again once the link is back (a healthy stream
-// would trip a short timeout).
-static void shorten_modes_connection(Hosts* hosts, bool shorten)
-{
-    if (hosts->paired.shortened == shorten)
-    {
-        return;
-    }
-    hosts->paired.shortened = shorten;
-    if (shorten)
-    {
-        // WebRTC (a browser): NetHost's own pings, at the WebRTC link's pace.
-        bool rtc = hosts->net.client.via_signal;
-        uint32_t ping_ms = rtc ? NET_LINK_REMOTE_PING_MS : NET_LINK_PING_MS;
-        uint32_t timeout_ms = rtc ? NET_LINK_REMOTE_TIMEOUT_MS : NET_LINK_LOST_TIMEOUT_MS;
-        SDL_Log("Network: the host's paired link is down during the mode: its connection gives up after %u ms",
-                static_cast<unsigned>(timeout_ms));
-        net_client_set_connection_timeout(&hosts->net.client, ping_ms, timeout_ms);
-    }
-    else
-    {
-        net_client_set_connection_timeout(&hosts->net.client, 0, 0);
-    }
-}
-
 // Every frame (hosts_update, under the connection's lock, after the device
 // file was followed): the hosts to hold, what the links said, and each host's
-// ONLINE / REMOTE.
+// ONLINE / RECONNECTING / REMOTE.
 void paired_link_update(Hosts* hosts)
 {
     if (!hosts->paired.running)
@@ -185,19 +152,7 @@ void paired_link_update(Hosts* hosts)
     bool feature = hosts->link.status == LinkStatus::ready && linked >= 0 &&
                    linked < static_cast<int32_t>(hosts->known.list.size());
     bool feature_lan = feature && !hosts->net.client.via_beacon && !hosts->net.client.via_signal;
-    if (!feature || !hosts->paired.feature ||
-        std::memcmp(hosts->paired.feature_key, hosts->known.list[static_cast<size_t>(linked)].key, NET_KEY_SIZE) != 0)
-    {
-        // No mode, or a new one: nothing lost yet (a new connection starts
-        // with ENet's defaults).
-        hosts->paired.lost = false;
-        hosts->paired.shortened = false;
-    }
-    hosts->paired.feature = feature;
-    if (feature)
-    {
-        std::memcpy(hosts->paired.feature_key, hosts->known.list[static_cast<size_t>(linked)].key, NET_KEY_SIZE);
-    }
+    bool feature_silent = feature && hosts->link.silent_ms >= NET_SESSION_SILENT_MS;
     // Every paired host with a LAN address (the last one it was reached at,
     // or where discovery found it now); in a browser every paired host,
     // through its beacon.
@@ -218,35 +173,37 @@ void paired_link_update(Hosts* hosts)
     }
     net_paired_links_sync(&hosts->paired.links, hosts->paired.wants.data(), count);
     take_events(hosts);
-    // Only when the link and the mode take the same way: on the LAN, or in a
-    // browser (both through the beacon). A phone's mode through the beacon
-    // may well be up while the host left the LAN (its link with it).
-    bool lost = (feature_lan || !hosts->lan) && hosts->paired.lost;
-    if (feature)
-    {
-        shorten_modes_connection(hosts, lost);
-    }
     for (size_t i = 0; i < hosts->known.list.size(); i++)
     {
         KnownHost* host = &hosts->known.list[i];
         bool modes = feature && static_cast<int32_t>(i) == linked;
+        bool modes_heard = modes && !feature_silent;
         bool up = net_paired_links_up(&hosts->paired.links, host->key);
+        // Only when the link and the mode take the same way (on the LAN, or
+        // in a browser: both through the beacon) does a silent mode say the
+        // host is RECONNECTING: a phone's mode through the beacon may well be
+        // silent while its link on the LAN is fine, and the other way round.
+        bool same_way = (modes && feature_lan) || !hosts->lan;
+        bool reconnecting = !up && (net_paired_links_reconnecting(&hosts->paired.links, host->key) ||
+                                    (modes && same_way && feature_silent));
         if (!hosts->lan)
         {
             // A browser: everything is through the beacon (REMOTE, never ONLINE).
             bool failed = net_paired_links_failed(&hosts->paired.links, host->key);
-            if (up || (modes && !lost))
+            if (up || modes_heard)
             {
                 host->unreachable = false;
             }
             host->online = false;
-            host->remote = up || (modes && !lost) || (!failed && !host->unreachable);
+            host->reconnecting = reconnecting && !modes_heard;
+            host->remote = !host->reconnecting && (up || modes_heard || (!failed && !host->unreachable));
             continue;
         }
-        host->online = up || (modes && feature_lan && !lost);
-        host->remote = !host->online && (net_paired_links_remote(&hosts->paired.links, host->key) ||
-                                         (modes && !feature_lan));
-        if (host->online || host->remote)
+        host->online = up || (modes_heard && feature_lan);
+        host->reconnecting = !host->online && reconnecting;
+        host->remote = !host->online && !host->reconnecting &&
+                       (net_paired_links_remote(&hosts->paired.links, host->key) || (modes && !feature_lan));
+        if (host->online || host->remote || host->reconnecting)
         {
             host->unreachable = false;
         }

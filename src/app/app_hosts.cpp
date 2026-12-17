@@ -104,6 +104,9 @@ int32_t home_hosts(const App* app, HomeHost* out)
         *shown = HomeHost{};
         shown->name = host->name.c_str();
         shown->online = host->online;
+        // Its link went silent a moment ago: RECONNECTING (the buttons stay:
+        // a try goes to its LAN address, then through its beacon).
+        shown->reconnecting = !host->online && (host->reconnecting || app->testing_reconnecting);
         // Not on the LAN now: can it be met across the internet through its
         // beacon (hosts_over_internet)? Neither: HOME says OFFLINE.
         shown->internet = !host->online && hosts_over_internet(&app->hosts, host);

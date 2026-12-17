@@ -1,8 +1,8 @@
 #pragma once
 
 // The paired links: a quiet connection to every paired host on the LAN (FORGET,
-// what it lets this phone use, ONLINE / OFFLINE within a second), and REMOTE
-// from its beacon's presence. (paired_link.cpp; each function's comment is at
+// what it lets this phone use, ONLINE; RECONNECTING a second after it stops
+// answering, OFFLINE 30 s later), and REMOTE from its beacon's presence. (paired_link.cpp; each function's comment is at
 // its definition.)
 
 #include "hosts_parts.h"

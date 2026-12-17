@@ -28,6 +28,7 @@ struct HomeHost
     const char* name    = "";
     bool        online  = false;
     bool        internet = false;   // met across the internet (its beacon): reachable, status unknown until connected
+    bool        reconnecting = false;   // RECONNECTING: its link went silent a moment ago, tried again (still reachable)
     const char* playing = "";   // the game running there, "" if none
     HostAccess  access  = {};
     uint32_t    down_kbps = 0;  // last speed test (0 = never measured)

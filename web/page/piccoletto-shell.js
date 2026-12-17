@@ -190,6 +190,9 @@ function piccoletto_host_where(host) {
   if (host.online) {
     return 'On the LAN';
   }
+  if (host.reconnecting) {
+    return 'Reconnecting…';
+  }
   return host.internet ? 'Remote' : 'Offline';
 }
 

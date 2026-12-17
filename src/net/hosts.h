@@ -73,11 +73,17 @@
 // this phone use and presence reach the phone at once. It's light (Andrés,
 // 2026-12-17): it takes none of the host's 8 places and the host shows it
 // nowhere, so it stays up during GAMEPAD and REMOTE PLAY too. A host is ONLINE
-// while its link (or the connection the modes use, on the LAN) is up, and
-// OFFLINE within a second of it no longer answering, in a mode too; REMOTE (across the
+// while its link (or the connection the modes use, on the LAN) is up;
+// RECONNECTING once it has gone a second without answering, for 30 s while
+// it's tried again (Andrés, 2026-12-17); then OFFLINE. REMOTE (across the
 // internet) only while its beacon says it's registered there, or the modes'
-// connection to it went through the beacon. In a browser (no LAN, no
-// paired link) a host is REMOTE until a try to reach it fails.
+// connection to it went through the beacon. In a browser the links go
+// through the beacon: REMOTE while one is up (or its first try runs).
+//
+// The modes' connection holds through a silence (multitap-net's
+// NET_SESSION_*): nothing heard for a second, the modes show CONNECTING held
+// with a countdown and it keeps trying; the host back, it goes on; 60 s
+// without a word, it closes (held_connecting.h).
 //
 // This phone is always discoverable while the app is open (Andrés,
 // 2026-12-17): the listener of GENERATE PAIRING CODE (hosts->code) runs the
@@ -126,6 +132,8 @@ struct KnownHost
     bool           online = false;          // ONLINE: its paired link (or the modes' connection) is up on the LAN
     bool           remote = false;          // REMOTE: not online, and its beacon says it's there (or the modes'
                                             // connection to it went through the beacon)
+    bool           reconnecting = false;    // RECONNECTING: not online, its link (or the modes' connection)
+                                            // went silent less than 30 s ago and is tried again
     bool           unreachable = false;     // (a browser) this run: the last try to reach it (its beacon) found
                                             // nobody; until a connection gets through HOME says OFFLINE
     uint32_t       down_kbps = 0;           // last completed speed test: what got through, host -> phone
@@ -189,6 +197,7 @@ struct HostsLink
     bool                   lan_failed = false;  // this connection's LAN try got no answer: the beacon next
     NetClientRefusal       refusal = NetClientRefusal::none;   // why it failed
     bool                   has_stats = false;   // `stats` is the ready connection's
+    uint32_t               silent_ms = 0;       // the ready connection heard nothing from the host this long
     NetLinkStats           stats;
     double                 next_stats = 0.0;    // when to read them again (every 5 s)
 };
@@ -217,16 +226,11 @@ struct HostsCode
     NetService             service;
 };
 
-// The paired links (paired_link.cpp): multitap-net's NetPairedLinks, and what
-// its link says about the modes' connection's host (by key: the list may move).
+// The paired links (paired_link.cpp): multitap-net's NetPairedLinks.
 struct HostsPaired
 {
     NetPairedLinks         links;
-    bool                   running = false;     // started (not in a browser: no LAN there)
-    bool                   feature = false;     // the modes' connection is up to `feature_key`
-    uint8_t                feature_key[NET_KEY_SIZE] = {};
-    bool                   lost = false;        // its link went down during the mode (and isn't back): OFFLINE
-    bool                   shortened = false;   // so the modes' connection gives up after NET_LINK_LOST_TIMEOUT_MS
+    bool                   running = false;     // started
     std::vector<NetPairedLinkWant>  wants;      // (reused each frame)
     std::vector<NetPairedLinkEvent> events;
 };

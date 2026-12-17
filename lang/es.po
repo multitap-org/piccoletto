@@ -43,6 +43,10 @@ msgctxt "home_online"
 msgid "ONLINE"
 msgstr "EN LÍNEA"
 
+msgctxt "home_reconnecting"
+msgid "RECONNECTING…"
+msgstr "RECONECTANDO…"
+
 msgctxt "home_remote"
 msgid "REMOTE"
 msgstr "REMOTO"

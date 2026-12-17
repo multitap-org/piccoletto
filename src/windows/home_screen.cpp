@@ -26,15 +26,27 @@ constexpr float SIDEBAR_CARD  = 64.0f;   // a host's column card
 constexpr float REFRESH_SIZE  = 24.0f;   // the bandwidth's refresh by the host's name
 constexpr float MENU_GAP      = 8.0f;    // above ☰'s MENU's items
 
-// The word under a host's lamp: on the LAN now, across the internet (its
-// beacon: whether it's there shows when connecting), or neither.
+// The word under a host's lamp: on the LAN now, gone silent a moment ago and
+// tried again (Andrés, 2026-12-17), across the internet (its beacon: whether
+// it's there shows when connecting), or none of these.
 static const char* status_word(const Localization* strings, const HomeHost* host)
 {
     if (host->online)
     {
         return piccoletto_text(strings, Str::home_online);
     }
+    if (host->reconnecting)
+    {
+        return piccoletto_text(strings, Str::home_reconnecting);
+    }
     return piccoletto_text(strings, host->internet ? Str::home_remote : Str::home_offline);
+}
+
+// Its modes may be opened: on the LAN, RECONNECTING (it may well be back by
+// the time the try goes), or across the internet.
+static bool host_reachable(const HomeHost* host)
+{
+    return host->online || host->reconnecting || host->internet;
 }
 
 // A light and a status word ("ONLINE"), the light level with the letters
@@ -139,7 +151,7 @@ static NavRequest draw_card(const TouchUi* ui, const Localization* strings, cons
         draw_bandwidth(ui, host, inner_x, line);
     }
 
-    if (!host->online && !host->internet)
+    if (!host_reachable(host))
     {
         return action;   // nothing to connect to: no mode buttons
     }
@@ -176,7 +188,7 @@ static float card_height(const TouchUi* ui, const HomeHost* host)
     {
         text += touch_ui_text_height(ui, TouchText::normal) + 6.0f;
     }
-    float buttons = (host->online || host->internet) ? card_buttons_height(&host->access) : 0.0f;
+    float buttons = host_reachable(host) ? card_buttons_height(&host->access) : 0.0f;
     return text + 14.0f + buttons + CARD_PADDING;
 }
 
@@ -345,7 +357,7 @@ static bool draw_sidebar_host(const TouchUi* ui, const Localization* strings, co
     float line = y + CARD_PADDING;
     draw_status(ui, x + CARD_PADDING, line, host->online, status_word(strings, host));
     line += touch_ui_text_height(ui, TouchText::normal) + 8.0f;
-    bool reachable = host->online || host->internet;
+    bool reachable = host_reachable(host);
     touch_ui_text(ui, x + CARD_PADDING, line, host->name, reachable ? palette->text_highlight : palette->text_disabled,
                   TouchText::normal);
     line += touch_ui_text_height(ui, TouchText::normal) + 6.0f;

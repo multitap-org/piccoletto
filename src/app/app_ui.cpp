@@ -596,6 +596,10 @@ void draw_screen(App* app)
     }
     if ((app->screen == Screen::gamepad || app->screen == Screen::remote_play) && !app->screens.touch_pad.editor.active)
     {
+        // CONNECTING held: on REMOTE PLAY's picture the effect plays there
+        // (only its caption here); over GAMEPAD's pad all of it.
+        bool picture = app->screen == Screen::remote_play && app->stream.view.has_picture;
+        held_connecting_draw(&app->stream.held, &app->ui, &app->strings, picture);
         draw_pause_banner(app);
     }
     draw_trust_strip(app);

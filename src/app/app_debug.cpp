@@ -9,6 +9,7 @@
 #include <cstring>
 
 #include <SDL3/SDL_log.h>
+#include <SDL3/SDL_timer.h>
 
 #include "debug_screen.h"
 
@@ -22,6 +23,7 @@ static const DebugPreview PREVIEWS[] = {
     {"first-start", "FIRST START"},
     {"home", "HOME"},
     {"home-menu", "HOME: MENU"},
+    {"home-reconnecting", "HOME: RECONNECTING"},
     {"pair", "PAIR"},
     {"pair-typing", "PAIR: TYPING A CODE"},
     {"pair-timed-out", "PAIR: PAIRING TIMED OUT"},
@@ -33,10 +35,12 @@ static const DebugPreview PREVIEWS[] = {
     {"gamepad", "GAMEPAD"},
     {"devices", "GAMEPAD: DEVICES"},
     {"gamepad-menu", "GAMEPAD: QUICK MENU"},
+    {"gamepad-connecting", "GAMEPAD: CONNECTING (HOST SILENT, COUNTDOWN)"},
     {"remote_play", "REMOTE PLAY"},
     {"remote_play-watching", "REMOTE PLAY: WATCHING"},
     {"remote_play-removed", "REMOTE PLAY: A GUEST REMOVED BY THE HOST"},
     {"remote_play-menu", "REMOTE PLAY: QUICK MENU"},
+    {"remote_play-connecting", "REMOTE PLAY: CONNECTING (HOST SILENT, COUNTDOWN)"},
     {"remote_play-headless", "REMOTE PLAY: GO HEADLESS CARD"},
     {"remote_play-console", "REMOTE PLAY: A LINK CONSOLE (GBA 2, ▶ GBA 3 IN THE QUICK MENU)"},
     {"settings", "SETTINGS"},
@@ -62,6 +66,8 @@ void debug_preview_clear(App* app)
     app->testing_watch = false;
     app->testing_removed = false;
     app->testing_headless_card = false;
+    app->testing_reconnecting = false;
+    app->testing_silent_since = 0;
     app->screens.headless_card_since = 0;
     if (app->hosts.link.status != LinkStatus::ready)
     {
@@ -152,6 +158,24 @@ bool debug_preview_setup(App* app, const char* name, Screen* screen, PreviewOver
         app->testing = true;
         *overlay = PreviewOverlay::quick_menu;
         *screen = std::strcmp(name, "gamepad-menu") == 0 ? Screen::gamepad : Screen::remote_play;
+        return true;
+    }
+    if (std::strcmp(name, "gamepad-connecting") == 0 || std::strcmp(name, "remote_play-connecting") == 0)
+    {
+        // The host silent: CONNECTING held with its countdown, over and
+        // over (no host needed; app_stream.cpp fakes the silence).
+        app->testing = true;
+        uint64_t now_ms = SDL_GetTicks();
+        app->testing_silent_since = now_ms > 0 ? now_ms : 1;
+        *screen = std::strcmp(name, "gamepad-connecting") == 0 ? Screen::gamepad : Screen::remote_play;
+        return true;
+    }
+    if (std::strcmp(name, "home-reconnecting") == 0)
+    {
+        // Every paired host that isn't ONLINE says RECONNECTING… (pair one
+        // first to see it).
+        app->testing_reconnecting = true;
+        *screen = Screen::home;
         return true;
     }
     if (std::strcmp(name, "home-menu") == 0)

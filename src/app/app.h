@@ -38,6 +38,8 @@ struct App
     bool           shell_tried = false;   // app_shell_create was called (app_shutdown destroys the shell)
     bool           started    = false;   // app_startup finished (app_shutdown closes the rest)
     bool           testing    = false;   // opened with --screen: the modes stay without a host
+    bool           testing_reconnecting = false;   // DEBUG's HOME: RECONNECTING (every host that isn't ONLINE)
+    uint64_t       testing_silent_since = 0;   // DEBUG's CONNECTING held: the fake silence started then (0 = none)
     bool           testing_headless_card = false;   // --screen remote_play-headless: GO HEADLESS's card, no host
     bool           testing_watch = false;   // --screen remote_play-watching: REMOTE PLAY as a host without GAMEPAD gives it
     bool           testing_removed = false; // --screen remote_play-removed: a guest's card when the host KICKs it

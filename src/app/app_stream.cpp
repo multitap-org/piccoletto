@@ -12,6 +12,7 @@
 
 #include "app_shell.h"
 #include "piccoletto_settings.h"
+#include "net_timing.h"
 #include "piccoletto_text.h"
 #include "screen_effect_signal.h"
 #include "shader_presets.h"
@@ -61,14 +62,33 @@ static void apply_pacing(App* app)
 
 // --- The stream each frame --------------------------------------------------
 
+// How long the modes' connection has heard nothing from the host (0 =
+// heard, or no mode). DEBUG's CONNECTING held fakes it: a silence that
+// starts over when its countdown ends.
+static uint32_t modes_silent_ms(App* app, uint64_t now_ms)
+{
+    if (app->screen != Screen::gamepad && app->screen != Screen::remote_play)
+    {
+        return 0;
+    }
+    if (app->testing_silent_since != 0)
+    {
+        uint64_t loop_ms = NET_SESSION_HOLD_MS - NET_SESSION_SILENT_MS;
+        return NET_SESSION_SILENT_MS + static_cast<uint32_t>((now_ms - app->testing_silent_since) % loop_ms);
+    }
+    return hosts_pad_link(&app->hosts).silent_ms;
+}
+
 // REMOTE PLAY: the newest picture uploaded; the stream's shape, or why
-// there's no picture.
+// there's no picture. GAMEPAD and REMOTE PLAY: CONNECTING held while the
+// host is silent.
 void update_stream(App* app)
 {
     RemoteStream* stream = &app->stream.shape;
     stream->view = &app->stream.view;
     stream->shell = &app->shell;
     apply_pacing(app);
+    held_connecting_update(&app->stream.held, modes_silent_ms(app, SDL_GetTicks()), SDL_GetTicks());
     if (app->screen != Screen::remote_play)
     {
         if (app->shaders.check.state == ShaderCheckState::asking)
@@ -114,6 +134,16 @@ void update_stream(App* app)
     if (app->stream.tuning)
     {
         app->stream.tuning = screen_effect_tuning_at(now_ms - app->stream.tuning_start_ms, &view->effect);
+    }
+    if (held_connecting_shown(&app->stream.held))
+    {
+        // CONNECTING held on the picture (its caption is drawn over it, app_ui.cpp).
+        const ScreenEffectParams* held = &app->stream.held.params;
+        view->effect.noise = held->noise > view->effect.noise ? held->noise : view->effect.noise;
+        view->effect.seed = held->seed;
+        view->effect.tracking_y = held->tracking_y;
+        view->effect.tracking_height = held->tracking_height;
+        view->effect.tracking_fill = held->tracking_fill;
     }
     measure_shader_check(app, view->has_picture);
     // The last second's rates, for the status line.
