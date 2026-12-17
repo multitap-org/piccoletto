@@ -172,7 +172,7 @@ constexpr int32_t JOIN_START_FRAMES = 6;   // about 100 ms: a tap the host can't
 // parts held and the real gamepads, on GAMEPAD / REMOTE PLAY while they're
 // played (not under the sheet or in EDIT LAYOUT: then nothing is held, so
 // what was held is let go).
-void send_pad(App* app)
+void send_pad(App* app, double now)
 {
     bool playing = (app->screen == Screen::gamepad || app->screen == Screen::remote_play) && !app->overlays.menu_open &&
                    !app->overlays.devices_open && !app->screens.touch_pad.editor.active && !watch_only(app);
@@ -203,14 +203,17 @@ void send_pad(App* app)
     app->input.web_pad_last = app->web.pad_bits;
     // Joining at once (Andrés): when the host says our pad isn't on a port,
     // START is tapped for it (START joins on piccolo). Once per connection;
-    // leaving (HOME) closes it and the host unplugs the pad.
+    // leaving (HOME) closes it and the host unplugs the pad. Only on a report
+    // sent once the host had our pad (hosts_pad_join_due): one from before
+    // may say "no port" while the host puts a returning pad back on its
+    // port, and the tap would then reach the game (Andrés, 2026-12-17).
     const Hosts* hosts = &app->hosts;
     if (hosts->link.status != LinkStatus::ready)
     {
         app->input.join_sent = false;
         app->input.start_frames = 0;
     }
-    else if (playing && hosts->ports.controllers_known && hosts->ports.pad_port < 0 && !app->input.join_sent)
+    else if (playing && hosts_pad_join_due(hosts, now) && !app->input.join_sent)
     {
         app->input.join_sent = true;
         app->input.start_frames = JOIN_START_FRAMES;

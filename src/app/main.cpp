@@ -105,7 +105,7 @@ static bool app_frame(App* app)
     }
     draw_screen(app);
     stream_view_record(&app->stream.view, &app->shell);
-    send_pad(app);
+    send_pad(app, now);
     if (app->input.fingers.presses > 0 && app->settings.vibrate)
     {
         haptics_buzz(&app->input.haptics);

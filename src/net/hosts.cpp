@@ -156,6 +156,10 @@ void hosts_forget_state(Hosts* hosts)
     hosts->ports.pad_sender = NetRetroPadSender{};
     hosts->ports.pad_port = -1;
     hosts->ports.controllers_known = false;
+    hosts->ports.pad_sent = false;
+    hosts->ports.pad_request = 0;
+    hosts->ports.report_fresh = false;
+    hosts->ports.report_fresh_at = -1.0;
     hosts->ports.devices_known = false;
     hosts->ports.devices.clear();
 }
@@ -223,6 +227,7 @@ static void update_locked(Hosts* hosts, double now)
         known_hosts_refresh(hosts, !host_link_busy(hosts));
     }
     host_link_update(hosts, now);
+    host_ports_update(hosts, now);
     speed_test_update(hosts);
     paired_link_update(hosts);
 }

@@ -270,6 +270,13 @@ struct HostsPorts
     NetRetroPadSender      pad_sender;          // this phone's pad 0, to the connected host
     int8_t                 pad_port = -1;       // the port pad 0 plays on there (controllers), -1 = none
     bool                   controllers_known = false;   // the host has said where our pads play (pad_port is real)
+    // START's join tap (hosts_pad_join_due) waits for a port report the host
+    // sent once it had our pad: one from before may say "no port" while the
+    // host puts the pad back on its port as it arrives (a device back).
+    bool                   pad_sent = false;            // this connection's first pad packet went
+    uint32_t               pad_request = 0;             // the controllers request sent with it (0 = none: a guest)
+    bool                   report_fresh = false;        // its answer came (a guest: its port, after the pad)
+    double                 report_fresh_at = -1.0;      // when, on hosts_update's clock (-1 = not yet)
     // DEVICES (SETTINGS granted): who plays on the host's ports. Asked for once
     // (hosts_request_devices); the host sends the list again whenever it changes.
     bool                   devices_wanted = false;
@@ -387,6 +394,13 @@ void hosts_send_pad(Hosts* hosts, const RetroPad* pad);
 // The port this phone's pad plays on at the connected host (1..4), 0 when
 // it isn't on one (START joins it) or there's no connection.
 int32_t hosts_pad_port(const Hosts* hosts);
+
+// Whether this phone's pad should tap START to join a port now (`now`:
+// hosts_update's clock): the host said it isn't on one in a report sent once
+// it had our pad, and nothing has said otherwise for HOSTS_JOIN_SETTLE_SECONDS
+// after (the host tells when the pad goes back on its port by itself).
+constexpr double HOSTS_JOIN_SETTLE_SECONDS = 0.3;
+bool hosts_pad_join_due(const Hosts* hosts, double now);
 
 // HOME's refresh: a speed test now. Connected to
 // that host already: right away; else it connects, measures and leaves.

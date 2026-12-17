@@ -38,4 +38,4 @@ void handle_events(App* app);
 void update_gamepad_ui(App* app, uint64_t now_ms);
 
 // The pad to the host
-void send_pad(App* app);
+void send_pad(App* app, double now);

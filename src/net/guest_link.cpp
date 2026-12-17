@@ -74,6 +74,7 @@ bool guest_link_message(Hosts* hosts, const NetClientEvent* event)
         hosts->guest.port = guest_port;
         hosts->ports.pad_port = guest_port == NET_GUEST_NO_PORT ? static_cast<int8_t>(-1) : static_cast<int8_t>(guest_port);
         hosts->ports.controllers_known = true;
+        hosts->ports.report_fresh = hosts->ports.report_fresh || hosts->ports.pad_sent;   // sent once the host had our pad
         return true;
     }
     return false;

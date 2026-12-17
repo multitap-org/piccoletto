@@ -25,6 +25,7 @@
 #include "beacon_net.h"
 #include "beacon_server.h"
 #include "host_fs.h"
+#include "host_ports.h"
 #include "hosts.h"
 #include "known_hosts.h"
 #include "pairing.h"
@@ -1159,6 +1160,59 @@ static void listener_checks(const std::string& root)
     delete phone;
 }
 
+// A controllers report from the host, as the connection hands it over.
+static void controllers_report(Hosts* hosts, uint32_t id, int8_t port)
+{
+    NetControllers controllers;
+    controllers.pad_ports[0] = port;
+    uint8_t message[256];
+    NetClientEvent event;
+    event.type = NetClientEventType::message;
+    event.data = message;
+    event.size = net_settings_write_controllers(message, sizeof(message), id, &controllers);
+    host_ports_message(hosts, &event);
+}
+
+// START's join tap (Andrés, 2026-12-17): a "no port" the host sent before it
+// had our pad (a device back: the host puts its pad back on its port as it
+// arrives) doesn't tap; the answer to the request sent behind our first pad
+// does, once nothing contradicted it for a moment.
+static void test_join_due()
+{
+    Hosts* hosts = new Hosts{};
+    hosts->link.status = LinkStatus::ready;
+    hosts->link.linked = 0;
+    controllers_report(hosts, 1, -1);   // asked when connected: "no port"
+    host_ports_update(hosts, 10.0);
+    check(hosts->ports.controllers_known && hosts_pad_port(hosts) == 0, "join: the host said no port");
+    check(!hosts_pad_join_due(hosts, 20.0), "join: a report from before our pad doesn't tap START");
+    // Our first pad goes, with the request behind it (send_pad_locked).
+    hosts->ports.pad_sent = true;
+    hosts->ports.pad_request = 7;
+    controllers_report(hosts, 0, -1);   // a push still from before
+    host_ports_update(hosts, 20.0);
+    check(!hosts_pad_join_due(hosts, 21.0), "join: nor a push that isn't the answer");
+    // The answer says no port, then the push: back on its port.
+    controllers_report(hosts, 7, -1);
+    host_ports_update(hosts, 21.0);
+    check(!hosts_pad_join_due(hosts, 21.0), "join: the answer, not yet (a push may follow)");
+    controllers_report(hosts, 0, 1);
+    host_ports_update(hosts, 21.1);
+    check(!hosts_pad_join_due(hosts, 22.0) && hosts_pad_port(hosts) == 2, "join: back on its port, no tap");
+    // Another connection: the answer says no port and stays so.
+    hosts_forget_state(hosts);
+    check(!hosts->ports.pad_sent && hosts->ports.report_fresh_at < 0.0, "join: a new connection starts over");
+    hosts->ports.pad_sent = true;
+    hosts->ports.pad_request = 9;
+    controllers_report(hosts, 9, -1);
+    host_ports_update(hosts, 30.0);
+    check(!hosts_pad_join_due(hosts, 30.0 + HOSTS_JOIN_SETTLE_SECONDS * 0.5), "join: waits the settle");
+    check(hosts_pad_join_due(hosts, 30.0 + HOSTS_JOIN_SETTLE_SECONDS), "join: then taps START");
+    hosts->link.status = LinkStatus::idle;
+    check(!hosts_pad_join_due(hosts, 40.0), "join: never without a connection");
+    delete hosts;
+}
+
 int main(int argc, char** argv)
 {
     if (argc < 2)
@@ -1167,6 +1221,7 @@ int main(int argc, char** argv)
         return 2;
     }
     std::string root = argv[1];
+    test_join_due();
     std::string phone_dir = root + "/phone";
     std::string host_dir = root + "/host";
     check(host_fs_make_directories(phone_dir.c_str()) && host_fs_make_directories(host_dir.c_str()), "scratch folders");

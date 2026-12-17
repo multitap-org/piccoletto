@@ -24,6 +24,18 @@ static void send_pad_locked(Hosts* hosts, const RetroPad* pad)
     if (size > 0)
     {
         net_client_send(&hosts->net.client, NetChannel::input, packet, size);
+        if (!hosts->ports.pad_sent)
+        {
+            // Where the pad plays is asked again behind it: the answer is
+            // the first report sent once the host had the pad (a guest's
+            // port comes by itself: the next one counts).
+            hosts->ports.pad_sent = true;
+            if (hosts->link.linked != HOSTS_GUEST)
+            {
+                hosts->ports.pad_request = hosts->next_request;
+                host_ports_request_controllers(hosts);
+            }
+        }
     }
 }
 
@@ -37,6 +49,13 @@ void hosts_send_pad(Hosts* hosts, const RetroPad* pad)
 int32_t hosts_pad_port(const Hosts* hosts)
 {
     return hosts->link.status == LinkStatus::ready && hosts->ports.pad_port >= 0 ? hosts->ports.pad_port + 1 : 0;
+}
+
+bool hosts_pad_join_due(const Hosts* hosts, double now)
+{
+    const HostsPorts* ports = &hosts->ports;
+    return hosts->link.status == LinkStatus::ready && ports->controllers_known && ports->pad_port < 0 &&
+           ports->report_fresh_at >= 0.0 && now - ports->report_fresh_at >= HOSTS_JOIN_SETTLE_SECONDS;
 }
 
 // --- DEVICES ----------------------------------------------------------------
@@ -117,6 +136,10 @@ bool host_ports_message(Hosts* hosts, const NetClientEvent* event)
             }
             hosts->ports.pad_port = controllers.pad_ports[0];
             hosts->ports.controllers_known = true;
+            if (hosts->ports.pad_request != 0 && id == hosts->ports.pad_request)
+            {
+                hosts->ports.report_fresh = true;   // the answer to the request sent behind our first pad
+            }
         }
         return true;
     }
@@ -130,7 +153,18 @@ void host_ports_link_ready(Hosts* hosts)
     host_ports_request(hosts);
 }
 
-// Where our pads play there: asked once connected (a guest's port comes by itself).
+// Once a loop (under the lock): when the first report sent once the host had
+// our pad came (hosts_pad_join_due waits a little after it).
+void host_ports_update(Hosts* hosts, double now)
+{
+    if (hosts->ports.report_fresh && hosts->ports.report_fresh_at < 0.0)
+    {
+        hosts->ports.report_fresh_at = now;
+    }
+}
+
+// Where our pads play there: asked once connected, and again behind the
+// first pad packet (a guest's port comes by itself).
 void host_ports_request_controllers(Hosts* hosts)
 {
     uint8_t request[16];
