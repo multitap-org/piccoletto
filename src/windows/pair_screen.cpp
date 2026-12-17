@@ -9,6 +9,7 @@
 
 #include <SDL3/SDL_timer.h>
 
+#include "imgui.h"
 #include "piccoletto_text.h"
 #include "pixel_font_imgui.h"
 #include "touch_header.h"
@@ -281,6 +282,34 @@ static float draw_keypad(PairScreen* pair, const TouchUi* ui, bool active, float
     return y + 3.0f * key_height + 2.0f * GAP;
 }
 
+// The physical keyboard types the code too (the number row and the keypad's
+// digits; Backspace takes the last one off). Returns true when Enter was
+// pressed: PAIR, if the code can be sent.
+static bool type_from_keyboard(PairScreen* pair, bool active)
+{
+    if (!active)
+    {
+        return false;
+    }
+    for (int32_t i = 0; i < 10; i++)
+    {
+        ImGuiKey row = static_cast<ImGuiKey>(ImGuiKey_0 + i);
+        ImGuiKey keypad = static_cast<ImGuiKey>(ImGuiKey_Keypad0 + i);
+        size_t typed = std::strlen(pair->typed);
+        if ((ImGui::IsKeyPressed(row) || ImGui::IsKeyPressed(keypad)) && typed < NET_PAIR_CODE_DIGITS)
+        {
+            pair->typed[typed] = static_cast<char>('0' + i);
+            pair->typed[typed + 1] = '\0';
+        }
+    }
+    size_t typed = std::strlen(pair->typed);
+    if (ImGui::IsKeyPressed(ImGuiKey_Backspace) && typed > 0)
+    {
+        pair->typed[typed - 1] = '\0';
+    }
+    return ImGui::IsKeyPressed(ImGuiKey_Enter, false) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false);
+}
+
 // The four lamps, one lit at a time (1 2 3 4 3 2 1 ...), then `text`
 // blinking (on more lines within `width`): something is being waited for.
 static void draw_waiting(const TouchUi* ui, float x, float y, const char* text, float width)
@@ -473,10 +502,11 @@ static void draw_device(PairScreen* pair, const TouchUi* ui, const PairScreenSta
     {
         draw_waiting_for(ui, view->strings, at->right_x, pad_y + 8.0f, view->host_name, column);
     }
+    bool enter = type_from_keyboard(pair, active);
     bool complete = net_pair_code_valid(pair->typed) && view->code_ready && !view->checking;
     int32_t tapped = draw_buttons(ui, piccoletto_text(view->strings, Str::pair_button), complete,
                                   piccoletto_text(view->strings, Str::common_cancel), at->right_x, at->bottom, column, at->landscape);
-    if (tapped == 1)
+    if (tapped == 1 || (enter && complete))
     {
         *tap = PairScreenPress::submit;
     }

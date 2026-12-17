@@ -775,6 +775,13 @@ function piccoletto_shell_start() {
       const target = event.target;
       if (target !== null && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
         event.stopPropagation();
+        // Enter in the code's field is PAIR (as the app's own screen).
+        if (type === 'keydown' && event.key === 'Enter' && target.id === 'pair-code') {
+          const pair = document.querySelector('[data-act="pair_enter"]');
+          if (pair !== null && !pair.disabled) {
+            piccoletto_act('pair_enter');
+          }
+        }
       }
     });
   }
