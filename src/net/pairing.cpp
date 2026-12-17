@@ -1,6 +1,6 @@
 // Pairing from this phone: PAIR A DEVICE on the LAN, ENTER A CODE through a
-// beacon, and GENERATE PAIRING CODE (a listener of its own while the code is
-// up).
+// beacon, GENERATE PAIRING CODE and a piccolo's request (on this phone's
+// listener, which runs the whole time).
 
 #include "pairing.h"
 
@@ -116,18 +116,90 @@ bool hosts_link_beacon(const char* text, std::string* beacon)
     return text != nullptr && std::strchr(text, '#') != nullptr && net_pair_link_parse(text, key, beacon);
 }
 
-// --- GENERATE PAIRING CODE --------------------------------------------------
+// --- This phone's listener ---------------------------------------------------
 
-// GENERATE PAIRING CODE's listener: what happened to the code shown, through
-// multitap-net's NetPairOffer. A device that typed it is paired at once
-// (saved by the listener in the shared device file; `known` follows): PAIRED
-// WITH, what it lets us use NOT KNOWN YET until its user ticked (its DONE,
-// `granted`), as piccolo (N9). The listener stops then, or NET_PAIR_WAIT_SECONDS
-// after the pairing for a user who never ticks (the device stays paired; what
-// it lets us use comes with the next connection; one that leaves first is
-// over at once), or when the code went by
-// itself (timed out, guessed at too often). A device asking without our code
-// (a LAN request) is refused: piccoletto offers nothing to grant.
+// The listener (Andrés, 2026-12-17: every picco app is discoverable while it's
+// open): frontends-common's NetService on any free port, answering LAN
+// discovery on `discovery_port` the whole time (shared with every app on this
+// device; none in a browser), so a piccolo's PAIR A DEVICE lists this phone
+// and may ask it to pair; on the beacon only while GENERATE PAIRING CODE
+// shows a code. False (logged) if it can't start: GENERATE PAIRING CODE tries
+// again.
+bool pairing_listener_start(Hosts* hosts, const NetKeypair* identity)
+{
+    if (hosts->code.running)
+    {
+        return true;
+    }
+    hosts->code.service.access = NetAccess{};
+    hosts->code.service.discovery_port = hosts->lan ? hosts->discovery_port : 0;
+    if (!net_service_start(&hosts->code.service, 0, &hosts->device_info, identity, hosts->trust_path.c_str()))
+    {
+        SDL_Log("Network: this phone's listener couldn't start (not discoverable; GENERATE PAIRING CODE tries again)");
+        net_service_stop(&hosts->code.service);
+        return false;
+    }
+    if (hosts->code.service.discovery_failed)
+    {
+        SDL_Log("Network: LAN discovery's port %u couldn't be opened: piccolos won't find this phone",
+                static_cast<unsigned>(hosts->code.service.discovery_port));
+    }
+    hosts->code.running = true;
+    hosts->code.beacon_on = false;
+    return true;
+}
+
+void pairing_listener_stop(Hosts* hosts)
+{
+    if (hosts->code.running)
+    {
+        net_service_stop(&hosts->code.service);
+        hosts->code.running = false;
+        hosts->code.beacon_on = false;
+        net_pair_offer_network_stopped(&hosts->code.offer);
+    }
+}
+
+// The phone's new name, in discovery's replies and the pairing messages from
+// now on (as piccolo's net_update does for its own).
+void pairing_listener_set_name(Hosts* hosts)
+{
+    if (!hosts->code.running)
+    {
+        return;
+    }
+    net_service_lock(&hosts->code.service);
+    hosts->code.service.access.name = hosts->device_info.name;
+    hosts->code.service.access.info = hosts->device_info;
+    hosts->code.service.access.session.host.name = hosts->device_info.name;
+    net_service_unlock(&hosts->code.service);
+}
+
+// The listener off the beacon (the shown code's pairing is over, or it went).
+static void beacon_off(Hosts* hosts)
+{
+    if (hosts->code.beacon_on)
+    {
+        net_service_set_beacon(&hosts->code.service, nullptr);
+        hosts->code.beacon_on = false;
+    }
+}
+
+// --- GENERATE PAIRING CODE and a piccolo's request -----------------------------
+
+// The listener's events: what happened to the code shown, or to a piccolo's
+// request, through multitap-net's NetPairOffer. A piccolo that picked this
+// phone in its PAIR A DEVICE asks (pair_ask): the request's code pops up on
+// PAIR (app_hosts' hosts_follow), its user types it there and ticks what this
+// phone may use (its DONE: `granted`); piccoletto ticks nothing (it offers
+// nothing). A device that typed our code (shown or the request's) is paired at
+// once (saved by the listener in the shared device file; `known` follows):
+// PAIRED WITH, what it lets us use NOT KNOWN YET until its user ticked, as
+// piccolo (N9). The shown code's beacon goes once that is over (told, or
+// NET_PAIR_WAIT_SECONDS after the pairing for a user who never ticks: the
+// device stays paired, what it lets us use comes with the next connection;
+// one that leaves first is over at once), or when the code went by itself
+// (timed out, guessed at too often). The listener itself stays.
 void pairing_code_update(Hosts* hosts, double now)
 {
     if (!hosts->code.running)
@@ -144,18 +216,18 @@ void pairing_code_update(Hosts* hosts, double now)
     net_service_lock(&hosts->code.service);
     while (net_service_next(&hosts->code.service, &event))
     {
-        if (event.type == NetAccessEventType::pairing_requested)
-        {
-            net_access_refuse_pairing(&hosts->code.service.access, event.peer);
-            continue;
-        }
         news |= net_pair_offer_take(offer, &event, now);
         if (event.type == NetAccessEventType::closed && offer->done && !offer->done_there_known &&
             event.peer == offer->done_peer)
         {
             left = true;
         }
-        if (event.type == NetAccessEventType::paired && (news & NET_PAIR_NEWS_PAIRED) != 0)
+        if (event.type == NetAccessEventType::pairing_requested && offer->request && offer->request_peer == event.peer)
+        {
+            SDL_Log("Network: %s asks to pair: our code is up%s", offer->request_info.name,
+                    event.retry ? " (a new one: the last was wrong)" : "");
+        }
+        else if (event.type == NetAccessEventType::paired && (news & NET_PAIR_NEWS_PAIRED) != 0)
         {
             SDL_Log("Network: %s typed our code: paired", offer->done_info.name);
         }
@@ -179,6 +251,10 @@ void pairing_code_update(Hosts* hosts, double now)
         }
     }
     net_service_unlock(&hosts->code.service);
+    if (!hosts->code.beacon_on)
+    {
+        return;
+    }
     bool gone = (news & NET_PAIR_NEWS_CODE_GONE) != 0;
     bool told = offer->done && offer->done_there_known;
     bool never_told = offer->done && !offer->done_there_known && (left || now - offer->done_since >= NET_PAIR_WAIT_SECONDS);
@@ -189,21 +265,25 @@ void pairing_code_update(Hosts* hosts, double now)
     }
     if (gone || told || never_told)
     {
-        net_service_stop(&hosts->code.service);
-        hosts->code.running = false;
-        net_pair_offer_network_stopped(offer);   // (PAIRED WITH and the notice stay)
+        beacon_off(hosts);
     }
 }
 
+// Leaving PAIR (CANCEL, DONE, the other tab, back): the shown code goes, a
+// request up is refused (as piccolo's: closing it refuses it), PAIRED WITH is
+// dismissed, the listener leaves the beacon. The listener itself stays.
 void pairing_end_shown(Hosts* hosts)
 {
     if (hosts->code.running)
     {
         net_service_lock(&hosts->code.service);
         net_pair_offer_end_shown(&hosts->code.offer, &hosts->code.service.access);
+        if (hosts->code.offer.request)
+        {
+            net_pair_offer_refuse(&hosts->code.offer, &hosts->code.service.access);
+        }
         net_service_unlock(&hosts->code.service);
-        net_service_stop(&hosts->code.service);
-        hosts->code.running = false;
+        beacon_off(hosts);
     }
     hosts->code.offer = NetPairOffer{};
     hosts->code.failed = false;
@@ -217,33 +297,34 @@ bool hosts_show_code(Hosts* hosts, const char* beacon, double now)
     }
     pairing_end_shown(hosts);
     hosts->code.failed = true;   // until it is up
-    NetKeypair identity;
-    NetIdentityLoad load = net_identity_open_file(hosts->identity_path.c_str(), &identity);
-    if (load != NetIdentityLoad::loaded && load != NetIdentityLoad::created)
+    if (!hosts->code.running)
     {
-        // (Read at start, so it went unreadable since: never made anew, which
-        // would undo every pairing.)
-        if (load == NetIdentityLoad::unreadable)
+        // The listener didn't start with networking: again now.
+        NetKeypair identity;
+        NetIdentityLoad load = net_identity_open_file(hosts->identity_path.c_str(), &identity);
+        if (load != NetIdentityLoad::loaded && load != NetIdentityLoad::created)
         {
-            hosts->identity_unreadable = true;
-            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Pairing: net_identity.cfg is there but can't be read; no code");
+            // (Read at start, so it went unreadable since: never made anew,
+            // which would undo every pairing.)
+            if (load == NetIdentityLoad::unreadable)
+            {
+                hosts->identity_unreadable = true;
+                SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Pairing: net_identity.cfg is there but can't be read; no code");
+            }
+            net_keypair_wipe(&identity);
+            return false;
         }
+        bool started = pairing_listener_start(hosts, &identity);
         net_keypair_wipe(&identity);
-        return false;
+        if (!started)
+        {
+            return false;
+        }
     }
-    // Any free port: nobody finds piccoletto on the LAN (it offers nothing);
-    // the code's room on the beacon is how a device reaches it.
-    hosts->code.service.access = NetAccess{};
-    bool started = net_service_start(&hosts->code.service, 0, &hosts->device_info, &identity, hosts->trust_path.c_str());
-    net_keypair_wipe(&identity);
-    if (!started)
-    {
-        net_service_stop(&hosts->code.service);
-        return false;
-    }
-    hosts->code.running = true;
+    // The code's room on the beacon is how a device elsewhere reaches it.
     const char* server = beacon != nullptr && beacon[0] != '\0' ? beacon : NET_BEACON_DEFAULT_SERVER;
     net_service_set_beacon(&hosts->code.service, server);
+    hosts->code.beacon_on = true;
     net_service_lock(&hosts->code.service);
     bool shown = net_pair_offer_show(&hosts->code.offer, &hosts->code.service.access, now);
     net_service_unlock(&hosts->code.service);
@@ -464,4 +545,10 @@ void pairing_expire(Hosts* hosts, double now)
     {
         hosts->pair.ended = true;
     }
+}
+
+// A piccolo's request to pair is up (its code to show on PAIR), not answered yet.
+bool pairing_request_up(const Hosts* hosts)
+{
+    return hosts->code.running && hosts->code.offer.request && !hosts->code.offer.done;
 }

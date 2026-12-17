@@ -62,7 +62,8 @@
 // beacon; the throwaway key is net_client's.
 //
 // Discovery asks the LAN; only devices offering something the phone uses are
-// listed for pairing (an old one, whose reply says nothing about that, too). A discovered host is matched to a paired one by
+// listed for pairing (an old one, whose reply says nothing about that, too),
+// never another piccoletto. A discovered host is matched to a paired one by
 // its key id (discovery v3), which gives its LAN address now.
 //
 // The paired link (Andrés, 2026-12-17: two paired devices that are both
@@ -75,7 +76,13 @@
 // internet) only while its beacon says it's registered there, or the modes'
 // connection to it went through the beacon. In a browser (no LAN, no
 // paired link) a host is REMOTE until a try to reach it fails.
-
+//
+// This phone is always discoverable while the app is open (Andrés,
+// 2026-12-17): the listener of GENERATE PAIRING CODE (hosts->code) runs the
+// whole time and answers LAN discovery; a piccolo that picks this phone in
+// its PAIR A DEVICE asks to pair (pair_ask), and this phone pops its code up
+// on PAIR (the GENERATE PAIRING CODE screen) for that piccolo's user to type
+// and tick.
 
 #include <cstdint>
 #include <string>
@@ -197,14 +204,16 @@ struct HostsPair
     bool                   ended = false;       // back to the list with try_.notice (the pick and the typed code go)
 };
 
-// GENERATE PAIRING CODE: multitap-net's NetPairOffer (the shown code, PAIRED
-// WITH, why a code went) on a listener of our own while it is needed
+// GENERATE PAIRING CODE and a piccolo's request: multitap-net's NetPairOffer
+// (the shown code or the request's, PAIRED WITH, why a code went) on this
+// phone's listener, which runs the whole time and answers LAN discovery
 // (pairing.cpp). shown_grants stays 0: piccoletto grants nothing.
 struct HostsCode
 {
     NetPairOffer           offer;
     bool                   failed = false;      // the last code couldn't be shown (no identity, no listener): NETWORK ERROR
     bool                   running = false;     // `service` runs
+    bool                   beacon_on = false;   // the listener waits on the beacon (a shown code, until its pairing is over)
     NetService             service;
 };
 
@@ -290,6 +299,10 @@ struct Hosts
     // net_identity_open_file): networking stays off and it is never saved over.
     bool                   identity_unreadable = false;
     std::string            trust_path;          // net_devices.cfg
+    // Where the listener answers LAN discovery, set before hosts_create: the
+    // app's NET_DISCOVERY_PORT (shared with every app on this device); 0 =
+    // none (tests, which mustn't answer the real LAN, or a free one of theirs).
+    uint16_t               discovery_port = 0;
     uint32_t               next_request = 1;    // ids for requests to the host
     bool                   trust_unreadable = false;   // net_devices.cfg is there but could not be read: a pairing
                                                        // isn't saved (the client's trust_readable, read each frame)

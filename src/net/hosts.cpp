@@ -71,8 +71,10 @@ bool hosts_create(Hosts* hosts, const char* settings_folder, const NetDeviceInfo
     {
         SDL_Log("Network: no LAN here: hosts are met across the internet (pair links)");
     }
-    // A quiet link to every paired host on the LAN (it doesn't stop
-    // networking when it can't start).
+    // Always discoverable while open (Andrés, 2026-12-17), and a quiet link
+    // to every paired host on the LAN. Neither stops networking when it
+    // can't start: GENERATE PAIRING CODE tries the listener again.
+    pairing_listener_start(hosts, &identity);
     paired_link_start(hosts, &identity);
     net_keypair_wipe(&identity);
     net_client_service_lock(&hosts->net);
@@ -93,6 +95,7 @@ void hosts_destroy(Hosts* hosts)
     }
     pairing_end_shown(hosts);
     paired_link_stop(hosts);
+    pairing_listener_stop(hosts);
     net_client_service_lock(&hosts->net);
     net_client_close(&hosts->net.client);
     net_client_service_unlock(&hosts->net);
@@ -116,6 +119,7 @@ void hosts_set_name(Hosts* hosts, const char* phone_name)
     net_client_set_name(&hosts->net.client, phone_name);
     net_client_service_unlock(&hosts->net);
     paired_link_set_name(hosts, phone_name);
+    pairing_listener_set_name(hosts);
 }
 
 const KnownHost* hosts_host(const Hosts* hosts, int32_t index)

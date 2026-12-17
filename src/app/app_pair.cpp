@@ -157,8 +157,10 @@ void pair_view(App* app, PairScreenState* view, PairLists* lists)
     }
     // GENERATE PAIRING CODE: PAIRED WITH at once once a device typed it, what
     // it lets this phone use NOT KNOWN YET until it says (piccolo's way, N9).
+    // A piccolo's request (it picked this phone in its PAIR A DEVICE): its
+    // code, on the same screen as a shown one.
     const NetPairOffer* offer = &hosts->code.offer;
-    view->busy_code = offer->shown;
+    view->busy_code = offer->shown || offer->request;
     if (offer->done)
     {
         view->code_step = PairCodeStep::done;
@@ -173,6 +175,11 @@ void pair_view(App* app, PairScreenState* view, PairLists* lists)
         view->done_name = offer->done_info.name;
         view->done_kind = net_app_kind_label(offer->done_info.kind);
         view->done_granted = app->pair.granted.c_str();
+    }
+    else if (offer->request)
+    {
+        view->code_step = PairCodeStep::showing;
+        view->shown_code = offer->request_code;
     }
     else if (offer->shown)
     {
@@ -248,7 +255,7 @@ NavRequest pair_tap(App* app, PairScreenPress tap, int32_t found_count)
         pair_device_reset(app);   // typing a code: back to the list
         break;
     case PairScreenPress::send_code:
-        send_code(&app->strings, hosts->code.offer.shown_code);
+        send_code(&app->strings, hosts->code.offer.request ? hosts->code.offer.request_code : hosts->code.offer.shown_code);
         break;
     case PairScreenPress::retry:
         // TRY AGAIN: networking first if it isn't running, then (GENERATE

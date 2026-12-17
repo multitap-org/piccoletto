@@ -58,8 +58,14 @@ void discovery_send(Hosts* hosts, double now)
 
 // Found and offering something this phone uses (an old device that doesn't
 // say what it offers is listed too): PAIR A DEVICE lists it, paired or not.
+// Never another piccoletto (Andrés, 2026-12-17: piccolettos filter each other
+// out; one offers nothing anyway, this says it outright).
 static bool listed(const Hosts* hosts, const NetFoundDevice* found)
 {
+    if (found->kind == NetAppKind::piccoletto)
+    {
+        return false;
+    }
     return !found->offers_known || (found->offers & hosts->device_info.uses) != 0;
 }
 

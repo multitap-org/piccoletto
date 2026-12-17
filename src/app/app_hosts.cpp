@@ -12,6 +12,7 @@
 #include <SDL3/SDL.h>
 
 #include "hosts.h"
+#include "pairing.h"
 #include "net_device_info.h"
 #include "net_trust.h"
 #include "piccoletto_version.h"
@@ -156,6 +157,7 @@ void networking_start(App* app)
     }
     NetDeviceInfo info;
     device_info(app, &info);
+    app->hosts.discovery_port = NET_DISCOVERY_PORT;   // always discoverable while open (Andrés, 2026-12-17)
     hosts_create(&app->hosts, app->files.settings_folder.c_str(), &info);
 }
 
@@ -183,5 +185,21 @@ void hosts_follow(App* app)
     if (app->overlays.devices_open && !selected_full_access(app) && !app->testing)
     {
         app->overlays.devices_open = false;
+    }
+    // A piccolo picked this phone in its PAIR A DEVICE and asks to pair
+    // (Andrés, 2026-12-17: every flow works both ways): PAIR opens on
+    // GENERATE PAIRING CODE with the request's code, for that piccolo's user
+    // to type there (and tick). Decided by me (check): never over GAMEPAD or
+    // REMOTE PLAY (a game isn't cut; the request waits its 5 minutes and pops
+    // up once back on HOME), nor over a PAIR A DEVICE try of this phone's own.
+    bool own_try = app->hosts.pair.try_.step != NetPairStep::list;
+    if (pairing_request_up(&app->hosts) && !on_pad_screen && !app->testing && !own_try)
+    {
+        if (app->screen != Screen::pair)
+        {
+            SDL_Log("Pairing: %s asks to pair with this phone: PAIR", app->hosts.code.offer.request_info.name);
+            go_to(app, Screen::pair);
+        }
+        app->pair.screen.mode = PairMode::code;
     }
 }

@@ -769,13 +769,32 @@ static void code_typed_never_ticked(Pump* pump, const std::string& root, const c
     pump_once(pump);
     check(hosts->code.offer.done && !hosts->code.offer.done_there_known,
           "never ticks: past the wait it is still shown paired, what it grants not known yet (n9)");
-    check(!hosts->code.running, "never ticks: the listener stopped");
+    check(hosts->code.running && !hosts->code.beacon_on, "never ticks: off the beacon; the listener stays (discoverable)");
     pairing_end_shown(hosts);
     net_client_destroy(other);
     delete other;
     net_keypair_wipe(&identity);
 }
 
+
+// Updates a phone until a host named `name` is in its list (the paired list
+// is followed a frame later), at most a second.
+static void pump_until_known(Hosts* hosts, const char* name)
+{
+    double end = now_seconds() + 1.0;
+    while (now_seconds() < end)
+    {
+        hosts_update(hosts, now_seconds());
+        for (size_t i = 0; i < hosts->known.list.size(); i++)
+        {
+            if (hosts->known.list[i].name == name)
+            {
+                return;
+            }
+        }
+        SDL_Delay(1);
+    }
+}
 
 // --- The paired link (Andrés, 2026-12-17) -----------------------------------
 
@@ -920,6 +939,154 @@ static void paired_link_checks(Pump* pump, const std::string& phone_dir, const N
     check(pair_lan(pump, address) && pump->hosts->pair.try_.step == NetPairStep::done, "paired link: paired again");
     pairing_back_to_list(pump->hosts);   // DONE
     pump_for(pump, 0.3);
+}
+
+// This phone's listener runs the whole time (bug 9): it answers LAN
+// discovery as a piccoletto, piccolettos don't list each other, and a piccolo
+// that picks it in its PAIR A DEVICE gets its code popped up here, types it,
+// and ticks what the phone may use there.
+static void listener_checks(const std::string& root)
+{
+    std::string dir = root + "/phone_listener";
+    std::string piccolo_dir = root + "/piccolo_asks";
+    check(host_fs_make_directories(dir.c_str()) && host_fs_make_directories(piccolo_dir.c_str()),
+          "listener: folders");
+    NetDeviceInfo info = device_info("SECOND PHONE", NetAppKind::piccoletto, 0, PHONE_USES);
+    Hosts* phone = new Hosts{};
+    // A port of the test's own (the real LAN's 25600 is never answered from a test).
+    uint64_t seed = static_cast<uint64_t>(SDL_GetTicksNS());
+    phone->discovery_port = static_cast<uint16_t>(33000 + seed % 8000);
+    check(hosts_create(phone, dir.c_str(), &info) && phone->code.running && !phone->code.service.discovery_failed,
+          "listener: up from the start, answering discovery");
+    NetAddress at;
+    check(net_address_from_text("127.0.0.1", phone->discovery_port, &at), "listener: its discovery address");
+    // Asked as a piccolo asks the LAN: the reply says piccoletto, offers nothing.
+    NetHost asker;
+    check(net_host_create_client(&asker), "listener: an asker");
+    check(net_host_discover_at(&asker, at), "listener: asked");
+    NetDiscoveryReply reply;
+    NetAddress listens;
+    bool replied = false;
+    double end = now_seconds() + 3.0;
+    while (now_seconds() < end && !replied)
+    {
+        hosts_update(phone, now_seconds());
+        NetEvent event;
+        while (net_host_poll(&asker, &event))
+        {
+            if (event.type == NetEventType::discovered && std::strcmp(event.discovered.name, "SECOND PHONE") == 0)
+            {
+                reply = event.discovered;
+                listens = event.address;
+                replied = true;
+            }
+        }
+        SDL_Delay(1);
+    }
+    check(replied && reply.kind == static_cast<uint8_t>(NetAppKind::piccoletto) && reply.offers == 0 &&
+              reply.port == net_host_port(&phone->code.service.access.session.host),
+          "listener: it answers discovery, a piccoletto at its listener's port");
+    net_host_destroy(&asker);
+
+    // Another piccoletto finds it but never lists it.
+    NetAddress phone_listens = at;
+    phone_listens.port = reply.port;
+    Hosts* other = new Hosts{};
+    NetDeviceInfo other_info = device_info("THIRD PHONE", NetAppKind::piccoletto, 0, PHONE_USES);
+    std::string other_dir = root + "/phone_other";
+    check(host_fs_make_directories(other_dir.c_str()) && hosts_create(other, other_dir.c_str(), &other_info),
+          "listener: another piccoletto");
+    bool found = false;
+    end = now_seconds() + 3.0;
+    while (now_seconds() < end && !found)
+    {
+        net_host_discover_at(&other->found.discovery, at);
+        double step_end = now_seconds() + 0.1;
+        while (now_seconds() < step_end)
+        {
+            hosts_update(phone, now_seconds());
+            hosts_update(other, now_seconds());
+            SDL_Delay(1);
+        }
+        found = net_discovery_list_find_address(&other->found.list, &phone_listens) >= 0;
+    }
+    bool listed = false;
+    for (int32_t i = 0; i < hosts_listed_count(other); i++)
+    {
+        listed = listed || std::strcmp(hosts_listed(other, i)->name.c_str(), "SECOND PHONE") == 0;
+    }
+    check(found && !listed && hosts_unpaired_count(other) == 0,
+          "listener: another piccoletto finds it but doesn't list it (piccolettos filter each other out)");
+    hosts_destroy(other);
+    delete other;
+
+    // A piccolo picks it in PAIR A DEVICE: it asks (pair_ask), the phone pops
+    // its code up, the piccolo's user types it and ticks GAMEPAD + REMOTE PLAY.
+    NetKeypair piccolo_identity;
+    check(net_identity_load_or_create((piccolo_dir + "/identity.cfg").c_str(), &piccolo_identity), "listener: a piccolo's identity");
+    NetDeviceInfo piccolo_info = device_info("LIVING ROOM", NetAppKind::piccolo, NET_CAPS_ALL, NET_CAP_SHARE | NET_CAP_SETTINGS);
+    NetClient* piccolo = new NetClient{};
+    check(net_client_create(piccolo, &piccolo_identity, &piccolo_info, (piccolo_dir + "/devices.cfg").c_str()),
+          "listener: the piccolo's client");
+    check(net_client_connect(piccolo, phone_listens, true), "listener: the piccolo connects to pair");
+    bool asked = false;
+    bool paired = false;
+    bool popped = false;
+    end = now_seconds() + 10.0;
+    while (now_seconds() < end && !(paired && phone->code.offer.done && phone->code.offer.done_there_known))
+    {
+        hosts_update(phone, now_seconds());
+        popped = popped || pairing_request_up(phone);
+        NetClientEvent event;
+        while (net_client_poll(piccolo, &event))
+        {
+            if (event.type == NetClientEventType::code_needed)
+            {
+                asked = true;
+            }
+            if (event.type == NetClientEventType::ready && event.newly_paired && event.device >= 0)
+            {
+                paired = true;
+                net_client_set_grants(piccolo, static_cast<uint32_t>(event.device), NET_CAP_GAMEPAD | NET_CAP_STREAM);   // its DONE
+            }
+        }
+        if (asked && pairing_request_up(phone) && net_pair_code_valid(phone->code.offer.request_code))
+        {
+            check(net_client_enter_code(piccolo, phone->code.offer.request_code), "listener: the piccolo's user types the code");
+            asked = false;
+        }
+        SDL_Delay(1);
+    }
+    check(popped, "listener: the request's code is up on the phone (PAIR pops it up)");
+    check(paired, "listener: the piccolo paired with the phone");
+    check(phone->code.offer.done && std::strcmp(phone->code.offer.done_info.name, "LIVING ROOM") == 0 &&
+              phone->code.offer.done_there == (NET_CAP_GAMEPAD | NET_CAP_STREAM),
+          "listener: the phone shows PAIRED WITH it and what it may use there");
+    pump_until_known(phone, "LIVING ROOM");
+    bool known = false;
+    for (size_t i = 0; i < phone->known.list.size(); i++)
+    {
+        known = known || (phone->known.list[i].name == "LIVING ROOM" &&
+                          phone->known.list[i].granted == (NET_CAP_GAMEPAD | NET_CAP_STREAM));
+    }
+    check(known, "listener: the piccolo is on the phone's HOME, with GAMEPAD and REMOTE PLAY");
+    pairing_end_shown(phone);   // DONE
+    check(phone->code.running, "listener: still up after DONE (discoverable)");
+    net_client_close(piccolo);
+    for (int32_t i = 0; i < 50; i++)
+    {
+        hosts_update(phone, now_seconds());
+        NetClientEvent event;
+        while (net_client_poll(piccolo, &event))
+        {
+        }
+        SDL_Delay(2);
+    }
+    net_client_destroy(piccolo);
+    delete piccolo;
+    net_keypair_wipe(&piccolo_identity);
+    hosts_destroy(phone);
+    delete phone;
 }
 
 int main(int argc, char** argv)
@@ -1631,7 +1798,7 @@ int main(int argc, char** argv)
     check(hosts->code.offer.done && std::strcmp(hosts->code.offer.done_info.name, "ANA'S DECK") == 0 &&
               hosts->code.offer.done_there == NET_CAP_STREAM && !hosts->code.offer.shown,
           "paired here, with what it granted: REMOTE PLAY; the code is gone");
-    check(!hosts->code.running, "the listener stopped");
+    check(hosts->code.running && !hosts->code.beacon_on, "off the beacon; the listener stays (discoverable)");
     pump_for(&pump, 0.1);
     bool listed = false;
     for (size_t i = 0; i < hosts->known.list.size(); i++)
@@ -1699,6 +1866,10 @@ int main(int argc, char** argv)
     delete hosts;
     pump.beacon_server = nullptr;
     pump.beacon_net = nullptr;
+
+    // This phone's listener: discoverable, never listed on another
+    // piccoletto, a piccolo's request to pair (bug 9).
+    listener_checks(root);
 
     net_access_destroy(access);
     delete access;

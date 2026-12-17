@@ -1,8 +1,8 @@
 #pragma once
 
 // Pairing from this phone: PAIR A DEVICE on the LAN, ENTER A CODE through a
-// beacon, and GENERATE PAIRING CODE (a listener of its own while the code is
-// up).
+// beacon, GENERATE PAIRING CODE, and a piccolo's request to pair with this
+// phone (both on this phone's listener, which runs the whole time).
 //
 // PAIR A DEVICE's steps are multitap-net's NetPairTry (net_pair_flow.h, the
 // same as piccolo's), held in hosts.pair: the start and the code typed go
@@ -70,7 +70,13 @@ void pairing_back_to_list(Hosts* hosts);
 void pairing_take_event(Hosts* hosts, const NetClientEvent* event, double now);
 void pairing_expire(Hosts* hosts, double now);
 
-// GENERATE PAIRING CODE (hosts_show_code, pairing_end_shown: hosts.h)
+// This phone's listener (always on: discovery, a piccolo's request, GENERATE PAIRING CODE)
+bool pairing_listener_start(Hosts* hosts, const NetKeypair* identity);
+void pairing_listener_stop(Hosts* hosts);
+void pairing_listener_set_name(Hosts* hosts);
+
+// GENERATE PAIRING CODE and a piccolo's request (hosts_show_code, pairing_end_shown: hosts.h)
 void pairing_code_update(Hosts* hosts, double now);
+bool pairing_request_up(const Hosts* hosts);
 Str pairing_code_notice_text(const Hosts* hosts);
 int32_t pairing_code_host_index(const Hosts* hosts);
