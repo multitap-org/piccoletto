@@ -306,7 +306,7 @@ if(EMSCRIPTEN)
         -sINITIAL_MEMORY=128mb
         -sSTACK_SIZE=1mb -sDEFAULT_PTHREAD_STACK_SIZE=1mb
         -sEXPORTED_RUNTIME_METHODS=FS,ENV,ccall
-        -sWASMFS -sPTHREAD_POOL_SIZE=4
+        -sWASMFS -sPTHREAD_POOL_SIZE=5   # 5: the paired links' thread too
         "--embed-file=${CMAKE_CURRENT_SOURCE_DIR}/deps/piccolo-shaders-legacy@/shaders/gl"
         "--exclude-file=${CMAKE_CURRENT_SOURCE_DIR}/deps/piccolo-shaders-legacy/.git"
         # The translations (lang/<code>.po, a few KB), where piccoletto_text.cpp

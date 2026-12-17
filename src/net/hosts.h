@@ -70,9 +70,11 @@
 // online always keep a basic connection, even with no feature in use;
 // paired_link.cpp on multitap-net's NetPairedLinks): a quiet connection to
 // every paired host on the LAN, so FORGET there, a change of what it lets
-// this phone use and presence reach the phone at once. A host is ONLINE
+// this phone use and presence reach the phone at once. It's light (Andrés,
+// 2026-12-17): it takes none of the host's 8 places and the host shows it
+// nowhere, so it stays up during GAMEPAD and REMOTE PLAY too. A host is ONLINE
 // while its link (or the connection the modes use, on the LAN) is up, and
-// OFFLINE within a second of it no longer answering; REMOTE (across the
+// OFFLINE within a second of it no longer answering, in a mode too; REMOTE (across the
 // internet) only while its beacon says it's registered there, or the modes'
 // connection to it went through the beacon. In a browser (no LAN, no
 // paired link) a host is REMOTE until a try to reach it fails.
@@ -124,8 +126,6 @@ struct KnownHost
     bool           online = false;          // ONLINE: its paired link (or the modes' connection) is up on the LAN
     bool           remote = false;          // REMOTE: not online, and its beacon says it's there (or the modes'
                                             // connection to it went through the beacon)
-    double         held_until = 0.0;        // the modes' connection to it on the LAN just ended: ONLINE until then
-                                            // while its paired link comes back (a moment)
     bool           unreachable = false;     // (a browser) this run: the last try to reach it (its beacon) found
                                             // nobody; until a connection gets through HOME says OFFLINE
     uint32_t       down_kbps = 0;           // last completed speed test: what got through, host -> phone
@@ -217,15 +217,16 @@ struct HostsCode
     NetService             service;
 };
 
-// The paired links (paired_link.cpp): multitap-net's NetPairedLinks, and the
-// modes' connection's host it leaves out (by key: the list may move).
+// The paired links (paired_link.cpp): multitap-net's NetPairedLinks, and what
+// its link says about the modes' connection's host (by key: the list may move).
 struct HostsPaired
 {
     NetPairedLinks         links;
     bool                   running = false;     // started (not in a browser: no LAN there)
     bool                   feature = false;     // the modes' connection is up to `feature_key`
-    bool                   feature_lan = false; // ... on the LAN (not through the beacon)
     uint8_t                feature_key[NET_KEY_SIZE] = {};
+    bool                   lost = false;        // its link went down during the mode (and isn't back): OFFLINE
+    bool                   shortened = false;   // so the modes' connection gives up after NET_LINK_LOST_TIMEOUT_MS
     std::vector<NetPairedLinkWant>  wants;      // (reused each frame)
     std::vector<NetPairedLinkEvent> events;
 };

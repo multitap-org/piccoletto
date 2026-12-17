@@ -847,7 +847,50 @@ static void paired_link_checks(Pump* pump, const std::string& phone_dir, const N
               pump->hosts->link.status != LinkStatus::ready,
           "paired link: with no mode open the host is ONLINE through its paired link");
     pump_for(pump, 0.2);
-    check(host_authorized_peers(pump->access) == 1, "paired link: the host sees the phone connected (one connection)");
+    // Light (Andrés, 2026-12-17): the host holds the link, but nothing there
+    // shows it (DEVICES' "connected now", FILE TRANSFER and the players count
+    // authorized peers only) and it takes none of the 8 places.
+    check(host_authorized_peers(pump->access) == 0 && net_access_link_count(pump->access) == 1 &&
+              net_access_session_count(pump->access) == 0,
+          "paired link: the host holds the phone's link, invisible (no authorized peer, no session place)");
+
+    // GAMEPAD / REMOTE PLAY: the link stays up beside the modes' connection.
+    check(hosts_connect(pump->hosts, 0) && pump_until_link_done(pump) && pump->hosts->link.status == LinkStatus::ready,
+          "paired link: a mode connects");
+    pump_for(pump, 0.5);
+    check(net_paired_links_up(&pump->hosts->paired.links, pump->hosts->known.list[0].key) &&
+              net_access_link_count(pump->access) == 1 && net_access_session_count(pump->access) == 1 &&
+              host_authorized_peers(pump->access) == 1 && pump->hosts->known.list[0].online,
+          "paired link: it survives a mode (one session and the link, the host sees one device)");
+    // The host dies mid-mode (frozen, no goodbye): OFFLINE within a second
+    // through the link, while the modes' connection (ENet's defaults) is still
+    // up; that one is let go about a second later.
+    {
+        double start = now_seconds();
+        while (now_seconds() - start < 3.0 && pump->hosts->known.list[0].online)
+        {
+            hosts_update(pump->hosts, now_seconds());   // (the phone only: the host isn't pumped)
+            SDL_Delay(1);
+        }
+        double offline = now_seconds() - start;
+        std::printf("paired link: OFFLINE %.3f s after the host died mid-mode\n", offline);
+        check(!pump->hosts->known.list[0].online && offline <= 1.2,
+              "paired link: a host that dies mid-mode is OFFLINE within a second");
+        check(pump->hosts->link.status == LinkStatus::ready && pump->hosts->paired.shortened,
+              "paired link: ... before the modes' connection noticed, whose timeout is made short");
+        while (now_seconds() - start < 5.0 && pump->hosts->link.status == LinkStatus::ready)
+        {
+            hosts_update(pump->hosts, now_seconds());
+            SDL_Delay(1);
+        }
+        double ended = now_seconds() - start;
+        std::printf("paired link: the mode ended %.3f s after the host died\n", ended);
+        check(pump->hosts->link.status != LinkStatus::ready && ended <= 3.0,
+              "paired link: ... and the mode ends soon after (not ENet's 5-30 s)");
+    }
+    hosts_disconnect(pump->hosts);
+    pump_for(pump, 0.3);
+    check(pump_until_online(pump, true, 3.0) >= 0.0, "paired link: ONLINE again once the host answers");
 
     // A change of what the host lets the phone use reaches it idle (bug 3),
     // saved in its paired list, and kept after the phone restarts.

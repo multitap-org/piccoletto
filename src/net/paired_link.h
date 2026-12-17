@@ -9,5 +9,5 @@
 
 void paired_link_start(Hosts* hosts, const NetKeypair* identity);
 void paired_link_stop(Hosts* hosts);
-void paired_link_update(Hosts* hosts, double now);
+void paired_link_update(Hosts* hosts);
 void paired_link_set_name(Hosts* hosts, const char* phone_name);
