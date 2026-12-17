@@ -782,6 +782,10 @@ function piccoletto_shell_start() {
             piccoletto_act('pair_enter');
           }
         }
+        // ... and in the name's field, SAVE.
+        if (type === 'keydown' && event.key === 'Enter' && target.id === 'name-field') {
+          piccoletto_act('name');
+        }
       }
     });
   }

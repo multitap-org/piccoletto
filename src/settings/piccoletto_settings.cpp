@@ -12,6 +12,7 @@
 #include <SDL3/SDL_stdinc.h>
 
 #include "net_device_info.h"
+#include "platform.h"
 #include "retro_ui_theme.h"
 #include "settings_file.h"
 #include "shader_presets.h"
@@ -147,11 +148,21 @@ void piccoletto_settings_load(PiccolettoSettings* settings, const SettingsFile* 
     else
     {
         // Never named: "<HOST NAME> (piccoletto)" from this machine's name, as
-        // piccolo's (frontends-common), when it can be found (else MY PHONE).
+        // piccolo's (frontends-common), when it can be found; in the browser
+        // the browser's name the same way ("FIREFOX (piccoletto)"); else MY PHONE.
         char first[PHONE_NAME_SIZE];
+        char browser[32];
         if (net_device_default_name_here(NetAppKind::piccoletto, first, sizeof(first)))
         {
             piccoletto_settings_set_name(settings, first);
+        }
+        else if (platform_browser_name(browser, sizeof(browser)))
+        {
+            net_device_default_name(browser, NetAppKind::piccoletto, first, sizeof(first));
+            if (first[0] != '\0')
+            {
+                piccoletto_settings_set_name(settings, first);
+            }
         }
     }
     // piccolo's keys (Andrés, 2026-11-30: l7); a file from before has the old
