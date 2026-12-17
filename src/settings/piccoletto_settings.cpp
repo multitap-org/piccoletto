@@ -97,6 +97,33 @@ void piccoletto_settings_set_name(PiccolettoSettings* settings, const char* name
     settings->phone_name[bytes] = '\0';
 }
 
+void piccoletto_settings_default_name(char* out, size_t size)
+{
+    // As piccolo's (frontends-common): "<HOST NAME> (piccoletto)" from this
+    // device's name when it can be found (Android: the activity passes the
+    // device's name, else the model); in the browser the browser's name the
+    // same way ("FIREFOX (piccoletto)"); else MY PHONE.
+    char browser[32];
+    if (net_device_default_name_here(NetAppKind::piccoletto, out, size))
+    {
+        return;
+    }
+    if (platform_browser_name(browser, sizeof(browser)))
+    {
+        net_device_default_name(browser, NetAppKind::piccoletto, out, size);
+        if (out[0] != '\0')
+        {
+            return;
+        }
+    }
+    std::snprintf(out, size, "%s", PiccolettoSettings{}.phone_name);
+}
+
+bool piccoletto_settings_first_start_shown(const PiccolettoSettings* settings, bool opened_with_link, bool settings_unreadable)
+{
+    return !settings->first_start_done && !opened_with_link && !settings_unreadable;
+}
+
 // `key`, or a file from before's `old_key`.
 static const char* get_either(const SettingsFile* file, const char* key, const char* old_key)
 {
@@ -147,28 +174,22 @@ void piccoletto_settings_load(PiccolettoSettings* settings, const SettingsFile* 
     }
     else
     {
-        // Never named: "<HOST NAME> (piccoletto)" from this machine's name, as
-        // piccolo's (frontends-common), when it can be found; in the browser
-        // the browser's name the same way ("FIREFOX (piccoletto)"); else MY PHONE.
         char first[PHONE_NAME_SIZE];
-        char browser[32];
-        if (net_device_default_name_here(NetAppKind::piccoletto, first, sizeof(first)))
-        {
-            piccoletto_settings_set_name(settings, first);
-        }
-        else if (platform_browser_name(browser, sizeof(browser)))
-        {
-            net_device_default_name(browser, NetAppKind::piccoletto, first, sizeof(first));
-            if (first[0] != '\0')
-            {
-                piccoletto_settings_set_name(settings, first);
-            }
-        }
+        piccoletto_settings_default_name(first, sizeof(first));
+        piccoletto_settings_set_name(settings, first);
     }
+    // FIRST START: done, not done yet (a new install, or one opened only by
+    // links so far), or a file from before it (it always has a phone_name):
+    // an existing install, which never sees it.
+    const char* first_start = settings_file_get(file, "", "first_start_done");
+    settings->first_start_done = first_start != nullptr ? std::strcmp(first_start, "true") == 0 : name != nullptr;
     // piccolo's keys (Andrés, 2026-11-30: l7); a file from before has the old
     // ones, read once (the next save writes the new ones and drops those).
     settings->theme = RetroUiTheme::blue;
     retro_ui_theme_from_key(get_either(file, "ui_theme", "theme"), &settings->theme);   // (unknown: BLUE)
+    const char* hd_font = settings_file_get(file, "", "ui_hd_font");
+    settings->hd_font_set = hd_font != nullptr;
+    settings->hd_font = hd_font != nullptr && std::strcmp(hd_font, "true") == 0;
     settings->language = static_cast<AppLanguage>(
         find_key(settings_file_get(file, "", "language"), LANGUAGE_KEYS, static_cast<int32_t>(AppLanguage::count), 0));
     const char* vibrate = get_either(file, "touch_pad_vibrate", "vibrate");
@@ -220,6 +241,11 @@ void piccoletto_settings_save(const PiccolettoSettings* settings, SettingsFile* 
 {
     settings_file_set(file, "", "phone_name", settings->phone_name);
     settings_file_set(file, "", "ui_theme", retro_ui_theme_key(settings->theme));
+    if (settings->hd_font_set)
+    {
+        settings_file_set(file, "", "ui_hd_font", settings->hd_font ? "true" : "false");
+    }
+    settings_file_set(file, "", "first_start_done", settings->first_start_done ? "true" : "false");
     settings_file_set(file, "", "language", LANGUAGE_KEYS[static_cast<int32_t>(settings->language)]);
     settings_file_set(file, "", "touch_pad_vibrate", settings->vibrate ? "true" : "false");
     write_percent(file, "touch_pad_opacity", settings->pad_fill);

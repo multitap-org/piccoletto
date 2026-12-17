@@ -8,6 +8,7 @@
 #include "app_hosts.h"
 #include "app_ui.h"
 #include "app_ui_modes.h"
+#include "platform.h"
 
 #include <string>
 
@@ -25,8 +26,16 @@
 
 // --- Events -----------------------------------------------------------------
 
+// How often a phone asks whether a real keyboard is there (the button guide's line).
+constexpr uint64_t KEYBOARD_ASK_MS = 2000;
+
 void handle_events(App* app)
 {
+    if (PICCOLETTO_MOBILE && SDL_GetTicks() >= app->screens.keyboard_asked_ms)
+    {
+        app->screens.keyboard_asked_ms = SDL_GetTicks() + KEYBOARD_ASK_MS;
+        app->screens.keyboard_there = platform_has_keyboard();
+    }
     SDL_Event event;
     while (SDL_PollEvent(&event))
     {
@@ -59,6 +68,10 @@ void handle_events(App* app)
             {
                 open_link(app, event.drop.data);   // another form of link (a guest link's web address)
             }
+        }
+        if (event.type == SDL_EVENT_KEY_DOWN)
+        {
+            app->screens.guide_gamepad = false;   // the button guide shows the keyboard's keys
         }
         // Escape in a text field is the field's (it stops editing).
         if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat &&
@@ -136,9 +149,18 @@ void update_gamepad_ui(App* app, uint64_t now_ms)
         input_hold_reset(&app->input.start_hold);
     }
     input_hold_reset(&app->input.back_hold);
+    if (pads->pressed != 0)
+    {
+        app->screens.guide_gamepad = true;   // the button guide shows the gamepad's buttons
+    }
     if (real_gamepad_pressed(pads, SDL_GAMEPAD_BUTTON_EAST) || real_gamepad_pressed(pads, SDL_GAMEPAD_BUTTON_BACK))
     {
         go_back(app);
+    }
+    else if (app->screen == Screen::first_start && !app->screens.first_start.theme_list_open &&
+             real_gamepad_pressed(pads, SDL_GAMEPAD_BUTTON_START))
+    {
+        first_start_finish(app);   // the button guide's START START
     }
 }
 

@@ -13,6 +13,7 @@
 // position to piccolo's pad picture (SNES names): A right, B bottom, X top,
 // Y left; HOTKEY is the guide button.
 
+#include <cstddef>
 #include <cstdint>
 
 #include "input_bindings.h"
@@ -47,6 +48,11 @@ void real_gamepad_update(RealGamepad* pads);
 void real_gamepad_close(RealGamepad* pads);
 
 bool real_gamepad_connected(const RealGamepad* pads);
+
+// The name the first gamepad has on the button that picks on the screens
+// (the bottom one, ImGui's activate): as the pad labels it ("A" on an Xbox
+// pad, "B" on a Nintendo one, the cross on a PlayStation one); "A" with none.
+void real_gamepad_accept_label(const RealGamepad* pads, char* out, size_t size);
 
 struct RetroPad;
 

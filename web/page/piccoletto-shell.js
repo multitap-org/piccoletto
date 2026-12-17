@@ -13,9 +13,16 @@
 const PICCOLETTO_CMD = {
   go: 0, select: 1, menu: 2, pair_enter: 3, pair_cancel: 4, pair_done: 5, forget: 6, measure: 7,
   set_name: 8, set_shader: 9, set_pacing: 10, set_vibrate: 11, headless: 12, pause: 13, devices: 14,
-  move_device: 15, shader_answer: 16, open_link: 17, pair_lan: 18, pair_mode: 19,
+  move_device: 15, shader_answer: 16, open_link: 17, pair_lan: 18, pair_mode: 19, set_theme: 20, first_start_done: 21,
 };
-const PICCOLETTO_SCREEN = { home: 0, pair: 1, gamepad: 2, remote_play: 3, settings: 4, debug: 5 };
+const PICCOLETTO_SCREEN = { home: 0, pair: 1, gamepad: 2, remote_play: 3, settings: 4, debug: 5, first_start: 6 };
+// The themes' names in the page's sentence case, by the app's keys (retroui's
+// retro_ui_theme_key; the state's settings.themes says which are HD).
+const PICCOLETTO_THEME_NAMES = {
+  blue: 'Blue', purple: 'Atomic purple', zsnes: 'ZSNES', black: 'Black', gray8: '8-bit gray', red8: '8-bit red',
+  gray16a: '16-bit gray A', gray16b: '16-bit gray B', xenon_white: 'Xenon white', acid_black: 'Acid black',
+  dolphin_white: 'Dolphin white', dolphin_black: 'Dolphin black', gray32: '32-bit gray', monolith_black: 'Monolith black',
+};
 const PICCOLETTO_POLL_MS = 100;
 const PICCOLETTO_PACING = ['Latency', 'Balanced', 'Smooth'];
 
@@ -30,6 +37,7 @@ const piccoletto_shell = {
   forget_asked: -1,     // a host whose FORGET was pressed once (pressed again: forgotten)
   vibrate_sent: null,   // the "Vibrate on press" value the HTML pad was last given
   join_link: '',        // a guest link the page was opened with, until JOIN
+  first_start_later: false,   // opened with a link: the first start card waits for the next plain start
   wait_step: 0,         // the waiting lights' turn
 };
 
@@ -37,6 +45,43 @@ function piccoletto_esc(text) {
   return String(text).replace(/[&<>"']/g, function (c) {
     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' }[c];
   });
+}
+
+// A device's name as typed: at most `max` characters (the app's
+// NET_DEVICE_NAME_TYPED_MAX, the state's settings.name_max), counted as
+// characters, not UTF-16 units (maxlength counts those). Every name field.
+function piccoletto_name_limit(field, max) {
+  const characters = Array.from(field.value);
+  if (max > 0 && characters.length > max) {
+    field.value = characters.slice(0, max).join('');
+  }
+}
+
+// A name field, as every card and panel has it.
+function piccoletto_name_field(id, value) {
+  return '<input class="field" id="' + id + '" autocomplete="off" value="' + piccoletto_esc(value) + '">';
+}
+
+// THEME's choices, sorted by name, " (HD)" after an HD theme's (as piccolo's THEME).
+function piccoletto_theme_select(id, s) {
+  const themes = s.settings.themes.map(function (theme, i) {
+    return { index: i, name: (PICCOLETTO_THEME_NAMES[theme.key] || theme.key) + (theme.hd ? ' (HD)' : '') };
+  });
+  themes.sort(function (a, b) { return a.name < b.name ? -1 : (a.name > b.name ? 1 : 0); });
+  let html = '<select class="field" id="' + id + '">';
+  for (const theme of themes) {
+    html += '<option value="' + theme.index + '"' + (theme.index === s.settings.theme ? ' selected' : '') + '>' +
+            piccoletto_esc(theme.name) + '</option>';
+  }
+  return html + '</select>';
+}
+
+// The name typed in `id` (the app keeps it when it's blank: nothing is sent then).
+function piccoletto_send_name(id) {
+  const field = document.getElementById(id);
+  if (field !== null && field.value.trim() !== '') {
+    piccoletto_cmd(PICCOLETTO_CMD.set_name, 0, 0, field.value);
+  }
 }
 
 function piccoletto_ready() {
@@ -185,9 +230,16 @@ function piccoletto_render_strip(s) {
 // What covers the canvas when nothing streams: HOME's card, GAMEPAD, a guest's card.
 function piccoletto_render_cover(s) {
   const cover = document.getElementById('cover');
+  // Typing in a card's field: don't redraw it under the fingers.
+  if (document.activeElement !== null && document.activeElement.closest('#cover') !== null &&
+      (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'SELECT')) {
+    return;
+  }
   let html = '';
   if (piccoletto_shell.join_link !== '' && s.screen !== 'remote_play') {
     html = piccoletto_join_card(s);
+  } else if (s.settings.first_start && !piccoletto_shell.first_start_later && (s.screen === 'home' || s.screen === 'first_start')) {
+    html = piccoletto_first_start_card(s);
   } else if (s.screen === 'gamepad') {
     const port = s.link.port;
     html = '<div class="card"><span class="kicker">Gamepad</span><h2>' + piccoletto_esc(s.link.host) + '</h2>' +
@@ -240,11 +292,25 @@ function piccoletto_home_card(s) {
   return html;
 }
 
-// A guest link (#join=...): what it is, then JOIN (a click: the browser lets
-// the game's sound play after one).
+// The first start (once, in place of "Pair a piccolo", which follows it):
+// the name and THEME, in the page's sentence case (mockup
+// piccoletto-first-start). START sends them, then says it's done.
+function piccoletto_first_start_card(s) {
+  return '<div class="card"><span class="kicker">piccoletto</span><h2>Welcome</h2>' +
+         '<small>piccoletto is a pad and a screen for piccolo. First, a name and a theme for this browser.</small>' +
+         '<span class="hint">This browser\'s name (how piccolo shows it)</span>' + piccoletto_name_field('first-name', s.settings.name) +
+         '<span class="hint">Theme</span>' + piccoletto_theme_select('first-theme', s) +
+         '<div class="row"><button class="btn primary wide" data-act="first_start">Start</button></div>' +
+         '<small>You can change both later in Settings › This browser.</small></div>';
+}
+
+// A guest link (#join=...): what it is, the name the host will see (a guest
+// can name itself here too), then JOIN (a click: the browser lets the game's
+// sound play after one).
 function piccoletto_join_card(s) {
   let html = '<div class="card"><span class="kicker">You\'re invited to a game</span><h2>Join as a guest</h2>' +
-             '<small>No pairing and nothing saved: you watch, and play when the host gave this link a seat and a port is free.</small>';
+             '<small>No pairing and nothing saved: you watch, and play when the host gave this link a seat and a port is free.</small>' +
+             '<span class="hint">This browser\'s name (how piccolo shows it)</span>' + piccoletto_name_field('join-name', s.settings.name);
   if (s.guest.full) {
     html += '<span class="bad">The session is full. A seat frees up when someone leaves.</span>';
   } else if (s.link.state === 'failed' && s.link.refusal !== '') {
@@ -331,8 +397,9 @@ function piccoletto_render_pane(s) {
     footer = 'The code lives while this stays open';
   } else if (page === 'browser') {
     rows = '<li class="block"><span class="hint">This browser\'s name (how piccolo shows it)</span>' +
-           '<span style="display:flex;gap:4px"><input class="field" id="name-field" maxlength="63" value="' + piccoletto_esc(s.settings.name) + '">' +
+           '<span style="display:flex;gap:4px">' + piccoletto_name_field('name-field', s.settings.name) +
            '<span class="actions" style="visibility:visible"><button type="button" data-act="name">Save</button></span></span></li>' +
+           '<li class="block"><span class="hint">Theme</span>' + piccoletto_theme_select('theme-field', s) + '</li>' +
            '<li class="choice' + (s.settings.vibrate ? ' on' : '') + '" data-act="vibrate"><span class="radio"></span><span class="name">Vibrate on press</span>' +
            '<span class="size">Phones</span></li>';
   } else {
@@ -682,10 +749,23 @@ function piccoletto_act(name) {
     case 'copy': piccoletto_copy(piccoletto_code_message()); break;
     case 'share': navigator.share({ text: piccoletto_code_message() }).catch(function () {}); break;
     case 'vibrate': piccoletto_cmd(PICCOLETTO_CMD.set_vibrate, s.settings.vibrate ? 0 : 1); break;
-    case 'name': piccoletto_cmd(PICCOLETTO_CMD.set_name, 0, 0, document.getElementById('name-field').value); break;
+    case 'name': piccoletto_send_name('name-field'); break;
     case 'keep': piccoletto_cmd(PICCOLETTO_CMD.shader_answer, 1); break;
     case 'revert': piccoletto_cmd(PICCOLETTO_CMD.shader_answer, 0); break;
+    case 'first_start': {
+      piccoletto_send_name('first-name');
+      const theme = document.getElementById('first-theme');
+      if (theme !== null) {
+        piccoletto_cmd(PICCOLETTO_CMD.set_theme, Number(theme.value));
+      }
+      piccoletto_cmd(PICCOLETTO_CMD.first_start_done);
+      if (document.activeElement !== null) {
+        document.activeElement.blur();
+      }
+      break;
+    }
     case 'join':
+      piccoletto_send_name('join-name');
       piccoletto_cmd(PICCOLETTO_CMD.open_link, 0, 0, piccoletto_shell.join_link);
       piccoletto_shell.join_link = '';
       break;
@@ -770,6 +850,20 @@ function piccoletto_shell_start() {
     piccoletto_shell.join_link = hash;
     history.replaceState(null, '', location.pathname + location.search);
   }
+  // A link goes straight to its screen: the first start waits for the next plain start.
+  piccoletto_shell.first_start_later = hash.length > 1;
+  document.addEventListener('input', function (event) {
+    const target = event.target;
+    const max = piccoletto_shell.state !== null ? piccoletto_shell.state.settings.name_max : 0;
+    if (target !== null && (target.id === 'name-field' || target.id === 'first-name' || target.id === 'join-name')) {
+      piccoletto_name_limit(target, max);
+    }
+  });
+  document.addEventListener('change', function (event) {
+    if (event.target !== null && event.target.id === 'theme-field') {
+      piccoletto_cmd(PICCOLETTO_CMD.set_theme, Number(event.target.value));
+    }
+  });
   document.addEventListener('click', piccoletto_click);
   // Typing in the page's fields isn't the keyboard as a pad: SDL listens on
   // the window, so their keys stop at the document.
@@ -785,9 +879,13 @@ function piccoletto_shell_start() {
             piccoletto_act('pair_enter');
           }
         }
-        // ... and in the name's field, SAVE.
+        // ... and in the name's field, SAVE; in the first start card's, START (mockup: Enter is Start).
         if (type === 'keydown' && event.key === 'Enter' && target.id === 'name-field') {
           piccoletto_act('name');
+        }
+        if (type === 'keydown' && event.key === 'Enter' && target.id === 'first-name') {
+          piccoletto_act('first_start');
+          piccoletto_shell.text = '';
         }
       }
     });

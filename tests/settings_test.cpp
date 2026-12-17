@@ -1,6 +1,6 @@
 // piccoletto's settings rules that need no GUI: a phone's name cut between
 // UTF-8 characters, the default name a phone starts with, the old keys read
-// once, the pacing's plan.
+// once, FIRST START's once-only rule, HD FONT, the pacing's plan.
 //
 //   piccoletto_settings_test
 
@@ -128,6 +128,63 @@ int main()
         PiccolettoSettings bad;
         piccoletto_settings_load(&bad, &before);
         check(bad.pad_fill == 20 && !bad.pad_look_set, "opacities: out of 0..100 is ignored");
+    }
+
+    // FIRST START: shown once, while piccoletto.cfg has no first_start_done.
+    // A new install (no file) sees it; an install from before it (a file
+    // with a phone_name: every save writes one) never does; a start from a
+    // link skips it and leaves it for the next plain start, even after the
+    // link's run saved the file.
+    {
+        SettingsFile none;
+        PiccolettoSettings fresh;
+        piccoletto_settings_load(&fresh, &none);
+        check(!fresh.first_start_done, "first start: a new install hasn't done it");
+        check(piccoletto_settings_first_start_shown(&fresh, false, false), "first start: shown at a plain start");
+        check(!piccoletto_settings_first_start_shown(&fresh, true, false), "first start: not when opened with a link");
+        check(!piccoletto_settings_first_start_shown(&fresh, false, true), "first start: not over an unreadable piccoletto.cfg");
+
+        SettingsFile linked;
+        piccoletto_settings_save(&fresh, &linked);   // the link's run saves
+        const char* saved = settings_file_get(&linked, "", "first_start_done");
+        check(saved != nullptr && std::strcmp(saved, "false") == 0, "first start: saved as not done yet");
+        PiccolettoSettings later;
+        piccoletto_settings_load(&later, &linked);
+        check(piccoletto_settings_first_start_shown(&later, false, false), "first start: still waits for the next plain start");
+
+        SettingsFile existing;
+        settings_file_set(&existing, "", "phone_name", "ANA'S PHONE");
+        settings_file_set(&existing, "", "ui_theme", "zsnes");
+        PiccolettoSettings old;
+        piccoletto_settings_load(&old, &existing);
+        check(old.first_start_done && !piccoletto_settings_first_start_shown(&old, false, false),
+              "first start: an existing install never sees it");
+
+        later.first_start_done = true;   // START
+        SettingsFile done;
+        piccoletto_settings_save(&later, &done);
+        PiccolettoSettings after;
+        piccoletto_settings_load(&after, &done);
+        check(after.first_start_done && !piccoletto_settings_first_start_shown(&after, false, false), "first start: once only");
+    }
+
+    // HD FONT (piccolo's ui_hd_font): a file without it follows the theme
+    // and doesn't get one; set by hand, it goes round trip.
+    {
+        SettingsFile before;
+        settings_file_set(&before, "", "ui_theme", "dolphin_white");
+        PiccolettoSettings follows;
+        piccoletto_settings_load(&follows, &before);
+        check(!follows.hd_font_set, "hd font: a file without it follows the theme");
+        SettingsFile saved;
+        piccoletto_settings_save(&follows, &saved);
+        check(settings_file_get(&saved, "", "ui_hd_font") == nullptr, "hd font: not written while it follows");
+        follows.hd_font = false;
+        follows.hd_font_set = true;
+        piccoletto_settings_save(&follows, &saved);
+        PiccolettoSettings off;
+        piccoletto_settings_load(&off, &saved);
+        check(off.hd_font_set && !off.hd_font, "hd font: OFF by hand kept");
     }
 
     // The pacing: LATENCY is one frame in flight and a late start, SMOOTH a

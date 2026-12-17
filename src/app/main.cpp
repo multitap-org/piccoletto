@@ -26,6 +26,7 @@
 #include "app_shell.h"
 #include "app_storage.h"
 #include "haptics.h"
+#include "hd_font_imgui.h"
 #include "imgui.h"
 #include "imgui_impl_sdl3.h"
 #include "piccoletto_text.h"
@@ -218,7 +219,7 @@ static void parse_options(App* app, int argc, char** argv, AppOptions* options)
         }
         else
         {
-            SDL_Log("Usage: piccoletto [--screen NAME (DEBUG's previews: home, pair, pair-typing, devices, ...)] [--landscape] [--aspect W:H] [--edit] [--pair-link LINK] [--join LINK]");
+            SDL_Log("Usage: piccoletto [--screen NAME (DEBUG's previews: first-start, home, pair, pair-typing, devices, ...)] [--landscape] [--aspect W:H] [--edit] [--pair-link LINK] [--join LINK]");
         }
     }
     options->first = first;
@@ -274,6 +275,9 @@ static bool app_startup(App* app, const AppOptions* options)
     {
         return false;
     }
+    // The HD font, for HD FONT (the HD themes): as piccolo's, retroui draws
+    // with it while the palette asks for it. Without it (logged), the pixel font stays.
+    retro_ui_set_hd_font(hd_font_imgui_add());
     // The text's shadows, as piccolo's (themes with shadows, ZSNES): retroui
     // draws them once ImGui's frame is done.
     retro_ui_start_text_shadows();
@@ -327,6 +331,16 @@ static bool app_startup(App* app, const AppOptions* options)
         {
             first = Screen::pair;
         }
+    }
+    // FIRST START, once, at a plain start (a link or a testing screen goes
+    // straight to its screen; it waits for the next plain start). The
+    // browser's page asks in a card of its own (first_start_pending).
+    bool linked = first != Screen::home || !join_link.empty() || !app->links.pending.empty();
+    app->screens.first_start_pending =
+        piccoletto_settings_first_start_shown(&app->settings, linked, app->files.settings_unreadable);
+    if (app->screens.first_start_pending && !app->web.active)
+    {
+        first = Screen::first_start;
     }
     go_to(app, first);
     app->pair.pairing.beacon = link_beacon;

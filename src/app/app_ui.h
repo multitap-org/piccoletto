@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "debug_screen.h"
+#include "first_start_screen.h"
 #include "home_screen.h"
 #include "net_settings.h"
 #include "ports_widget.h"
@@ -34,6 +35,18 @@ struct AppScreens
     bool           headless_card_done = false;   // already shown in this stream
 
     Screen         debug_back = Screen::settings;   // where DEBUG's back goes: the screen it was opened from
+
+    // FIRST START (first_start_screen.h): the screen, and whether this start
+    // shows it (a plain start while not done: piccoletto_settings_first_start_shown;
+    // the page's card follows it too). DEBUG's preview works on the real
+    // settings and gives them back when it is left.
+    FirstStartScreen   first_start;
+    bool               first_start_pending = false;
+    bool               first_start_preview = false;
+    PiccolettoSettings first_start_saved;   // (the preview: the settings before it)
+    bool               guide_gamepad = false;    // the button guide shows the gamepad's keys (it was used last)
+    bool               keyboard_there = false;   // a real keyboard (platform_has_keyboard, asked now and then)
+    uint64_t           keyboard_asked_ms = 0;
 };
 
 // The frame

@@ -87,7 +87,9 @@ guest_host_ended = THE HOST ENDED THE STREAM
 # SETTINGS
 settings_title = SETTINGS
 settings_device_name = DEVICE NAME
+settings_device_name_hint = THIS WILL BE SHOWN ON HOST DEVICES
 settings_theme = THEME
+settings_hd_font = HD FONT
 settings_language = LANGUAGE
 value_language_auto = AUTO
 value_language_en = ENGLISH
@@ -127,6 +129,16 @@ theme_dolphin_white = DOLPHIN WHITE
 theme_dolphin_black = DOLPHIN BLACK
 theme_gray32 = 32-BIT GRAY
 theme_monolith_black = MONOLITH BLACK
+theme_hd_suffix = (HD)
+
+# FIRST START (shown once, before HOME)
+first_start_welcome = WELCOME. A FEW THINGS BEFORE YOU START.
+first_start_later = YOU CAN CHANGE ALL OF THIS IN %s
+first_start_start = START
+
+# The button guide's line (piccolo's words; the keys' names are the controller's)
+guide_pick = PICK
+guide_next = NEXT
 
 # DEBUG (the previews' own names stay English: a tool for whoever tests)
 debug_title = DEBUG

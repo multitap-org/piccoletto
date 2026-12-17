@@ -20,6 +20,7 @@
 #include "imgui.h"
 #include "piccoletto_settings.h"
 #include "piccoletto_text.h"
+#include "piccoletto_theme.h"
 #include "retro_ui.h"
 #include "settings_file.h"
 #include "touch_pad.h"
@@ -263,12 +264,12 @@ static void apply_pad_look(App* app)
     touch_pad_set_look(pad, &look);
 }
 
-// What follows the settings every frame: the words, the theme, and the
-// touch pad's opacities.
+// What follows the settings every frame: the words, the theme (with HD
+// FONT), and the touch pad's opacities.
 void apply_settings(App* app)
 {
     apply_language(app);
-    app->ui.palette = *retro_ui_theme_palette(app->settings.theme);
+    app->ui.palette = piccoletto_theme_palette(&app->settings);   // the theme, with HD FONT
     retro_ui_set_palette(&app->ui.palette);   // once a frame: retroui's own drawing (DEVICES' ports view) uses it
     // The gamepad's focus (ImGui draws it around the button) in the theme's highlight.
     uint32_t focus = app->ui.palette.highlight;

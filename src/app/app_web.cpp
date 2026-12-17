@@ -17,9 +17,12 @@
 
 #include <SDL3/SDL.h>
 
+#include "device_name.h"
 #include "hosts.h"
 #include "piccoletto_settings.h"
 #include "piccoletto_text.h"
+#include "piccoletto_theme.h"
+#include "retro_ui_theme.h"
 #include "piccoletto_version.h"
 #include "shader_presets.h"
 #include "web_shell.h"
@@ -36,6 +39,7 @@ static const char* screen_name(Screen screen)
         case Screen::remote_play: return "remote_play";
         case Screen::settings:    return "settings";
         case Screen::debug:       return "debug";
+        case Screen::first_start: return "first_start";
     }
     return "home";
 }
@@ -166,8 +170,11 @@ void run_web_commands(App* app)
             break;
         case WebCommand::set_name:
         {
-            // As SETTINGS takes it: capitals (piccolo shows names that way).
+            // As SETTINGS takes it: capitals (piccolo shows names that way),
+            // at most the typed names' characters (the page's field keeps to
+            // it too: settings.name_max).
             char* name = app->settings.phone_name;
+            net_device_name_cut_typed(command.text);
             piccoletto_settings_set_name(&app->settings, command.text);   // cut to the field, between characters
             for (char* c = name; *c != '\0'; c++)
             {
@@ -177,6 +184,19 @@ void run_web_commands(App* app)
             hosts_set_name(hosts, name);
             break;
         }
+        case WebCommand::set_theme:
+            if (command.a >= 0 && command.a < static_cast<int32_t>(RetroUiTheme::count))
+            {
+                piccoletto_theme_pick(&app->settings, static_cast<RetroUiTheme>(command.a));
+                save_settings(app);
+            }
+            break;
+        case WebCommand::first_start_done:
+            // The page's card (its name and theme came first, as their own commands).
+            app->settings.first_start_done = true;
+            app->screens.first_start_pending = false;
+            save_settings(app);
+            break;
         case WebCommand::set_shader:
             if (command.a >= 0 && command.a < shader_preset_count(app->settings.shader_gl))
             {
@@ -368,6 +388,21 @@ void publish_web_state(App* app)
     const PiccolettoSettings* settings = &app->settings;
     web_shell_open(web, "settings", '{');
     web_shell_string(web, "name", settings->phone_name);
+    web_shell_int(web, "name_max", static_cast<int64_t>(NET_DEVICE_NAME_TYPED_MAX));   // characters, as the app's fields
+    web_shell_bool(web, "first_start", app->screens.first_start_pending);   // the page's first start card
+    web_shell_int(web, "theme", static_cast<int32_t>(settings->theme));
+    // The themes by key, in RetroUiTheme's order (the page names them in its
+    // own sentence case and sorts them, "(HD)" after an HD one's).
+    web_shell_open(web, "themes", '[');
+    for (int32_t i = 0; i < static_cast<int32_t>(RetroUiTheme::count); i++)
+    {
+        RetroUiTheme theme = static_cast<RetroUiTheme>(i);
+        web_shell_open(web, nullptr, '{');
+        web_shell_string(web, "key", retro_ui_theme_key(theme));
+        web_shell_bool(web, "hd", retro_ui_theme_palette(theme)->hd_font);
+        web_shell_close(web, '}');
+    }
+    web_shell_close(web, ']');
     web_shell_bool(web, "vibrate", settings->vibrate);
     web_shell_int(web, "pacing", static_cast<int32_t>(settings->pacing));
     web_shell_int(web, "shader", settings->shader);

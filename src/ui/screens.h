@@ -37,6 +37,7 @@ enum class Screen
     remote_play,
     settings,
     debug,      // the previews (app_debug.h); not one the page goes to
+    first_start,   // FIRST START, once before HOME (first_start_screen.h); the page has its own card
 };
 
 // "GAMEPAD" etc., for logs (English on purpose).

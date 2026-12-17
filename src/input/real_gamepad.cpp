@@ -161,6 +161,27 @@ bool real_gamepad_connected(const RealGamepad* pads)
     return pads->count > 0;
 }
 
+void real_gamepad_accept_label(const RealGamepad* pads, char* out, size_t size)
+{
+    // PlayStation's shapes as the pixel font draws them (piccolo's BUTTON_NAME_*).
+    const char* label = "A";
+    if (pads->count > 0 && pads->open[0] != nullptr)
+    {
+        switch (SDL_GetGamepadButtonLabel(pads->open[0], SDL_GAMEPAD_BUTTON_SOUTH))
+        {
+            case SDL_GAMEPAD_BUTTON_LABEL_B:        label = "B"; break;
+            case SDL_GAMEPAD_BUTTON_LABEL_X:        label = "X"; break;
+            case SDL_GAMEPAD_BUTTON_LABEL_Y:        label = "Y"; break;
+            case SDL_GAMEPAD_BUTTON_LABEL_CROSS:    label = "\xE2\x9C\x95"; break;   // ✕
+            case SDL_GAMEPAD_BUTTON_LABEL_CIRCLE:   label = "\xE2\x97\x8B"; break;   // ○
+            case SDL_GAMEPAD_BUTTON_LABEL_SQUARE:   label = "\xE2\x96\xA1"; break;   // □
+            case SDL_GAMEPAD_BUTTON_LABEL_TRIANGLE: label = "\xE2\x96\xB3"; break;   // △
+            default:                                label = "A"; break;
+        }
+    }
+    SDL_snprintf(out, size, "%s", label);
+}
+
 static bool button(const RealGamepad* pads, SDL_GamepadButton which)
 {
     return (pads->buttons & (1u << static_cast<uint32_t>(which))) != 0;

@@ -91,6 +91,35 @@ void platform_share_text(const char* text)
 #endif
 }
 
+bool platform_has_keyboard()
+{
+#if defined(SDL_PLATFORM_ANDROID)
+    JNIEnv* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
+    jobject activity = static_cast<jobject>(SDL_GetAndroidActivity());
+    if (env == nullptr || activity == nullptr)
+    {
+        return false;
+    }
+    bool there = false;
+    jclass type = env->GetObjectClass(activity);
+    jmethodID method = env->GetMethodID(type, "hasKeyboard", "()Z");
+    if (method != nullptr)
+    {
+        there = env->CallBooleanMethod(activity, method) == JNI_TRUE;
+    }
+    if (env->ExceptionCheck())
+    {
+        env->ExceptionClear();
+        there = false;
+    }
+    env->DeleteLocalRef(type);
+    env->DeleteLocalRef(activity);
+    return there;
+#else
+    return true;
+#endif
+}
+
 bool platform_page_has_controls()
 {
 #if defined(SDL_PLATFORM_EMSCRIPTEN)

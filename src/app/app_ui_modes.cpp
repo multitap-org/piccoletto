@@ -11,7 +11,12 @@
 #include "app_hosts.h"
 #include "platform.h"
 
+#include <cstdio>
 #include <string>
+
+#include <SDL3/SDL_log.h>
+
+#include "device_name.h"
 
 #include "pair_screen.h"
 #include "pairing.h"
@@ -53,6 +58,38 @@ static void leave_settings(App* app)
     save_settings(app);
     hosts_set_name(&app->hosts, app->settings.phone_name);
     app->screens.settings.theme_list_open = false;
+}
+
+// Leaving FIRST START without START (a link, DEBUG's preview): it stays
+// not done, for the next plain start; the preview gives the settings back.
+static void leave_first_start(App* app)
+{
+    app->screens.first_start.theme_list_open = false;
+    if (app->screens.first_start_preview)
+    {
+        app->settings = app->screens.first_start_saved;
+        app->screens.first_start_preview = false;
+    }
+}
+
+// FIRST START: the name in the field (the default one when it's empty), and
+// DEVICE NAME's own field is prefilled with the default (or, for DEBUG's
+// preview, the screen's real default too); the desktop types at once.
+static void enter_first_start(App* app)
+{
+    FirstStartScreen* screen = &app->screens.first_start;
+    screen->scroll = 0.0f;
+    screen->theme_list_open = false;
+    screen->focus_name = !PICCOLETTO_MOBILE;
+    if (app->screens.first_start_preview)
+    {
+        app->screens.first_start_saved = app->settings;
+        piccoletto_settings_default_name(screen->name, sizeof(screen->name));
+    }
+    else
+    {
+        std::snprintf(screen->name, sizeof(screen->name), "%s", app->settings.phone_name);
+    }
 }
 
 static void leave_pair(App* app)
@@ -119,6 +156,7 @@ void go_to(App* app, Screen screen)
             case Screen::settings:    leave_settings(app); break;
             case Screen::pair:        leave_pair(app); break;
             case Screen::remote_play: leave_remote_play(app); break;
+            case Screen::first_start: leave_first_start(app); break;
             case Screen::home:
             case Screen::gamepad:
             case Screen::debug:
@@ -135,6 +173,10 @@ void go_to(App* app, Screen screen)
     {
         enter_pair(app);
     }
+    if (screen == Screen::first_start && app->screen != Screen::first_start)
+    {
+        enter_first_start(app);
+    }
     if (screen != Screen::gamepad && screen != Screen::remote_play)
     {
         app->overlays.devices_open = false;   // (between GAMEPAD and REMOTE PLAY it stays open)
@@ -145,6 +187,39 @@ void go_to(App* app, Screen screen)
     }
     app->screen = screen;
     close_menu(app);
+}
+
+// --- FIRST START ------------------------------------------------------------
+
+// START: the name typed (the default one back when it's empty: decided by
+// Claude, 2026-12-17, so START never greys out), FIRST START done and saved,
+// the hosts get the name, then HOME. THEME, HD FONT and LANGUAGE were set as
+// they were picked. DEBUG's preview only goes back to DEBUG.
+void first_start_finish(App* app)
+{
+    if (app->screens.first_start_preview)
+    {
+        go_to(app, Screen::debug);
+        return;
+    }
+    char* name = app->screens.first_start.name;
+    bool blank = true;
+    for (const char* c = name; *c != '\0'; c++)
+    {
+        blank = blank && *c == ' ';
+    }
+    if (blank)
+    {
+        piccoletto_settings_default_name(name, sizeof(app->screens.first_start.name));
+    }
+    net_device_name_cut_typed(name);   // (the field keeps to it already; one rule)
+    piccoletto_settings_set_name(&app->settings, name);
+    app->settings.first_start_done = true;
+    app->screens.first_start_pending = false;
+    save_settings(app);
+    hosts_set_name(&app->hosts, app->settings.phone_name);
+    SDL_Log("FIRST START: done");
+    go_to(app, Screen::home);
 }
 
 // --- What a tap asked for ---------------------------------------------------
@@ -300,6 +375,18 @@ void go_back(App* app)
     else if (app->screen == Screen::settings && app->screens.settings.theme_list_open)
     {
         app->screens.settings.theme_list_open = false;
+    }
+    else if (app->screen == Screen::first_start && app->screens.first_start.theme_list_open)
+    {
+        app->screens.first_start.theme_list_open = false;
+    }
+    else if (app->screen == Screen::first_start && app->screens.first_start_preview)
+    {
+        go_to(app, Screen::debug);   // (DEBUG's preview gives the settings back)
+    }
+    else if (app->screen == Screen::first_start)
+    {
+        platform_to_background(app->shell.window);   // nothing is behind it yet
     }
     else if (app->screens.touch_pad.editor.active)
     {

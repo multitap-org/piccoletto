@@ -9,63 +9,37 @@
 
 #include "imgui.h"
 
+#include "device_name.h"
 #include "piccoletto_text.h"
+#include "piccoletto_theme.h"
 #include "pixel_font_imgui.h"
-#include "touch_header.h"
+#include "setting_rows.h"
 #include "shader_presets.h"
+#include "theme_list.h"
+#include "touch_header.h"
 
 // Layout, in retro pixels.
 constexpr float MARGIN        = 8.0f;
-constexpr float LABEL_HEIGHT  = 12.0f;   // a setting's name, above its control
-constexpr float CONTROL       = 24.0f;   // buttons, the name field
+constexpr float LABEL_HEIGHT  = SETTING_LABEL_HEIGHT;
+constexpr float CONTROL       = SETTING_CONTROL;   // buttons, the name field
 constexpr float ROW_GAP       = 12.0f;   // between settings
 constexpr float GAP           = 4.0f;
 
 // A setting's name; returns the y under it.
 static float label(const TouchUi* ui, float x, float y, const char* text)
 {
-    touch_ui_text(ui, x + 2.0f, y, text, ui->palette.text_disabled, TouchText::normal);
-    return y + LABEL_HEIGHT;
+    return setting_label(ui, x, y, text);
 }
 
-// A text field (ImGui's) in the screen's colors, `hint` dim while it is empty;
-// true when it was changed.
-static bool text_field(const TouchUi* ui, const char* id, const char* hint, char* text, size_t size, bool capitals, float x,
-                       float y, float width)
+// A text field (setting_rows.h's) as SETTINGS has them: true when changed.
+static bool text_field(const TouchUi* ui, const char* id, const char* hint, char* text, size_t size, bool capitals,
+                       uint32_t max_characters, float x, float y, float width)
 {
-    const RetroUiPalette* palette = &ui->palette;
-    touch_ui_rect(ui, x, y, width, CONTROL, palette->field_face);
-    float scale = static_cast<float>(ui->scale);
-    float text_y = touch_ui_centered_text_y(ui, y, CONTROL, TouchText::normal);
-    ImGui::SetCursorScreenPos(ImVec2(std::floor((x + 6.0f) * scale), std::floor(text_y * scale)));
-    ImGui::PushFont(ui->font, touch_ui_imgui_font_size(ui, TouchText::normal));
-    ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
-    ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
-    ImGui::PushStyleColor(ImGuiCol_FrameBgActive, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
-    ImGui::PushStyleColor(ImGuiCol_TextDisabled, retro_ui_color_vec4(palette->text_disabled));   // the hint
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0.0f, 0.0f));
-    ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
-    ImGui::SetNextItemWidth(std::floor((width - 12.0f) * scale));
-    bool changed = ImGui::InputTextWithHint(id, hint, text, size, capitals ? ImGuiInputTextFlags_CharsUppercase : ImGuiInputTextFlags_None);
-    ImGui::PopStyleVar(2);
-    ImGui::PopStyleColor(4);
-    ImGui::PopFont();
-    return changed;
-}
-
-// A combo's closed field: the value at the left, an arrow at the right. True when tapped.
-static bool theme_field(const TouchUi* ui, const char* value, float x, float y, float width)
-{
-    const RetroUiPalette* palette = &ui->palette;
-    bool held = false;
-    bool tapped = touch_ui_area(ui, "##theme", x, y, width, CONTROL, &held, TouchNav::reachable);
-    touch_ui_rect(ui, x, y, width, CONTROL, held ? palette->highlight : palette->field_face);
-    float text_y = touch_ui_centered_text_y(ui, y, CONTROL, TouchText::normal);
-    touch_ui_text(ui, x + 6.0f, text_y, value, palette->field_text, TouchText::normal);
-    float arrow_width = touch_ui_text_width(ui, PIXEL_FONT_UTF8_ARROW_DOWN, TouchText::normal);
-    touch_ui_text(ui, x + width - 8.0f - arrow_width, text_y, PIXEL_FONT_UTF8_ARROW_DOWN, palette->field_text,
-                  TouchText::normal);
-    return tapped;
+    SettingTextField options;
+    options.hint = hint;
+    options.capitals = capitals;
+    options.max_characters = max_characters;
+    return setting_text_field(ui, id, text, size, &options, x, y, width, nullptr);
 }
 
 // A paired host in PAIRED DEVICES, as piccolo's NETWORK rows (without what
@@ -173,17 +147,36 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
     float y = list_top + 4.0f - screen->scroll;
 
     y = label(ui, x, y, piccoletto_text(strings, Str::settings_device_name));
-    if (text_field(ui, "##phone_name", "", change->next.phone_name, sizeof(change->next.phone_name), true, x, y, column))
+    // Typed names have one limit everywhere (NET_DEVICE_NAME_TYPED_MAX characters).
+    if (text_field(ui, "##phone_name", "", change->next.phone_name, sizeof(change->next.phone_name), true,
+                   NET_DEVICE_NAME_TYPED_MAX, x, y, column))
     {
         change->changed = true;
     }
-    y += CONTROL + ROW_GAP;
+    y += CONTROL;
+    y = setting_hint(ui, x, y, column, piccoletto_text(strings, Str::settings_device_name_hint)) + ROW_GAP;
 
     y = label(ui, x, y, piccoletto_text(strings, Str::settings_theme));
-    // Eight themes don't fit a row of buttons: a field that opens a list.
-    if (theme_field(ui, piccoletto_theme_name(strings, settings->theme), x, y, column))
+    // Fourteen themes don't fit a row of buttons: a field that opens a list.
+    char theme[96];
+    piccoletto_theme_label(strings, settings->theme, theme, sizeof(theme));
+    if (setting_list_field(ui, "##theme", theme, x, y, column))
     {
         screen->theme_list_open = true;
+        screen->theme_scroll = 0.0f;
+    }
+    y += CONTROL + ROW_GAP;
+
+    // HD FONT, its own row under THEME as in piccolo's INTERFACE: an HD
+    // theme turns it on when picked; it can still be changed by hand.
+    y = label(ui, x, y, piccoletto_text(strings, Str::settings_hd_font));
+    const char* hd_on_off[2] = {piccoletto_text(strings, Str::value_on), piccoletto_text(strings, Str::value_off)};
+    int32_t hd_font = touch_ui_choices(ui, "##hd_font", hd_on_off, 2, piccoletto_theme_hd_font(settings) ? 0 : 1, x, y, column, CONTROL);
+    if (hd_font >= 0)
+    {
+        change->next.hd_font = hd_font == 0;
+        change->next.hd_font_set = true;
+        change->changed = true;
     }
     y += CONTROL + ROW_GAP;
 
@@ -260,7 +253,8 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
     // ENTER A CODE and GENERATE PAIRING CODE go through it (a link's own wins);
     // empty is the default one. A paired host keeps the beacon it was paired on.
     y = label(ui, x, y, piccoletto_text(strings, Str::settings_beacon));
-    if (text_field(ui, "##beacon", piccoletto_text(strings, Str::settings_beacon_default), change->next.beacon, sizeof(change->next.beacon), false, x, y, column))
+    if (text_field(ui, "##beacon", piccoletto_text(strings, Str::settings_beacon_default), change->next.beacon, sizeof(change->next.beacon), false,
+                   0, x, y, column))
     {
         change->changed = true;
     }
@@ -336,58 +330,5 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
 void settings_screen_draw_theme_list(SettingsScreen* screen, const TouchUi* ui, const Localization* strings,
                                      const PiccolettoSettings* settings, SettingsChange* change)
 {
-    const RetroUiPalette* palette = &ui->palette;
-    float width = touch_ui_width(ui);
-    float height = touch_ui_height(ui);
-    constexpr float ROW = CONTROL + 4.0f;
-    int32_t count = static_cast<int32_t>(RetroUiTheme::count);
-    float card_width = width - 2.0f * MARGIN;
-    if (card_width > 200.0f)
-    {
-        card_width = 200.0f;   // a readable width in landscape
-    }
-    float card_height = LABEL_HEIGHT + 8.0f + static_cast<float>(count) * (ROW + GAP) + GAP;
-    float card_x = std::floor((width - card_width) * 0.5f);
-    float card_y = std::floor((height - card_height) * 0.5f);
-    if (card_y < MARGIN)
-    {
-        card_y = MARGIN;
-    }
-
-    touch_ui_begin_overlay(ui, "##theme_list_window");
-    touch_ui_rect(ui, 0.0f, 0.0f, width, height, 0x80000000u);
-    touch_ui_rect(ui, card_x, card_y, card_width, card_height, palette->panel_face);
-    touch_ui_text(ui, card_x + 8.0f, card_y + 6.0f, piccoletto_text(strings, Str::settings_theme), palette->text_disabled,
-                  TouchText::normal);
-    float y = card_y + LABEL_HEIGHT + 8.0f;
-    for (int32_t i = 0; i < count; i++)
-    {
-        RetroUiTheme theme = static_cast<RetroUiTheme>(i);
-        char id[32];
-        std::snprintf(id, sizeof(id), "##theme_row%d", static_cast<int>(i));
-        float row_x = card_x + GAP;
-        float row_width = card_width - 2.0f * GAP;
-        if (touch_ui_button(ui, id, row_x, y, row_width, ROW, piccoletto_theme_name(strings, theme), TouchButton::card, TouchText::normal))
-        {
-            change->next.theme = theme;
-            change->changed = true;
-            screen->theme_list_open = false;
-        }
-        if (theme == settings->theme)
-        {
-            touch_ui_outline(ui, row_x, y, row_width, ROW, 1.0f, palette->text_highlight);
-            float check_width = touch_ui_text_width(ui, PIXEL_FONT_UTF8_CHECK, TouchText::normal);
-            touch_ui_text(ui, row_x + row_width - 8.0f - check_width, touch_ui_centered_text_y(ui, y, ROW, TouchText::normal),
-                          PIXEL_FONT_UTF8_CHECK, palette->text_highlight, TouchText::normal);
-        }
-        y += ROW + GAP;
-    }
-    // ImGui gives a tap to the first item under it: the rows, then the card (nothing), then outside (close).
-    bool held = false;
-    touch_ui_area(ui, "##theme_list_card", card_x, card_y, card_width, card_height, &held, TouchNav::taps_only);
-    if (touch_ui_area(ui, "##theme_list_outside", 0.0f, 0.0f, width, height, &held, TouchNav::taps_only))
-    {
-        screen->theme_list_open = false;
-    }
-    touch_ui_end_screen();
+    screen->theme_list_open = theme_list_draw(ui, strings, settings, change, &screen->theme_scroll);
 }

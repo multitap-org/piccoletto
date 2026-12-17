@@ -27,6 +27,9 @@ void go_to(App* app, Screen screen);
 // What a tap asked for
 void handle_action(App* app, NavRequest action);
 
+// FIRST START
+void first_start_finish(App* app);
+
 // Back
 void go_back(App* app);
 

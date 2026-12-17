@@ -3,8 +3,11 @@ package site.multitap.piccoletto;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.util.Log;
+import android.view.InputDevice;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -37,6 +40,43 @@ public class PiccolettoActivity extends SDLActivity {
         } catch (PackageManager.NameNotFoundException e) {
             Log.w(TAG, "can't read the package's update time: shader presets copied at every start");
         }
+        // The default DEVICE NAME (hosts-common's platform_host_name, as
+        // piccolo's): the name the user gave the device, as the desktop uses
+        // the host name: "<NAME> (piccoletto)".
+        nativeSetenv("MULTITAP_DEVICE_NAME", deviceName());
+    }
+
+    // The device's name as Settings > About shows it (Settings.Global
+    // DEVICE_NAME, API 25; read by its key, "device_name", which builds
+    // before 25 may have too), else the model ("Pixel 8"). As piccolo's.
+    private String deviceName() {
+        String name = null;
+        try {
+            name = Settings.Global.getString(getContentResolver(), "device_name");
+        } catch (Exception e) {
+            Log.w(TAG, "can't read the device name: the model is used");
+        }
+        if (name == null || name.trim().isEmpty()) {
+            name = Build.MODEL;
+        }
+        return name != null ? name.trim() : "";
+    }
+
+    // A real keyboard, with letters (platform_has_keyboard: the button guide's
+    // line shows with one). Not Android's own virtual one, a gamepad that says
+    // it has keys, nor the power and volume keys. As piccolo's.
+    public boolean hasKeyboard() {
+        for (int id : InputDevice.getDeviceIds()) {
+            InputDevice device = InputDevice.getDevice(id);
+            if (device == null || device.isVirtual() || device.supportsSource(InputDevice.SOURCE_GAMEPAD)) {
+                continue;
+            }
+            if (device.supportsSource(InputDevice.SOURCE_KEYBOARD)
+                && device.getKeyboardType() == InputDevice.KEYBOARD_TYPE_ALPHABETIC) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // The desktop's testing flags (--screen gamepad, --aspect 2:3, ...) from

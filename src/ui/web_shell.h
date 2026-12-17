@@ -22,7 +22,7 @@
 // What the page can ask for (the numbers are the page's too: PICCOLETTO_CMD in piccoletto-shell.js).
 enum class WebCommand : int32_t
 {
-    go = 0,               // a: the screen (Screen: 0 home, 1 pair, 2 gamepad, 3 remote_play, 4 settings)
+    go = 0,               // a: the screen (Screen: 0 home, 1 pair, 2 gamepad, 3 remote_play, 4 settings; not 6 first_start: a card)
     // select, forget, measure and move_device act on an index into a list the
     // page read from its last poll, which may have changed: their `text` is the
     // name the page saw at that index and the app refuses when it differs.
@@ -33,7 +33,7 @@ enum class WebCommand : int32_t
     pair_done = 5,        // PAIRED's DONE: HOME with the new host
     forget = 6,           // a: the known host to forget, text: its name
     measure = 7,          // a: the known host to speed-test, text: its name
-    set_name = 8,         // text: this device's name
+    set_name = 8,         // text: this device's name (cut to NET_DEVICE_NAME_TYPED_MAX characters)
     set_shader = 9,       // a: the preset index (the GPU path's list)
     set_pacing = 10,      // a: 0 latency, 1 balanced, 2 smooth
     set_vibrate = 11,     // a: 1 on
@@ -45,6 +45,8 @@ enum class WebCommand : int32_t
     open_link = 17,       // text: a link (a guest link: straight into REMOTE PLAY)
     pair_lan = 18,        // a: PAIR with the found device `a` on the LAN, or ENTER A CODE (a = their count)
     pair_mode = 19,       // a: 0 PAIR A DEVICE, 1 GENERATE PAIRING CODE (shows a code)
+    set_theme = 20,       // a: the theme (RetroUiTheme's order, the state's settings.themes)
+    first_start_done = 21,   // the page's first start card's START (the name and theme were sent before it)
 };
 
 // The page pad's own button past the RetroPad's 16 (frontends-common's web/multitap-pad.js: QUICK;

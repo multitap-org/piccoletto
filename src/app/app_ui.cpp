@@ -19,7 +19,9 @@
 
 #include <SDL3/SDL.h>
 
+#include "first_start_screen.h"
 #include "gamepad_screen.h"
+#include "guide_bar.h"
 #include "home_screen.h"
 #include "hud_view.h"
 #include "input_hold.h"
@@ -27,6 +29,7 @@
 #include "imgui.h"
 #include "piccoletto_text.h"
 #include "piccoletto_version.h"
+#include "platform.h"
 #include "ports_widget.h"
 #include "quick_menu.h"
 #include "real_gamepad.h"
@@ -35,6 +38,7 @@
 #include "settings_screen.h"
 #include "shader_check_view.h"
 #include "shader_presets.h"
+#include "side_panel.h"   // SIDE_PANEL_GUIDE: the guide line's height
 #include "touch_ui.h"
 
 // --- Over the pads ----------------------------------------------------------
@@ -380,6 +384,46 @@ static void draw_web_screen(App* app)
     touch_ui_end_screen();
 }
 
+// --- FIRST START's button guide ---------------------------------------------
+
+// piccolo's button guide line (retroui's guide_bar, the same widget), by
+// piccolo's rule: always on the desktop; on a phone only with a gamepad or a
+// real keyboard connected, never for touch. The keys are the controller's:
+// the keyboard's TAB NEXT, ENTER START; a gamepad's pick button and START.
+// A phone's line takes the bottom strip. Returns the height it takes
+// (retro pixels; 0: none); `draw` false only measures.
+static float first_start_guide(App* app, bool draw)
+{
+    bool gamepad = real_gamepad_connected(&app->input.gamepad);
+    bool keyboard = !PICCOLETTO_MOBILE || app->screens.keyboard_there;
+    if (!gamepad && !keyboard)
+    {
+        return 0.0f;
+    }
+    if (!draw)
+    {
+        return SIDE_PANEL_GUIDE;
+    }
+    // The one used last, when both are there.
+    bool pad_keys = gamepad && (!keyboard || app->screens.guide_gamepad);
+    char accept[8] = {};
+    real_gamepad_accept_label(&app->input.gamepad, accept, sizeof(accept));
+    GuideBar bar;
+    bar.shown = true;
+    bar.strip = PICCOLETTO_MOBILE;
+    bar.count = 2;
+    bar.items[0].key_count = 1;
+    bar.items[0].keys[0] = pad_keys ? accept : "TAB";
+    bar.items[0].faces[0] = pad_keys ? GuideBarFace::b : GuideBarFace::none;   // (the bottom button: RetroPad's B place)
+    bar.items[0].word = piccoletto_text(&app->strings, pad_keys ? Str::guide_pick : Str::guide_next);
+    bar.items[1].key_count = 1;
+    bar.items[1].keys[0] = pad_keys ? "START" : "ENTER";
+    bar.items[1].word = piccoletto_text(&app->strings, Str::first_start_start);
+    float width = touch_ui_width(&app->ui);
+    guide_bar_draw(&bar, app->ui.font, app->ui.scale, 0.0f, width, touch_ui_height(&app->ui), false);
+    return SIDE_PANEL_GUIDE;
+}
+
 // What one frame's screens asked for: collected while drawing, done after it
 // (apply_taps), so nothing is sent, saved or forgotten from inside a draw.
 struct ScreenTaps
@@ -393,6 +437,7 @@ struct ScreenTaps
     int32_t           debug_pick = -1;                   // DEBUG: the preview tapped
     bool              files_ok = false;                  // SETTINGS COULD NOT BE READ: OK
     bool              card_ok = false;                   // REMOTE PLAY's card: OK (a guest that couldn't join)
+    bool              first_start = false;               // FIRST START: START
 };
 
 static void apply_taps(App* app, const ScreenTaps* taps)
@@ -422,6 +467,11 @@ static void apply_taps(App* app, const ScreenTaps* taps)
     {
         app->testing_removed = false;   // (DEBUG's preview of it)
         go_to(app, Screen::home);
+    }
+    if (taps->first_start)
+    {
+        first_start_finish(app);
+        return;
     }
     if (taps->action != NavRequest::none)
     {
@@ -516,6 +566,15 @@ void draw_screen(App* app)
         case Screen::debug:
             action = draw_debug(app, &taps.debug_pick);
             break;
+        case Screen::first_start:
+        {
+            FirstStartPress press = first_start_screen_draw(&app->screens.first_start, &app->ui, &app->strings, &app->settings,
+                                                            &taps.settings, first_start_guide(app, false),
+                                                            !PICCOLETTO_MOBILE || app->screens.keyboard_there);
+            taps.first_start = press == FirstStartPress::start;
+            action = press == FirstStartPress::rotate ? NavRequest::rotate : NavRequest::none;
+            break;
+        }
         case Screen::settings:
         {
             // (HOME's list is hosts.known.list in order: row i is known host i.)
@@ -579,6 +638,15 @@ void draw_screen(App* app)
     if (app->screen == Screen::settings && app->screens.settings.theme_list_open)
     {
         settings_screen_draw_theme_list(&app->screens.settings, &app->ui, &app->strings, &app->settings, &taps.settings);
+    }
+    // FIRST START: THEME's list above it, then the button guide's line.
+    if (app->screen == Screen::first_start && app->screens.first_start.theme_list_open)
+    {
+        first_start_screen_draw_theme_list(&app->screens.first_start, &app->ui, &app->strings, &app->settings, &taps.settings);
+    }
+    if (app->screen == Screen::first_start)
+    {
+        first_start_guide(app, true);
     }
     // HOME's sidebar (landscape) the same way, above HOME.
     if (app->screen == Screen::home && app->screens.home.sidebar_open)

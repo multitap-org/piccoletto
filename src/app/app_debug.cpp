@@ -19,6 +19,7 @@ struct DebugPreview
 };
 
 static const DebugPreview PREVIEWS[] = {
+    {"first-start", "FIRST START"},
     {"home", "HOME"},
     {"home-menu", "HOME: MENU"},
     {"pair", "PAIR"},
@@ -163,6 +164,14 @@ bool debug_preview_setup(App* app, const char* name, Screen* screen, PreviewOver
     {
         app->screens.settings.theme_list_open = true;
         *screen = Screen::settings;
+        return true;
+    }
+    if (std::strcmp(name, "first-start") == 0)
+    {
+        // FIRST START with its real defaults (the default name); what is
+        // picked there is given back when it is left (enter_first_start).
+        app->screens.first_start_preview = true;
+        *screen = Screen::first_start;
         return true;
     }
     if (std::strcmp(name, "debug") == 0)

@@ -86,3 +86,10 @@ void platform_clear_start_link();
 // (piccoletto)" as the desktop's "<HOST NAME> (piccoletto)"). False, and
 // `out` "", elsewhere or when the browser isn't one of those.
 bool platform_browser_name(char* out, size_t capacity);
+
+// A real keyboard is connected (the button guide's line shows on a phone only
+// with one, or a gamepad). Android: one with letters, not the system's own
+// on-screen one nor a gamepad's keys (PiccolettoActivity.hasKeyboard, asked
+// through JNI: call it now and then, not every frame). The desktop and the
+// browser: true.
+bool platform_has_keyboard();

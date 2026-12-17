@@ -214,6 +214,10 @@ set(PICCOLETTO_SOURCES
     src/input/real_gamepad.cpp
     src/ui/web_shell.cpp
     src/ui/piccoletto_text.cpp
+    src/ui/piccoletto_theme.cpp
+    src/windows/first_start_screen.cpp
+    src/widgets/theme_list.cpp
+    src/widgets/setting_rows.cpp
 )
 # UI text: src/ui/strings.txt is the one English source (as piccolo's). The
 # build turns it into the string IDs (enum class Str), the English table and

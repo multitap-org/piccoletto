@@ -247,9 +247,17 @@ msgctxt "settings_device_name"
 msgid "DEVICE NAME"
 msgstr "NOMBRE DEL DISPOSITIVO"
 
+msgctxt "settings_device_name_hint"
+msgid "THIS WILL BE SHOWN ON HOST DEVICES"
+msgstr "SE MOSTRARÁ EN LOS DISPOSITIVOS ANFITRIONES"
+
 msgctxt "settings_theme"
 msgid "THEME"
 msgstr "TEMA"
+
+msgctxt "settings_hd_font"
+msgid "HD FONT"
+msgstr "FUENTE HD"
 
 msgctxt "settings_language"
 msgid "LANGUAGE"
@@ -398,6 +406,30 @@ msgstr "32-BIT GRIS"
 msgctxt "theme_monolith_black"
 msgid "MONOLITH BLACK"
 msgstr "MONOLITO NEGRO"
+
+msgctxt "theme_hd_suffix"
+msgid "(HD)"
+msgstr "(HD)"
+
+msgctxt "first_start_welcome"
+msgid "WELCOME. A FEW THINGS BEFORE YOU START."
+msgstr "BIENVENIDO. UN PAR DE COSAS ANTES DE EMPEZAR."
+
+msgctxt "first_start_later"
+msgid "YOU CAN CHANGE ALL OF THIS IN %s"
+msgstr "TODO ESTO SE PUEDE CAMBIAR EN %s"
+
+msgctxt "first_start_start"
+msgid "START"
+msgstr "EMPEZAR"
+
+msgctxt "guide_pick"
+msgid "PICK"
+msgstr "ELEGIR"
+
+msgctxt "guide_next"
+msgid "NEXT"
+msgstr "SIGUIENTE"
 
 msgctxt "debug_title"
 msgid "DEBUG"

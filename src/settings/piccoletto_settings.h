@@ -36,6 +36,11 @@ struct PiccolettoSettings
 {
     char          phone_name[PHONE_NAME_SIZE] = "MY PHONE";   // how piccolo shows this phone
     RetroUiTheme  theme           = RetroUiTheme::blue;
+    // HD FONT (piccolo's ui_hd_font): picking a theme sets it to the theme's
+    // (piccoletto_theme_pick), then it can be changed by hand. A file without
+    // it (before HD FONT) follows the theme: hd_font_set false, not saved.
+    bool          hd_font         = false;
+    bool          hd_font_set     = false;
     AppLanguage   language        = AppLanguage::automatic;   // the screens' words (piccoletto_text.h)
     bool          vibrate         = true;                     // a short buzz on every press
     // The touch pad's opacities, percent 0..100 in steps of 5, piccolo's
@@ -55,6 +60,10 @@ struct PiccolettoSettings
     int32_t       shader          = 0;                        // REMOTE PLAY's shader (shader_presets.h; 0 = none)
     bool          shader_gl       = false;                    // `shader` is in the OpenGL ES list (set before loading
                                                               // from the GPU path; not saved)
+    // FIRST START was finished (START): shown once, at a plain start while
+    // false. A piccoletto.cfg from before it (one with a phone_name and no
+    // first_start_done) counts as done: existing installs never see it.
+    bool          first_start_done = false;
 };
 
 // What a screen changed while it was drawn: `next` is the settings with it
@@ -68,6 +77,21 @@ struct SettingsChange
 // `name` as this phone's, cut to the field at a character boundary (a
 // multibyte UTF-8 character is never left in half).
 void piccoletto_settings_set_name(PiccolettoSettings* settings, const char* name);
+
+// This device's own name plus " (piccoletto)" (frontends-common's
+// net_device_default_name, at most NET_DEVICE_NAME_TYPED_MAX characters):
+// the host name on the desktop, the device's name on Android (the model if
+// it has none), the browser's name in the browser; else MY PHONE. What a
+// never named phone is called, and what an empty name at FIRST START's START
+// goes back to.
+void piccoletto_settings_default_name(char* out, size_t size);
+
+// FIRST START is shown at this start: not done yet, piccoletto opened plainly
+// (a link, piccoletto:// or a guest link, goes straight to its screen; the
+// first start waits for the next plain start), and its settings could be
+// read (an unreadable piccoletto.cfg is never saved over, so it would come
+// back every time).
+bool piccoletto_settings_first_start_shown(const PiccolettoSettings* settings, bool opened_with_link, bool settings_unreadable);
 
 constexpr int32_t PAD_OPACITY_STEP = 5;   // SETTINGS' - / + (piccolo's step)
 
