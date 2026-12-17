@@ -27,7 +27,7 @@ caps_not_known = NOT KNOWN YET
 
 # HOME
 home_online = ONLINE
-home_internet = INTERNET
+home_remote = REMOTE
 home_offline = OFFLINE
 home_measuring = MEASURING…
 home_more_device = %d MORE DEVICE

@@ -34,7 +34,7 @@ static const char* status_word(const Localization* strings, const HomeHost* host
     {
         return piccoletto_text(strings, Str::home_online);
     }
-    return piccoletto_text(strings, host->internet ? Str::home_internet : Str::home_offline);
+    return piccoletto_text(strings, host->internet ? Str::home_remote : Str::home_offline);
 }
 
 // A light and a status word ("ONLINE"), the light level with the letters

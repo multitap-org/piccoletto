@@ -43,9 +43,9 @@ msgctxt "home_online"
 msgid "ONLINE"
 msgstr "EN LÍNEA"
 
-msgctxt "home_internet"
-msgid "INTERNET"
-msgstr "INTERNET"
+msgctxt "home_remote"
+msgid "REMOTE"
+msgstr "REMOTO"
 
 msgctxt "home_offline"
 msgid "OFFLINE"
