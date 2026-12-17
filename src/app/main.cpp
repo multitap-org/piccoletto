@@ -21,6 +21,7 @@
 
 #include "app_assets.h"
 #include "app_icon.h"
+#include "app_args.h"
 #include "app_links.h"
 #include "app_loop.h"
 #include "app_shell.h"
@@ -156,79 +157,94 @@ struct AppOptions
     bool        landscape = false;
     bool        edit = false;
     PreviewOverlay overlay = PreviewOverlay::none;
+    // As typed (pointers into argv), applied once the App exists (apply_options).
+    const char* link = nullptr;          // a bare piccoletto:// link (app_links_start)
+    const char* screen = nullptr;        // --screen
+    const char* pair_link = nullptr;     // --pair-link
+    const char* aspect = nullptr;        // --aspect
 };
 
-// The testing options that are a screen with example data set that up in
-// `app` too (app->testing, PAIR's example step, THEME's list open).
-static void parse_options(App* app, int argc, char** argv, AppOptions* options)
+// The command line (frontends-common's app_args: --help, -h and --version for
+// free, the same format as piccolo's). The order is AppOption's.
+enum class AppOption : uint32_t
 {
-    Screen first = Screen::home;
-    std::string link_beacon;
-    std::string join_link;
-    bool landscape = false;
-    bool edit = false;
-    PreviewOverlay overlay = PreviewOverlay::none;
-    for (int i = 1; i < argc; i++)
+    screen,
+    landscape,
+    aspect,
+    edit,
+    pair_link,
+    join,
+};
+
+static const AppArgOption APP_OPTIONS[] = {
+    {"--screen", "NAME", 1, "open a MENU > DEBUG preview at start (first-start, home, pair, pair-typing, devices...)"},
+    {"--landscape", nullptr, 0, "start with the window on its side"},
+    {"--aspect", "W:H", 1, "the stream's shape for REMOTE PLAY's previews (4:3, 8:7, 2:3 for the DS...)"},
+    {"--edit", nullptr, 0, "with --screen on GAMEPAD or REMOTE PLAY: open EDIT LAYOUT"},
+    {"--pair-link", "LINK", 1, "open PAIR for a piccoletto://pair link (Android passes it)"},
+    {"--join", "LINK", 1, "join as a guest with a guest link (Android passes it)"},
+};
+
+// Reads the arguments (pointers into argv: they last as long as the program).
+// -1: run on; otherwise the exit code (--help, --version, a wrong option).
+static int parse_options(int argc, char** argv, AppOptions* options)
+{
+    AppArgsSpec spec;
+    spec.program = "piccoletto";
+    spec.version = PICCOLETTO_VERSION;
+    spec.scheme = "piccoletto";
+    spec.summary = "A gamepad and a screen for piccolo: pair with it, play on it, play its games from afar.";
+    spec.options = APP_OPTIONS;
+    spec.option_count = static_cast<uint32_t>(sizeof(APP_OPTIONS) / sizeof(APP_OPTIONS[0]));
+    AppArgs args;
+    app_args_parse(argc, argv, &spec, &args);
+    int exit_code = app_args_finish(&args);
+    if (exit_code >= 0)
     {
-        if (SDL_strcmp(argv[i], "--landscape") == 0)
+        return exit_code;
+    }
+    options->link = args.link;
+    for (const AppArgFound& found : args.found)
+    {
+        switch (static_cast<AppOption>(found.option))
         {
-            landscape = true;
+            case AppOption::screen:    options->screen = found.values[0]; break;
+            case AppOption::landscape: options->landscape = true; break;
+            case AppOption::aspect:    options->aspect = found.values[0]; break;
+            case AppOption::edit:      options->edit = true; break;
+            case AppOption::pair_link: options->pair_link = found.values[0]; break;
+            case AppOption::join:      options->join_link = found.values[0]; break;
         }
-        else if (SDL_strcmp(argv[i], "--edit") == 0)
+    }
+    return -1;
+}
+
+// The options that need the App: a preview's example data (app->testing,
+// PAIR's example step, THEME's list open), a pairing link's beacon, the
+// stream's shape.
+static void apply_options(App* app, AppOptions* options)
+{
+    if (options->screen != nullptr && !debug_preview_setup(app, options->screen, &options->first, &options->overlay))
+    {
+        SDL_Log("--screen %s: no such preview", options->screen);
+    }
+    if (options->pair_link != nullptr)
+    {
+        // Opened with a link (Android: piccoletto://pair): PAIR, its beacon
+        // the one INTERNET goes through (open_link).
+        if (hosts_link_beacon(options->pair_link, &options->link_beacon))
         {
-            edit = true;
-        }
-        else if (SDL_strcmp(argv[i], "--screen") == 0 && i + 1 < argc)
-        {
-            // A screen or card with example data, as DEBUG shows it (app_debug.cpp).
-            if (!debug_preview_setup(app, argv[i + 1], &first, &overlay))
-            {
-                SDL_Log("--screen %s: no such preview", argv[i + 1]);
-            }
-            i++;
-        }
-        else if (SDL_strcmp(argv[i], "--pair-link") == 0 && i + 1 < argc)
-        {
-            // Opened with a link (Android: piccoletto://pair): PAIR, its
-            // beacon the one INTERNET goes through (open_link). A link that
-            // isn't one is still the option's argument: taken and said, not
-            // left to the usage branch as a stray argument.
-            if (hosts_link_beacon(argv[i + 1], &link_beacon))
-            {
-                first = Screen::pair;
-            }
-            else
-            {
-                SDL_Log("--pair-link: that isn't a pairing link, ignored");
-            }
-            i++;
-        }
-        else if (SDL_strcmp(argv[i], "--join") == 0 && i + 1 < argc)
-        {
-            // A guest link (Android: piccoletto://join, PiccolettoActivity).
-            join_link = argv[i + 1];
-            i++;
-        }
-        else if (SDL_strcmp(argv[i], "--aspect") == 0 && i + 1 < argc && parse_aspect(argv[i + 1], &app->stream.shape))
-        {
-            i++;
-        }
-        else if (app_links_is_link(argv[i], "piccoletto"))
-        {
-            // A bare piccoletto:// link (the desktop's handler: Exec=piccoletto %u,
-            // Windows' registry): app_links_start takes it in main.
+            options->first = Screen::pair;
         }
         else
         {
-            SDL_Log("Usage: piccoletto [--screen NAME (DEBUG's previews: first-start, home, pair, pair-typing, devices, ...)] [--landscape] [--aspect W:H] [--edit] [--pair-link LINK] [--join LINK]");
+            SDL_Log("--pair-link: that isn't a pairing link, ignored");
         }
     }
-    options->first = first;
-    options->link_beacon = link_beacon;
-    options->join_link = join_link;
-    options->landscape = landscape;
-    options->edit = edit;
-    options->overlay = overlay;
+    if (options->aspect != nullptr && !parse_aspect(options->aspect, &app->stream.shape))
+    {
+        SDL_Log("--aspect %s: not W:H, ignored", options->aspect);
+    }
 }
 
 // Everything up to the first frame: the window, the font, the files, the
@@ -380,6 +396,14 @@ static void app_shutdown(App* app)
 
 int main(int argc, char** argv)
 {
+    // The command line first: --help and --version print and leave before
+    // anything starts (the browser has none: argc 1, nothing to read).
+    AppOptions options;
+    int exit_code = parse_options(argc, argv, &options);
+    if (exit_code >= 0)
+    {
+        return exit_code;
+    }
     SDL_Log("piccoletto %s", PICCOLETTO_VERSION);
     app_storage_init("piccoletto");   // the browser: piccoletto's folder on OPFS
 
@@ -391,12 +415,11 @@ int main(int argc, char** argv)
     app->web.active = platform_page_has_controls();
     touch_pad_init(&app->screens.touch_pad);
 
-    AppOptions options;
-    parse_options(app, argc, argv, &options);
+    apply_options(app, &options);
     // piccoletto:// links (u10, as piccolo's): a later launch with a link hands
     // it to the copy already running and quits; the link this one was opened
     // with is queued (open_link takes it on the first frame).
-    if (!app_links_start(&app->links, "piccoletto", app_links_from_args(argc, argv, "piccoletto")))
+    if (!app_links_start(&app->links, "piccoletto", options.link))
     {
         SDL_Log("Links: handed to the piccoletto already running");
         web_shell_attach(nullptr);
