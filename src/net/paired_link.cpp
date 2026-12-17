@@ -25,15 +25,26 @@
 // through the beacon. Decided by me (check): presence asks the default beacon
 // only; a host paired through another one shows REMOTE only while connected
 // through it.
+//
+// In a browser (no LAN, no UDP: hosts.h) the same light link per paired host
+// goes through the beacon (WebRTC, its signaling: NetPairedLinkWant's
+// beacon), with NetHost's own pings over the data channel
+// (NET_LINK_REMOTE_PING_MS, gone after NET_LINK_REMOTE_TIMEOUT_MS), so FORGET
+// and a change of what it lets this phone use arrive at once there too.
+// REMOTE: its link is up, or the modes' connection to it, or its first try
+// hasn't ended yet (the old rule: HOME doesn't hide every button while it
+// tries); OFFLINE once a try found nobody (or the link went down). A try
+// every NET_PAIRED_LINK_REMOTE_RETRY_SECONDS; at most
+// NET_PAIRED_LINKS_REMOTE_MAX hosts (more keep the old rule).
 
 #include "paired_link.h"
 
 #include "known_hosts.h"
 
-// A browser has no LAN and no UDP: no links there (hosts.h, the browser's rule).
+// On the LAN, or (a browser) through the beacon.
 void paired_link_start(Hosts* hosts, const NetKeypair* identity)
 {
-    if (!hosts->lan || hosts->paired.running)
+    if (hosts->paired.running)
     {
         return;
     }
@@ -44,7 +55,11 @@ void paired_link_start(Hosts* hosts, const NetKeypair* identity)
         SDL_Log("Network: no paired links (presence comes only from discovery)");
         return;
     }
-    net_paired_links_set_beacon(&hosts->paired.links, NET_BEACON_DEFAULT_SERVER);
+    if (hosts->lan)
+    {
+        // Presence through the beacon is UDP (a browser's links say it themselves).
+        net_paired_links_set_beacon(&hosts->paired.links, NET_BEACON_DEFAULT_SERVER);
+    }
     hosts->paired.wants.reserve(NET_PAIRED_LINKS_MAX);
 }
 
@@ -129,8 +144,9 @@ static void take_events(Hosts* hosts)
 }
 
 // The modes' connection during a mode whose host's link went down: it gives
-// up after NET_LINK_LOST_TIMEOUT_MS unanswered; ENet's defaults again once the
-// link is back (a healthy stream would trip a short timeout).
+// up after NET_LINK_LOST_TIMEOUT_MS unanswered (NET_LINK_REMOTE_TIMEOUT_MS
+// over WebRTC); the defaults again once the link is back (a healthy stream
+// would trip a short timeout).
 static void shorten_modes_connection(Hosts* hosts, bool shorten)
 {
     if (hosts->paired.shortened == shorten)
@@ -140,9 +156,13 @@ static void shorten_modes_connection(Hosts* hosts, bool shorten)
     hosts->paired.shortened = shorten;
     if (shorten)
     {
+        // WebRTC (a browser): NetHost's own pings, at the WebRTC link's pace.
+        bool rtc = hosts->net.client.via_signal;
+        uint32_t ping_ms = rtc ? NET_LINK_REMOTE_PING_MS : NET_LINK_PING_MS;
+        uint32_t timeout_ms = rtc ? NET_LINK_REMOTE_TIMEOUT_MS : NET_LINK_LOST_TIMEOUT_MS;
         SDL_Log("Network: the host's paired link is down during the mode: its connection gives up after %u ms",
-                static_cast<unsigned>(NET_LINK_LOST_TIMEOUT_MS));
-        net_client_set_connection_timeout(&hosts->net.client, NET_LINK_PING_MS, NET_LINK_LOST_TIMEOUT_MS);
+                static_cast<unsigned>(timeout_ms));
+        net_client_set_connection_timeout(&hosts->net.client, ping_ms, timeout_ms);
     }
     else
     {
@@ -179,26 +199,29 @@ void paired_link_update(Hosts* hosts)
         std::memcpy(hosts->paired.feature_key, hosts->known.list[static_cast<size_t>(linked)].key, NET_KEY_SIZE);
     }
     // Every paired host with a LAN address (the last one it was reached at,
-    // or where discovery found it now).
-    hosts->paired.wants.clear();
+    // or where discovery found it now); in a browser every paired host,
+    // through its beacon.
+    hosts->paired.wants.resize(hosts->known.list.size());
+    uint32_t count = 0;
     for (size_t i = 0; i < hosts->known.list.size(); i++)
     {
         const KnownHost* host = &hosts->known.list[i];
-        if (host->address.port == 0)
+        if (hosts->lan && host->address.port == 0)
         {
             continue;
         }
-        NetPairedLinkWant want;
-        std::memcpy(want.key, host->key, NET_KEY_SIZE);
-        want.address = host->address;
-        hosts->paired.wants.push_back(want);
+        NetPairedLinkWant* want = &hosts->paired.wants[count];
+        count++;
+        std::memcpy(want->key, host->key, NET_KEY_SIZE);
+        want->address = hosts->lan ? host->address : NetAddress{};
+        want->beacon = hosts->lan ? "" : (host->beacon.empty() ? NET_BEACON_DEFAULT_SERVER : host->beacon.c_str());
     }
-    net_paired_links_sync(&hosts->paired.links, hosts->paired.wants.data(),
-                          static_cast<uint32_t>(hosts->paired.wants.size()));
+    net_paired_links_sync(&hosts->paired.links, hosts->paired.wants.data(), count);
     take_events(hosts);
-    // Only a mode on the LAN: one through the beacon may well be up while the
-    // host left the LAN (its link with it).
-    bool lost = feature_lan && hosts->paired.lost;
+    // Only when the link and the mode take the same way: on the LAN, or in a
+    // browser (both through the beacon). A phone's mode through the beacon
+    // may well be up while the host left the LAN (its link with it).
+    bool lost = (feature_lan || !hosts->lan) && hosts->paired.lost;
     if (feature)
     {
         shorten_modes_connection(hosts, lost);
@@ -208,6 +231,18 @@ void paired_link_update(Hosts* hosts)
         KnownHost* host = &hosts->known.list[i];
         bool modes = feature && static_cast<int32_t>(i) == linked;
         bool up = net_paired_links_up(&hosts->paired.links, host->key);
+        if (!hosts->lan)
+        {
+            // A browser: everything is through the beacon (REMOTE, never ONLINE).
+            bool failed = net_paired_links_failed(&hosts->paired.links, host->key);
+            if (up || (modes && !lost))
+            {
+                host->unreachable = false;
+            }
+            host->online = false;
+            host->remote = up || (modes && !lost) || (!failed && !host->unreachable);
+            continue;
+        }
         host->online = up || (modes && feature_lan && !lost);
         host->remote = !host->online && (net_paired_links_remote(&hosts->paired.links, host->key) ||
                                          (modes && !feature_lan));

@@ -72,7 +72,7 @@ bool hosts_create(Hosts* hosts, const char* settings_folder, const NetDeviceInfo
         SDL_Log("Network: no LAN here: hosts are met across the internet (pair links)");
     }
     // Always discoverable while open (Andrés, 2026-12-17), and a quiet link
-    // to every paired host on the LAN. Neither stops networking when it
+    // to every paired host on the LAN (in a browser, through its beacon). Neither stops networking when it
     // can't start: GENERATE PAIRING CODE tries the listener again.
     pairing_listener_start(hosts, &identity);
     paired_link_start(hosts, &identity);
