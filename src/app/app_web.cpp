@@ -24,6 +24,7 @@
 #include "piccoletto_theme.h"
 #include "retro_ui_theme.h"
 #include "piccoletto_version.h"
+#include "picture_settings.h"
 #include "shader_presets.h"
 #include "stream_stats.h"
 #include "web_shell.h"
@@ -209,6 +210,31 @@ void run_web_commands(App* app)
             if (command.a >= 0 && command.a < static_cast<int32_t>(StreamPacing::count))
             {
                 app->settings.pacing = static_cast<StreamPacing>(command.a);
+                save_settings(app);
+            }
+            break;
+        case WebCommand::set_scaling:
+            if (command.a >= 0 && command.a < static_cast<int32_t>(PICTURE_SCALING_COUNT))
+            {
+                app->settings.scaling = static_cast<uint32_t>(command.a);
+                save_settings(app);
+            }
+            break;
+        case WebCommand::set_max_offscreen:
+            app->settings.max_offscreen = picture_max_offscreen_step(static_cast<double>(command.a) * 0.5, 0);
+            save_settings(app);
+            break;
+        case WebCommand::set_filter:
+            if (command.a >= 0 && command.a < static_cast<int32_t>(PICTURE_FILTER_COUNT))
+            {
+                app->settings.filter = static_cast<uint32_t>(command.a);
+                save_settings(app);
+            }
+            break;
+        case WebCommand::set_color_profile:
+            if (command.a >= 0 && command.a < static_cast<int32_t>(PICTURE_COLOR_PROFILE_COUNT))
+            {
+                app->settings.color_profile = static_cast<uint32_t>(command.a);
                 save_settings(app);
             }
             break;
@@ -459,6 +485,12 @@ void publish_web_state(App* app)
     web_shell_bool(web, "stream_stats", settings->stream_stats);
     web_shell_int(web, "pacing", static_cast<int32_t>(settings->pacing));
     web_shell_int(web, "shader", settings->shader);
+    // The picture: indices into picture_settings.h's lists (the page has
+    // their names in its own case), MAX OFFSCREEN in percent.
+    web_shell_int(web, "scaling", settings->scaling);
+    web_shell_number(web, "max_offscreen", settings->max_offscreen);
+    web_shell_int(web, "filter", settings->filter);
+    web_shell_int(web, "color_profile", settings->color_profile);
     web_shell_open(web, "shaders", '[');
     for (int32_t i = 0; i < shader_preset_count(settings->shader_gl); i++)
     {

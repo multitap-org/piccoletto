@@ -49,6 +49,11 @@ enum class WebCommand : int32_t
     first_start_done = 21,   // the page's first start card's START (the name and theme were sent before it)
     set_stats = 22,       // a: 1 shows REMOTE PLAY's STATS (both sides' numbers), 0 hides them
     bad_link_ok = 23,     // the card of a guest link that doesn't check out: OK
+    // REMOTE PLAY's picture (frontends-common's picture_settings.h lists):
+    set_scaling = 24,         // a: SCALING's index
+    set_max_offscreen = 25,   // a: MAX OFFSCREEN in half percents (0..100: 0% to 50%)
+    set_filter = 26,          // a: FILTER's index
+    set_color_profile = 27,   // a: COLOR PROFILE's index
 };
 
 // The page pad's own button past the RetroPad's 16 (frontends-common's web/multitap-pad.js: QUICK;

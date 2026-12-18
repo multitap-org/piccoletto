@@ -14,7 +14,7 @@ const PICCOLETTO_CMD = {
   go: 0, select: 1, menu: 2, pair_enter: 3, pair_cancel: 4, pair_done: 5, forget: 6, measure: 7,
   set_name: 8, set_shader: 9, set_pacing: 10, set_vibrate: 11, headless: 12, pause: 13, devices: 14,
   move_device: 15, shader_answer: 16, open_link: 17, pair_lan: 18, pair_mode: 19, set_theme: 20, first_start_done: 21,
-  set_stats: 22, bad_link_ok: 23,
+  set_stats: 22, bad_link_ok: 23, set_scaling: 24, set_max_offscreen: 25, set_filter: 26, set_color_profile: 27,
 };
 const PICCOLETTO_SCREEN = { home: 0, pair: 1, gamepad: 2, remote_play: 3, settings: 4, debug: 5, first_start: 6 };
 // The themes' names in the page's sentence case, by the app's keys (retroui's
@@ -26,6 +26,21 @@ const PICCOLETTO_THEME_NAMES = {
 };
 const PICCOLETTO_POLL_MS = 100;
 const PICCOLETTO_PACING = ['Latency', 'Balanced', 'Smooth'];
+// REMOTE PLAY's picture: piccolo's SCALING, FILTER and COLOR PROFILE in the
+// page's case, in the order of frontends-common's picture_settings.h (the
+// state's settings.scaling / filter / color_profile index them).
+const PICCOLETTO_SCALING = ['Full', 'Integer (under)', 'Integer (over)', 'Integer (auto)'];
+const PICCOLETTO_SCALING_AUTO = 3;
+const PICCOLETTO_FILTER = ['Nearest', 'Bilinear', 'Sharp bilinear'];
+const PICCOLETTO_COLOR_PROFILE = ['None', 'Game Boy Advance', 'GBA SP (AGS-101)', 'GBA (Switch Online)', 'Game Boy Color',
+  'GBC (Gambatte)', 'Game Boy Micro', 'Nintendo DS', 'DS Lite', 'PSP', 'Switch OLED', 'Palm', 'VisualBoyAdvance', 'NTSC (TV)'];
+// MAX OFFSCREEN: 0% to 50% in steps of 0.5 (the command takes half percents).
+const PICCOLETTO_OFFSCREEN = Array.from({ length: 101 }, function (_, i) { return (i / 2) + '%'; });
+const PICCOLETTO_HELP_SCALING = 'Integer sizes keep every pixel the same size. Integer (auto): one size up if it goes past ' +
+                                'the window by at most the % above.';
+const PICCOLETTO_HELP_FILTER = 'A shader preset replaces the filter.';
+const PICCOLETTO_HELP_COLOR = 'The colors of a real screen, such as a handheld\'s LCD or an NTSC TV. It\'s applied first, so it ' +
+                              'also works with a shader.';
 
 const piccoletto_shell = {
   state: null,          // the app's, last read
@@ -65,7 +80,7 @@ function piccoletto_name_field(id, value) {
 }
 
 // THEME's choices, sorted by name, " (HD)" after an HD theme's (as piccolo's THEME).
-// A <select> of `labels`, `picked` chosen (SETTINGS' shader and pacing).
+// A <select> of `labels`, `picked` chosen (SETTINGS' picture, shader and pacing).
 function piccoletto_list_select(id, labels, picked) {
   let html = '<select class="field" id="' + id + '">';
   labels.forEach(function (label, i) {
@@ -458,6 +473,12 @@ function piccoletto_render_pane(s) {
            '<span style="display:flex;gap:4px">' + piccoletto_name_field('name-field', s.settings.name) +
            '<span class="actions" style="visibility:visible"><button type="button" data-act="name">Save</button></span></span>' +
            '<span class="hint">Theme</span>' + piccoletto_theme_select('theme-field', s) +
+           '<span class="hint">Remote play scaling</span>' + piccoletto_list_select('scaling-field', PICCOLETTO_SCALING, s.settings.scaling) +
+           '<span class="hint">Integer (auto): max offscreen</span>' +
+           piccoletto_list_select('offscreen-field', PICCOLETTO_OFFSCREEN, Math.round(s.settings.max_offscreen * 2)) +
+           '<span class="hint">Remote play filter</span>' + piccoletto_list_select('filter-field', PICCOLETTO_FILTER, s.settings.filter) +
+           '<span class="hint">Remote play color profile</span>' +
+           piccoletto_list_select('profile-field', PICCOLETTO_COLOR_PROFILE, s.settings.color_profile) +
            '<span class="hint">Remote play shader</span>' + piccoletto_list_select('shader-field', s.settings.shaders, s.settings.shader) +
            '<span class="hint">Remote play pacing</span>' + piccoletto_list_select('pacing-field', PICCOLETTO_PACING, s.settings.pacing) +
            '</li>' +
@@ -610,11 +631,41 @@ function piccoletto_render_menu(s) {
   }
 }
 
+// The Picture tab's SCALING, MAX OFFSCREEN (only for Integer (auto)), FILTER
+// (grey with a shader preset, which replaces it) and COLOR PROFILE (◀ ▶).
+function piccoletto_picture_items(s) {
+  let html = '<div class="label">Scaling</div>';
+  PICCOLETTO_SCALING.forEach(function (label, i) {
+    html += '<button type="button" class="item' + (s.settings.scaling === i ? ' on' : '') + '" data-scaling="' + i + '"><span class="radio"></span>' +
+            '<span class="grow">' + label + '</span></button>';
+  });
+  if (s.settings.scaling === PICCOLETTO_SCALING_AUTO) {
+    html += '<div class="label">Integer (auto): max offscreen</div><div class="seg3"><button type="button" data-offscreen="-1">&minus;</button>' +
+            '<span class="value">' + s.settings.max_offscreen + '%</span><button type="button" data-offscreen="1">+</button></div>';
+  }
+  html += '<div class="help">' + PICCOLETTO_HELP_SCALING + '</div><div class="label">Filter</div>';
+  const replaced = s.settings.shader !== 0;
+  PICCOLETTO_FILTER.forEach(function (label, i) {
+    html += '<button type="button" class="item' + (s.settings.filter === i ? ' on' : '') + (replaced ? ' off' : '') + '" data-filter="' + i + '">' +
+            '<span class="radio"></span><span class="grow">' + label + '</span></button>';
+  });
+  if (replaced) {
+    html += '<div class="help">' + PICCOLETTO_HELP_FILTER + '</div>';
+  }
+  const count = PICCOLETTO_COLOR_PROFILE.length;
+  const profile = s.settings.color_profile;
+  html += '<div class="label">Color profile</div><div class="seg3"><button type="button" data-profile="' + ((profile + count - 1) % count) + '">&#9664;</button>' +
+          '<span class="value">' + (PICCOLETTO_COLOR_PROFILE[profile] || '?') + '</span><button type="button" data-profile="' + ((profile + 1) % count) +
+          '">&#9654;</button></div><div class="help">' + PICCOLETTO_HELP_COLOR + '</div>';
+  return html;
+}
+
 function piccoletto_menu_body(s) {
   const tab = piccoletto_shell.tab;
   const host = piccoletto_esc(s.link.host);
   if (tab === 'picture') {
-    let html = '<h3>Picture</h3><div class="sub">Drawn here, in the browser</div><div class="items"><div class="label">Shader</div>';
+    let html = '<h3>Picture</h3><div class="sub">Drawn here, in the browser</div><div class="items">' + piccoletto_picture_items(s) +
+               '<div class="label">Shader</div>';
     s.settings.shaders.forEach(function (label, i) {
       html += '<button type="button" class="item' + (s.settings.shader === i ? ' on' : '') + '" data-shader="' + i + '"><span class="radio"></span>' +
               '<span class="grow">' + piccoletto_esc(label) + '</span></button>';
@@ -830,7 +881,8 @@ function piccoletto_act(name) {
 }
 
 function piccoletto_click(event) {
-  const t = event.target.closest('[data-act],[data-page],[data-tab],[data-shader],[data-pacing],[data-select],[data-play],' +
+  const t = event.target.closest('[data-act],[data-page],[data-tab],[data-shader],[data-pacing],[data-scaling],[data-offscreen],' +
+                                 '[data-filter],[data-profile],[data-select],[data-play],' +
                                  '[data-pad],[data-forget],[data-pairlan],[data-device],[data-moveto]');
   if (t === null) {
     return;
@@ -869,6 +921,15 @@ function piccoletto_click(event) {
     piccoletto_cmd(PICCOLETTO_CMD.set_shader, Number(d.shader));
   } else if (d.pacing !== undefined) {
     piccoletto_cmd(PICCOLETTO_CMD.set_pacing, Number(d.pacing));
+  } else if (d.scaling !== undefined) {
+    piccoletto_cmd(PICCOLETTO_CMD.set_scaling, Number(d.scaling));
+  } else if (d.offscreen !== undefined) {
+    const halves = Math.round(piccoletto_shell.state.settings.max_offscreen * 2) + Number(d.offscreen);
+    piccoletto_cmd(PICCOLETTO_CMD.set_max_offscreen, Math.max(0, Math.min(100, halves)));
+  } else if (d.filter !== undefined) {
+    piccoletto_cmd(PICCOLETTO_CMD.set_filter, Number(d.filter));
+  } else if (d.profile !== undefined) {
+    piccoletto_cmd(PICCOLETTO_CMD.set_color_profile, Number(d.profile));
   } else if (d.device !== undefined) {
     const i = Number(d.device);
     piccoletto_shell.picked = piccoletto_shell.picked === i ? -1 : i;
@@ -923,6 +984,14 @@ function piccoletto_shell_start() {
       piccoletto_cmd(PICCOLETTO_CMD.set_shader, Number(event.target.value));
     } else if (event.target !== null && event.target.id === 'pacing-field') {
       piccoletto_cmd(PICCOLETTO_CMD.set_pacing, Number(event.target.value));
+    } else if (event.target !== null && event.target.id === 'scaling-field') {
+      piccoletto_cmd(PICCOLETTO_CMD.set_scaling, Number(event.target.value));
+    } else if (event.target !== null && event.target.id === 'offscreen-field') {
+      piccoletto_cmd(PICCOLETTO_CMD.set_max_offscreen, Number(event.target.value));
+    } else if (event.target !== null && event.target.id === 'filter-field') {
+      piccoletto_cmd(PICCOLETTO_CMD.set_filter, Number(event.target.value));
+    } else if (event.target !== null && event.target.id === 'profile-field') {
+      piccoletto_cmd(PICCOLETTO_CMD.set_color_profile, Number(event.target.value));
     }
   });
   document.addEventListener('click', piccoletto_click);
