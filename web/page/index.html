@@ -49,6 +49,8 @@
   body.playing #strip { display: none; }
 
   #main { flex: 1; min-height: 0; display: flex; position: relative; }
+  /* One colour from the picture down to the pad: the room between them has the pad's background. */
+  body.has-pad #main { background: var(--band); }
   #stage { position: relative; flex: 1; min-width: 0; min-height: 0; background: #000; display: flex; align-items: center;
            justify-content: center; }
   canvas { display: block; width: 100%; height: 100%; outline: none; flex: none; }
@@ -60,7 +62,8 @@
   #cover { position: absolute; inset: 0; z-index: 2; background: var(--bg); display: flex; align-items: center; justify-content: center;
            padding: 16px; overflow-y: auto; }
   body.streaming #cover { display: none; }
-  #stats { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); z-index: 3; max-width: calc(100% - 12px);
+  /* STATISTICS sits at the bottom so it never covers the two squares or the HUD's usual place. */
+  #stats { position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%); z-index: 3; max-width: calc(100% - 12px);
            padding: 4px 8px; background: rgba(0, 0, 0, 0.72); color: var(--text); font-size: 12px; line-height: 1.5;
            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
   #stats b { color: var(--link); font-weight: normal; }
@@ -86,11 +89,36 @@
             display: flex; align-items: center; justify-content: center; color: var(--muted); }
   .leds i.on { background: var(--accent); color: var(--on-accent); }
 
-  /* Over the picture: the status chip, the quick menu's button, why there's no picture. */
-  .chip { position: absolute; left: 8px; top: 8px; z-index: 3; display: flex; gap: 6px; align-items: center; padding: 2px 7px;
-          background: rgba(16, 24, 40, 0.55); color: #E0E6F0; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; }
-  #menu-open { position: absolute; right: 8px; top: 8px; z-index: 3; width: 40px; height: 34px; background: rgba(16, 24, 40, 0.45);
-               color: #E0E6F0; border: 2px solid rgba(224, 230, 240, 0.35); font-weight: 700; font-size: 16px; cursor: pointer; }
+  /* Over the picture: two see-through squares at the top right (the HUD's
+     signal bars, then the quick menu's), the HUD card, why there's no
+     picture. Layers: the picture, the card, the squares, the quick menu
+     (the touch pad never shares room with the picture on this page). */
+  .square { position: absolute; top: 8px; z-index: 4; width: 40px; height: 34px; display: flex; align-items: center; justify-content: center;
+            background: rgba(16, 24, 40, 0.45); color: #E0E6F0; border: 2px solid rgba(224, 230, 240, 0.35); font-weight: 700; font-size: 16px;
+            cursor: pointer; padding: 0; }
+  #menu-open { right: 8px; }
+  #hud-open { right: 54px; }
+  #hud-open.lit { background: var(--accent); border-color: var(--accent); }
+  /* Signal bars: four rising bars. In the square they are white while all is
+     well, then amber, then red with fewer lit (the square is the basic
+     indicator); in the card the lit ones are green, amber or red. */
+  .sig { display: inline-flex; align-items: flex-end; gap: 1px; height: 11px; flex: none; }
+  .sig i { width: 3px; background: rgba(224, 230, 240, 0.28); }
+  .sig i:nth-child(1) { height: 30%; } .sig i:nth-child(2) { height: 55%; } .sig i:nth-child(3) { height: 80%; } .sig i:nth-child(4) { height: 100%; }
+  .sig.good i.on { background: #3AD46A; } .sig.warn i.on { background: #F0B840; } .sig.bad i.on { background: #F06060; }
+  .square .sig { height: 14px; } .square .sig i { width: 4px; }
+  .square .sig.good i.on { background: #E0E6F0; }
+  #hud-open.lit .sig i.on { background: var(--on-accent); }
+  /* The HUD card: dragged anywhere on the picture, snapped lightly near a corner. */
+  #hud { position: absolute; left: 8px; top: 8px; z-index: 3; display: flex; flex-direction: column; gap: 4px; padding: 7px 10px;
+         background: rgba(16, 24, 40, 0.92); border: 2px solid var(--edge); box-shadow: 3px 3px 0 var(--shadow); color: #FFFFFF;
+         font-size: 13px; line-height: 1.25; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap;
+         touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+  #hud.dragging { cursor: grabbing; }
+  #hud .who { display: flex; align-items: center; gap: 6px; color: var(--accent); font-weight: 700; font-size: 12px; letter-spacing: 0.08em; }
+  #hud .ln { display: flex; align-items: center; gap: 7px; }
+  #hud .ln.warn { color: #FFD890; }
+  #hud .ln.bad { color: #FFB0A8; }
   #why { position: absolute; z-index: 3; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 6px 12px; background: rgba(16, 24, 40, 0.7);
          color: #E0E6F0; letter-spacing: 0.1em; text-transform: uppercase; font-size: 12px; text-align: center; }
 
@@ -246,7 +274,7 @@
     #strip .short { display: inline; }
   }
   /* ?ui=app: piccoletto's own screens in the canvas, the page steps aside. */
-  body.app-ui #strip, body.app-ui #cover, body.app-ui #pane, body.app-ui .chip, body.app-ui #menu-open { display: none !important; }
+  body.app-ui #strip, body.app-ui #cover, body.app-ui #pane, body.app-ui #hud, body.app-ui .square { display: none !important; }
 </style>
 </head>
 <body data-channel="@CHANNEL@">
@@ -266,10 +294,11 @@
     <div id="stage">
       <canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
       <div id="cover"></div>
-      <span class="chip" id="chip" hidden></span>
       <div id="why" hidden></div>
       <div id="stats" hidden></div>
-      <button id="menu-open" type="button" title="Quick menu (Esc)" hidden>&#9776;</button>
+      <div id="hud" hidden></div>
+      <button id="hud-open" class="square" type="button" title="Show or hide the connection's details" hidden></button>
+      <button id="menu-open" class="square" type="button" title="Quick menu (Esc)" hidden>&#9776;</button>
     </div>
     <div class="pad" id="pad-right"></div>
     <div class="pad" id="pad-meta"></div>
@@ -293,7 +322,7 @@
 <script src="piccoletto-shell.js"></script>
 <script>
   multitap_pad_start({ root: '#main', kind: 'snes', state: 'piccoletto_web_pad', show: null, toggle: 'pad-toggle',
-                       storage_key: 'piccoletto-pad-shown', menu_button: false, mobile_default: true, on_shown: piccoletto_shell_pad_shown,
+                       storage_key: 'piccoletto-pad-shown', menu_button: false, quick_button: false, mobile_default: true, on_shown: piccoletto_shell_pad_shown,
                        observe: ['main', 'pad-left', 'pad-right', 'pad-meta'] });
   piccoletto_shell_start();
   piccoletto_page_start();
