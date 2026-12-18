@@ -25,6 +25,20 @@ const PICCOLETTO_THEME_NAMES = {
   dolphin_white: 'Dolphin white', dolphin_black: 'Dolphin black', gray32: '32-bit gray', monolith_black: 'Monolith black',
 };
 const PICCOLETTO_POLL_MS = 100;
+// REMOTE PLAY's HUD: how good the connection is, as 4..1 lit bars. The first
+// row whose limits the connection meets gives the bars; none met gives 1.
+// fps_share is the picture's frames here against the frames the host sent
+// (only once the host sends its numbers). 4 bars are white in the square and
+// green in the card, 3 amber, 2 and 1 red.
+const PICCOLETTO_HUD_LEVELS = [
+  { bars: 4, ping_ms: 50, loss: 0.01, fps_share: 0.95 },
+  { bars: 3, ping_ms: 100, loss: 0.03, fps_share: 0.85 },
+  { bars: 2, ping_ms: 150, loss: 0.08, fps_share: 0.6 },
+];
+const PICCOLETTO_HUD_MARGIN = 8;     // px between the card and the picture's edge
+const PICCOLETTO_HUD_SNAP = 24;      // px: closer than this to a corner, the card goes into it
+const PICCOLETTO_HUD_SHOWN_KEY = 'piccoletto-hud-shown';
+const PICCOLETTO_HUD_PLACE_KEY = 'piccoletto-hud-place-';   // + portrait or landscape
 const PICCOLETTO_PACING = ['Latency', 'Balanced', 'Smooth'];
 
 const piccoletto_shell = {
@@ -41,6 +55,8 @@ const piccoletto_shell = {
   join_link: '',        // a guest link the page was opened with, until JOIN
   first_start_later: false,   // opened with a link: the first start card waits for the next plain start
   wait_step: 0,         // the waiting lights' turn
+  hud_shown: false,     // the HUD card is up (its square tapped; remembered)
+  hud_drag: null,       // the card's drag: { id, dx, dy } (the finger's offset in the card), null when not dragged
 };
 
 function piccoletto_esc(text) {
@@ -244,20 +260,21 @@ function piccoletto_render() {
   piccoletto_render_strip(s);
   piccoletto_render_cover(s);
   piccoletto_render_picture(s);
+  piccoletto_render_hud(s);
   piccoletto_render_stats(s);
   piccoletto_render_pane(s);
   piccoletto_render_menu(s);
   piccoletto_render_sheet(s);
 }
 
-// REMOTE PLAY's STATS (the app's stream_stats.h, as the page draws it): both
-// sides' last second over the top of the picture, and which side holds the
-// stream back. Toggled from the quick menu (Show stats / Hide stats).
+// REMOTE PLAY's STATISTICS (the app's stream_stats.h, as the page draws it):
+// both sides' last second over the bottom of the picture, and which side
+// holds the stream back. Turned on and off from the quick menu (Statistics).
 const PICCOLETTO_LIMITS = {
-  '': 'Waiting for the host\'s numbers…',
-  none: 'The game arrives at full speed',
-  host: 'Slow: the host (its game runs below speed)',
-  network: 'Slow: the network (frames don\'t arrive in time)',
+  '': 'Waiting for the host\'s numbers.',
+  none: 'The game arrives at full speed.',
+  host: 'The host is slow because its game runs below speed.',
+  network: 'The network is slow, so frames arrive late.',
 };
 
 function piccoletto_render_stats(s) {
@@ -272,9 +289,9 @@ function piccoletto_render_stats(s) {
                ' ms · lost ' + l.lost + ' · dropped ' + l.not_shown;
   const host = l.host_known ? 'Host game ' + l.host_game_fps.toFixed(1) + ' fps · sent ' + l.host_sent_fps.toFixed(1) +
                               ' · code ' + (l.host_code_us / 1000).toFixed(2) + ' ms · skipped ' + l.host_skipped
-                            : 'Host: no numbers (an older piccolo)';
+                            : 'The host sends no numbers because it runs an older piccolo.';
   const limit = PICCOLETTO_LIMITS[l.limit] !== undefined ? PICCOLETTO_LIMITS[l.limit] : '';
-  const html = '<b>Stats</b><br>' + piccoletto_esc(here) + '<br>' + piccoletto_esc(host) + '<br><span class="limit ' +
+  const html = '<b>Statistics</b><br>' + piccoletto_esc(here) + '<br>' + piccoletto_esc(host) + '<br><span class="limit ' +
                piccoletto_esc(l.limit) + '">' + piccoletto_esc(limit) + '</span>';
   if (box.innerHTML !== html) {
     box.innerHTML = html;
@@ -391,24 +408,9 @@ function piccoletto_join_card(s) {
 
 function piccoletto_render_picture(s) {
   const streaming = s.screen === 'remote_play';
-  const chip = document.getElementById('chip');
   const why = document.getElementById('why');
   const open = document.getElementById('menu-open');
   open.hidden = !(streaming || s.screen === 'gamepad');
-  chip.hidden = !streaming;
-  if (streaming) {
-    let text = '<span class="lamp' + (s.link.state === 'ready' ? ' on' : '') + '"></span>';
-    if (s.guest.on) {
-      text += 'Guest · ' + (s.guest.play && s.guest.port >= 0 ? 'port ' + (s.guest.port + 1) : 'watching') + ' · ';
-    } else if (s.link.watch_only) {
-      text += 'Watching · ';   // this host gave REMOTE PLAY without GAMEPAD
-    }
-    text += piccoletto_esc(s.link.host);
-    if (s.link.state === 'ready') {
-      text += ' · ' + s.link.ping_ms + ' ms · ' + s.link.fps + ' fps';
-    }
-    chip.innerHTML = text;
-  }
   let reason = '';
   // (A guest's failure shows over a picture too: the app clears it then, but not at once.)
   if (streaming && (!s.link.picture || (s.guest.on && s.link.state === 'failed'))) {
@@ -427,6 +429,238 @@ function piccoletto_render_picture(s) {
     why.dataset.html = reason;
     why.innerHTML = reason;
   }
+}
+
+// --- REMOTE PLAY's HUD ----------------------------------------------------------
+// Two see-through squares at the picture's top right: the HUD's (signal bars)
+// and the quick menu's (☰). The HUD's square always shows how the connection
+// is; a tap on it shows or hides the card (the port, the ping, the picture's
+// rate). The card is dragged anywhere on the picture and goes into a corner
+// when dropped near one; its place is kept per orientation. Mockup: piccolo-agents
+// docs/mockups/piccoletto-hud (Andrés, 2026-12-18).
+
+// The connection's bars, 4..1, and 0 while it isn't ready.
+function piccoletto_hud_bars(link) {
+  if (link.state !== 'ready') {
+    return 0;
+  }
+  let fps_share = 1;
+  if (link.streaming && link.host_known && link.host_sent_fps > 0) {
+    fps_share = link.fps / link.host_sent_fps;
+  }
+  for (const level of PICCOLETTO_HUD_LEVELS) {
+    if (link.ping_ms < level.ping_ms && link.loss < level.loss && fps_share >= level.fps_share) {
+      return level.bars;
+    }
+  }
+  return 1;
+}
+
+function piccoletto_hud_tone(bars) {
+  return bars >= 4 ? 'good' : (bars === 3 ? 'warn' : 'bad');
+}
+
+function piccoletto_hud_signal(bars) {
+  let html = '<span class="sig ' + piccoletto_hud_tone(bars) + '">';
+  for (let i = 0; i < 4; i++) {
+    html += '<i class="' + (i < bars ? 'on' : '') + '"></i>';
+  }
+  return html + '</span>';
+}
+
+// The card's first line: who this is on the host.
+function piccoletto_hud_who(s) {
+  if (s.guest.on) {
+    return s.guest.play && s.guest.port >= 0 ? 'Guest · port ' + (s.guest.port + 1) : 'Watching';
+  }
+  if (s.link.watch_only) {
+    return 'Watching';   // this host gave REMOTE PLAY without GAMEPAD
+  }
+  return s.link.port >= 0 ? 'Port ' + (s.link.port + 1) : 'No port yet';
+}
+
+function piccoletto_render_hud(s) {
+  const streaming = s.screen === 'remote_play';
+  const square = document.getElementById('hud-open');
+  const card = document.getElementById('hud');
+  square.hidden = !streaming;
+  const shown = streaming && piccoletto_shell.hud_shown;
+  const was_hidden = card.hidden;
+  card.hidden = !shown;
+  if (!streaming) {
+    return;
+  }
+  const bars = piccoletto_hud_bars(s.link);
+  const square_html = piccoletto_hud_signal(bars);
+  if (square.dataset.html !== square_html) {
+    square.dataset.html = square_html;
+    square.innerHTML = square_html;
+  }
+  square.classList.toggle('lit', piccoletto_shell.hud_shown);
+  square.setAttribute('aria-pressed', piccoletto_shell.hud_shown ? 'true' : 'false');
+  if (!shown) {
+    return;
+  }
+  const l = s.link;
+  const port = s.guest.on ? (s.guest.play ? s.guest.port : -1) : (l.watch_only ? -1 : l.port);
+  let ping = '…';
+  let rate = '…';
+  if (l.state === 'ready') {
+    const loss = l.loss * 100;
+    ping = l.ping_ms + ' ms · ' + (loss < 0.05 ? '0' : loss.toFixed(1)) + '% loss';
+    rate = l.fps + ' fps · ' + (l.kbps / 1000).toFixed(1) + ' Mbps';
+  }
+  const tone = bars > 0 ? piccoletto_hud_tone(bars) : '';
+  const html = '<span class="who"><span class="leds">' + piccoletto_hud_leds(port) + '</span>' + piccoletto_esc(piccoletto_hud_who(s)) + '</span>' +
+               '<span class="ln ' + tone + '">' + piccoletto_hud_signal(bars) + piccoletto_esc(ping) + '</span>' +
+               '<span class="ln">' + piccoletto_esc(rate) + '</span>';
+  if (card.dataset.html !== html) {
+    card.dataset.html = html;
+    card.innerHTML = html;
+  }
+  if (was_hidden) {
+    piccoletto_hud_place();
+  }
+}
+
+// The four port lights without numbers (the card is small), the port's lit.
+function piccoletto_hud_leds(port) {
+  let html = '';
+  for (let i = 0; i < 4; i++) {
+    html += '<i class="' + (i === port ? 'on' : '') + '"></i>';
+  }
+  return html;
+}
+
+function piccoletto_hud_orientation() {
+  return window.matchMedia('(orientation: portrait)').matches ? 'portrait' : 'landscape';
+}
+
+// The room the card can move in: the stage less the margins and the card.
+function piccoletto_hud_room() {
+  const stage = document.getElementById('stage');
+  const card = document.getElementById('hud');
+  return {
+    width: Math.max(0, stage.clientWidth - card.offsetWidth - 2 * PICCOLETTO_HUD_MARGIN),
+    height: Math.max(0, stage.clientHeight - card.offsetHeight - 2 * PICCOLETTO_HUD_MARGIN),
+  };
+}
+
+// The place is kept as a share (0..1) of the room across and down, so it
+// stays on the picture when the window changes size. Top left by default.
+function piccoletto_hud_place() {
+  const card = document.getElementById('hud');
+  if (card.hidden) {
+    return;
+  }
+  let place = { x: 0, y: 0 };
+  try {
+    const text = localStorage.getItem(PICCOLETTO_HUD_PLACE_KEY + piccoletto_hud_orientation());
+    if (text !== null) {
+      const saved = JSON.parse(text);
+      if (typeof saved.x === 'number' && typeof saved.y === 'number') {
+        place = { x: Math.min(1, Math.max(0, saved.x)), y: Math.min(1, Math.max(0, saved.y)) };
+      }
+    }
+  } catch (error) {
+    // The default.
+  }
+  const room = piccoletto_hud_room();
+  card.style.left = (PICCOLETTO_HUD_MARGIN + place.x * room.width) + 'px';
+  card.style.top = (PICCOLETTO_HUD_MARGIN + place.y * room.height) + 'px';
+}
+
+function piccoletto_hud_toggle() {
+  piccoletto_shell.hud_shown = !piccoletto_shell.hud_shown;
+  try {
+    localStorage.setItem(PICCOLETTO_HUD_SHOWN_KEY, piccoletto_shell.hud_shown ? '1' : '0');
+  } catch (error) {
+    // Not remembered.
+  }
+  if (piccoletto_shell.state !== null) {
+    piccoletto_render_hud(piccoletto_shell.state);
+  }
+  document.getElementById('canvas').focus();
+}
+
+function piccoletto_hud_down(event) {
+  const card = document.getElementById('hud');
+  if (piccoletto_shell.hud_drag !== null || (event.pointerType === 'mouse' && event.button !== 0)) {
+    return;
+  }
+  const box = card.getBoundingClientRect();
+  piccoletto_shell.hud_drag = { id: event.pointerId, dx: event.clientX - box.left, dy: event.clientY - box.top };
+  card.setPointerCapture(event.pointerId);
+  card.classList.add('dragging');
+  event.preventDefault();
+}
+
+// The card follows the finger, kept inside the picture.
+function piccoletto_hud_move(event) {
+  const drag = piccoletto_shell.hud_drag;
+  if (drag === null || drag.id !== event.pointerId) {
+    return;
+  }
+  const stage = document.getElementById('stage').getBoundingClientRect();
+  const room = piccoletto_hud_room();
+  const x = Math.min(room.width, Math.max(0, event.clientX - drag.dx - stage.left - PICCOLETTO_HUD_MARGIN));
+  const y = Math.min(room.height, Math.max(0, event.clientY - drag.dy - stage.top - PICCOLETTO_HUD_MARGIN));
+  const card = document.getElementById('hud');
+  card.style.left = (PICCOLETTO_HUD_MARGIN + x) + 'px';
+  card.style.top = (PICCOLETTO_HUD_MARGIN + y) + 'px';
+  event.preventDefault();
+}
+
+// Dropped: into a corner if it is close to one, then kept for this orientation.
+function piccoletto_hud_up(event) {
+  const drag = piccoletto_shell.hud_drag;
+  if (drag === null || drag.id !== event.pointerId) {
+    return;
+  }
+  piccoletto_shell.hud_drag = null;
+  const card = document.getElementById('hud');
+  card.classList.remove('dragging');
+  const room = piccoletto_hud_room();
+  let x = parseFloat(card.style.left) - PICCOLETTO_HUD_MARGIN;
+  let y = parseFloat(card.style.top) - PICCOLETTO_HUD_MARGIN;
+  const near_x = x < PICCOLETTO_HUD_SNAP ? 0 : (room.width - x < PICCOLETTO_HUD_SNAP ? room.width : -1);
+  const near_y = y < PICCOLETTO_HUD_SNAP ? 0 : (room.height - y < PICCOLETTO_HUD_SNAP ? room.height : -1);
+  if (near_x >= 0 && near_y >= 0) {
+    x = near_x;
+    y = near_y;
+  }
+  const place = { x: room.width > 0 ? x / room.width : 0, y: room.height > 0 ? y / room.height : 0 };
+  try {
+    localStorage.setItem(PICCOLETTO_HUD_PLACE_KEY + piccoletto_hud_orientation(), JSON.stringify(place));
+  } catch (error) {
+    // Not remembered.
+  }
+  piccoletto_hud_place();
+  document.getElementById('canvas').focus();
+}
+
+function piccoletto_hud_start() {
+  try {
+    piccoletto_shell.hud_shown = localStorage.getItem(PICCOLETTO_HUD_SHOWN_KEY) === '1';
+  } catch (error) {
+    // Hidden.
+  }
+  document.getElementById('hud-open').addEventListener('click', piccoletto_hud_toggle);
+  const card = document.getElementById('hud');
+  card.addEventListener('pointerdown', piccoletto_hud_down);
+  card.addEventListener('pointermove', piccoletto_hud_move);
+  card.addEventListener('pointerup', piccoletto_hud_up);
+  card.addEventListener('pointercancel', piccoletto_hud_up);
+  card.addEventListener('contextmenu', function (event) { event.preventDefault(); });
+  // The picture changes size (the pad, rotating, full screen) or the card's
+  // text does: the card keeps its share of the room.
+  const observer = new ResizeObserver(function () {
+    if (piccoletto_shell.hud_drag === null) {
+      piccoletto_hud_place();
+    }
+  });
+  observer.observe(document.getElementById('stage'));
+  observer.observe(card);
 }
 
 // --- SETTINGS and PAIR: the side panel ----------------------------------------------
@@ -657,8 +891,9 @@ function piccoletto_menu_body(s) {
       }
     }
     if (s.screen === 'remote_play') {
-      html += '<button type="button" class="item" data-act="stats"><span class="grow">' + (s.settings.stream_stats ? 'Hide stats' : 'Show stats') +
-              '<small>This side\'s numbers and the host\'s: which one holds the game back</small></span></button>';
+      html += '<button type="button" class="item' + (s.settings.stream_stats ? ' on' : '') + '" data-act="stats" aria-pressed="' +
+              (s.settings.stream_stats ? 'true' : 'false') + '"><span class="radio"></span><span class="grow">Statistics' +
+              '<small>Shows the numbers of both sides and which one holds the game back.</small></span></button>';
     }
     if (s.link.pause_offered) {
       html += '<button type="button" class="item" data-act="pause"><span class="grow">' + (s.link.paused ? 'Resume the game' : 'Pause the game') + '</span></button>';
@@ -961,6 +1196,7 @@ function piccoletto_shell_start() {
   });
   document.getElementById('pane-close').addEventListener('click', piccoletto_close_pane);
   document.getElementById('menu-open').addEventListener('click', function () { piccoletto_cmd(PICCOLETTO_CMD.menu, 1); });
+  piccoletto_hud_start();
   document.getElementById('fullscreen').addEventListener('click', function () {
     if (document.fullscreenElement) {
       document.exitFullscreen();
