@@ -1,17 +1,12 @@
-// The page's bridge (src/ui/web_shell.h) without a browser: the state as
-// JSON (commas, nesting, escapes, a state too long), the commands' queue, and
-// the numbers the page's script has for the commands and the screens against
-// the program's enums.
+// The page's bridge (src/ui/web_shell.h): the numbers the page's script has
+// for the commands and the screens against the program's enums.
 //
 //   piccoletto_web_shell_test <web_shell.h> <screens.h> <piccoletto-shell.js>
 
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
 #include <string>
 #include <vector>
-
-#include "web_shell.h"
 
 static int g_failures = 0;
 
@@ -147,65 +142,6 @@ int main(int argc, char** argv)
         std::fprintf(stderr, "usage: piccoletto_web_shell_test <web_shell.h> <screens.h> <piccoletto-shell.js>\n");
         return 2;
     }
-    static WebShell shell;   // (64 KB: not on the stack)
-
-    // The state: keys and values, nested objects and arrays, commas only between items.
-    web_shell_begin(&shell);
-    web_shell_string(&shell, "name", "PHONE");
-    web_shell_int(&shell, "port", -3);
-    web_shell_bool(&shell, "on", true);
-    web_shell_number(&shell, "rate", 1.5);
-    web_shell_open(&shell, "hosts", '[');
-    web_shell_open(&shell, nullptr, '{');
-    web_shell_string(&shell, "name", "A");
-    web_shell_close(&shell, '}');
-    web_shell_open(&shell, nullptr, '{');
-    web_shell_close(&shell, '}');
-    web_shell_string(&shell, nullptr, "B");
-    web_shell_close(&shell, ']');
-    web_shell_bool(&shell, "last", false);
-    web_shell_end(&shell);
-    const char* expected = "{\"name\":\"PHONE\",\"port\":-3,\"on\":true,\"rate\":1.500,\"hosts\":[{\"name\":\"A\"},{},\"B\"],\"last\":false}";
-    check(std::strcmp(shell.published, expected) == 0, "state: keys, values, nesting, commas");
-
-    // Names are typed by people: quotes, backslashes and control characters
-    // are escaped, UTF-8 goes through, no string is "".
-    web_shell_begin(&shell);
-    web_shell_string(&shell, "n", "A\"B\\C\nD\tE\xC3\xB1");
-    web_shell_string(&shell, "none", nullptr);
-    web_shell_end(&shell);
-    check(std::strcmp(shell.published, "{\"n\":\"A\\\"B\\\\C\\u000aD\\u0009E\xC3\xB1\",\"none\":\"\"}") == 0, "state: escapes");
-
-    // A state too long is not published: the page keeps the last whole one.
-    std::string last = shell.published;
-    std::string long_text(1000, 'X');
-    web_shell_begin(&shell);
-    for (int32_t i = 0; i < 40; i++)
-    {
-        web_shell_string(&shell, "k", long_text.c_str());
-    }
-    web_shell_end(&shell);
-    check(shell.overflow && last == shell.published, "state: too long, the last whole one stays");
-    web_shell_begin(&shell);
-    web_shell_int(&shell, "a", 1);
-    web_shell_end(&shell);
-    check(!shell.overflow && std::strcmp(shell.published, "{\"a\":1}") == 0, "state: the next one that fits is published");
-
-    // The commands come out oldest first.
-    for (int32_t i = 0; i < 3; i++)
-    {
-        shell.queue[i].command = WebCommand::select;
-        shell.queue[i].a = i;
-    }
-    shell.count = 3;
-    WebShellCommand command;
-    bool in_order = true;
-    for (int32_t i = 0; i < 3; i++)
-    {
-        in_order = in_order && web_shell_next(&shell, &command) && command.a == i;
-    }
-    check(in_order && !web_shell_next(&shell, &command), "queue: oldest first, then empty");
-
     // The page's numbers are the program's: WebCommand against
     // PICCOLETTO_CMD, Screen against PICCOLETTO_SCREEN.
     std::string header;

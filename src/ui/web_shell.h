@@ -14,10 +14,14 @@
 //   app -> page   piccoletto_web_state(): the app's state as JSON, written
 //                 by app_web.cpp into a fixed buffer every frame.
 //
-// Natively the bridge is compiled but never active.
+// The queue and the JSON are frontends-common's (web_commands.h,
+// web_document.h). Natively the bridge is compiled but never active.
 
 #include <cstddef>
 #include <cstdint>
+
+#include "web_commands.h"
+#include "web_document.h"
 
 // What the page can ask for (the numbers are the page's too: PICCOLETTO_CMD in piccoletto-shell.js).
 enum class WebCommand : int32_t
@@ -60,49 +64,22 @@ enum class WebCommand : int32_t
 // its MENU, bit 17, is piccolo's and the page never asks for it): the quick menu.
 constexpr uint32_t WEB_PAD_QUICK_BIT = 1u << 16;
 
-constexpr size_t  WEB_SHELL_TEXT       = 512;
-constexpr int32_t WEB_SHELL_QUEUE      = 32;
-constexpr size_t  WEB_SHELL_STATE_SIZE = 32 * 1024;
-
-struct WebShellCommand
-{
-    WebCommand command = WebCommand::go;
-    int32_t    a = 0;
-    int32_t    b = 0;
-    char       text[WEB_SHELL_TEXT] = {};
-};
+constexpr size_t WEB_SHELL_STATE_SIZE = 32 * 1024;
 
 struct WebShell
 {
     bool            active = false;     // the page has the controls
-    WebShellCommand queue[WEB_SHELL_QUEUE];
-    int32_t         count = 0;
+    WebCommandQueue commands;           // WebCommand's numbers; each with its a, b and text
     uint32_t        pad_bits = 0;       // the HTML touch pad (RetroPad bits; 16 = the quick menu)
-    char            state[WEB_SHELL_STATE_SIZE] = {};
-    size_t          used = 0;           // writing: bytes in `state`
-    bool            overflow = false;   // writing: it didn't fit (the page keeps the last whole one)
-    bool            first = true;       // writing: the next item opens its object / array (no comma)
-    char            published[WEB_SHELL_STATE_SIZE] = {};   // the last whole state, what the page reads
+    WebDocument     state;              // over the two buffers below (web_shell_attach)
+    char            state_writing[WEB_SHELL_STATE_SIZE] = {};
+    char            state_published[WEB_SHELL_STATE_SIZE] = {};
 };
 
-// The bridge's exported functions talk to this one (the one in App, app.h).
+// The bridge's exported functions talk to this one (the one in App, app.h),
+// whose state starts empty. nullptr: to none.
 void web_shell_attach(WebShell* shell);
 
 // The one attached (nullptr before main attaches it): what the page's exported
 // functions (platform/web_shell_web.cpp) talk to.
 WebShell* web_shell_attached();
-
-// The next command the page queued, oldest first. False when none is left.
-bool web_shell_next(WebShell* shell, WebShellCommand* out);
-
-// Writing the state: begin, the pieces, end (which makes it the published
-// one if it all fit). Strings are escaped for JSON; keys aren't (ours).
-void web_shell_begin(WebShell* shell);
-void web_shell_key(WebShell* shell, const char* key);                   // "key": (a comma before it if needed)
-void web_shell_string(WebShell* shell, const char* key, const char* value);
-void web_shell_int(WebShell* shell, const char* key, int64_t value);
-void web_shell_bool(WebShell* shell, const char* key, bool value);
-void web_shell_number(WebShell* shell, const char* key, double value);
-void web_shell_open(WebShell* shell, const char* key, char bracket);    // "key":{ or "key":[ (key nullptr: in an array)
-void web_shell_close(WebShell* shell, char bracket);
-void web_shell_end(WebShell* shell);

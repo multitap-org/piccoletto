@@ -4,25 +4,16 @@
 
 #include "web_shell.h"
 
-#include <cstdio>
-
 #include <emscripten/emscripten.h>
 
 extern "C" EMSCRIPTEN_KEEPALIVE int32_t piccoletto_web_command(int32_t command, int32_t a, int32_t b, const char* text)
 {
     WebShell* shell = web_shell_attached();
-    if (shell == nullptr || !shell->active || shell->count >= WEB_SHELL_QUEUE)
+    if (shell == nullptr || !shell->active)
     {
         return 0;
     }
-    WebShellCommand* item = &shell->queue[shell->count];
-    *item = WebShellCommand{};
-    item->command = static_cast<WebCommand>(command);
-    item->a = a;
-    item->b = b;
-    std::snprintf(item->text, sizeof(item->text), "%s", text != nullptr ? text : "");
-    shell->count++;
-    return 1;
+    return web_commands_push(&shell->commands, command, a, b, nullptr, text, false) ? 1 : 0;
 }
 
 extern "C" EMSCRIPTEN_KEEPALIVE void piccoletto_web_pad(int32_t bits)
@@ -37,7 +28,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE void piccoletto_web_pad(int32_t bits)
 extern "C" EMSCRIPTEN_KEEPALIVE const char* piccoletto_web_state()
 {
     WebShell* shell = web_shell_attached();
-    return shell != nullptr ? shell->published : "{}";
+    return shell != nullptr ? shell->state_published : "{}";
 }
 
 // 1: the page has the controls; 0: it doesn't (?ui=app); -1: main() hasn't

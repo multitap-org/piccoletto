@@ -66,7 +66,7 @@ static const char* link_name(LinkStatus status)
 // index points at another one. Acting only when the name still matches
 // refuses a stale index (two hosts of the same name are the one case it
 // can't tell apart).
-static bool web_names_it(const WebShellCommand* command, const std::string* name)
+static bool web_names_it(const WebCommandEntry* command, const std::string* name)
 {
     if (std::strcmp(command->text, name->c_str()) != 0)
     {
@@ -81,13 +81,14 @@ static bool web_names_it(const WebShellCommand* command, const std::string* name
 // the app's own screens use.
 void run_web_commands(App* app)
 {
-    WebShellCommand command;
-    while (web_shell_next(&app->web, &command))
+    WebCommandEntry command;
+    while (web_commands_next(&app->web.commands, &command))
     {
         Hosts* hosts = &app->hosts;
         int32_t known = static_cast<int32_t>(hosts->known.list.size());
         bool on_pads = app->screen == Screen::gamepad || app->screen == Screen::remote_play;
-        switch (command.command)
+        WebCommand asked = static_cast<WebCommand>(command.command);   // (a number that isn't one: no case)
+        switch (asked)
         {
         case WebCommand::go:
             if (command.a >= 0 && command.a <= static_cast<int32_t>(Screen::settings) &&
@@ -128,12 +129,12 @@ void run_web_commands(App* app)
             }
             int32_t found_count = hosts_listed_count(hosts);
             PairScreenPress tap = PairScreenPress::cancel;
-            if (command.command == WebCommand::pair_lan)
+            if (asked == WebCommand::pair_lan)
             {
                 app->pair.screen.selected = command.a;   // found_count: ENTER A CODE
                 tap = PairScreenPress::pair;
             }
-            else if (command.command == WebCommand::pair_enter)
+            else if (asked == WebCommand::pair_enter)
             {
                 // The page's field: ENTER A CODE right away (no list in a browser).
                 if (hosts->pair.try_.step == NetPairStep::list)
@@ -144,11 +145,11 @@ void run_web_commands(App* app)
                 std::snprintf(app->pair.screen.typed, sizeof(app->pair.screen.typed), "%.9s", command.text);
                 tap = PairScreenPress::submit;
             }
-            else if (command.command == WebCommand::pair_done)
+            else if (asked == WebCommand::pair_done)
             {
                 tap = PairScreenPress::done;
             }
-            else if (command.command == WebCommand::pair_mode)
+            else if (asked == WebCommand::pair_mode)
             {
                 app->pair.screen.mode = command.a == 1 ? PairMode::code : PairMode::device;
                 tap = PairScreenPress::mode;
@@ -288,40 +289,40 @@ void run_web_commands(App* app)
 // The app's state for the page, once a frame, written into a fixed buffer.
 void publish_web_state(App* app)
 {
-    WebShell* web = &app->web;
+    WebDocument* web = &app->web.state;
     Hosts* hosts = &app->hosts;
-    web_shell_begin(web);
-    web_shell_string(web, "version", PICCOLETTO_VERSION);
-    web_shell_string(web, "screen", screen_name(app->screen));
-    web_shell_bool(web, "menu", app->overlays.menu_open);
-    web_shell_bool(web, "devices_open", app->overlays.devices_open);
-    web_shell_bool(web, "network", hosts->ok);
-    web_shell_bool(web, "lan", hosts->lan);
-    web_shell_int(web, "selected", guest_mode(app) ? -1 : app->screens.home.selected);
+    web_document_begin(web);
+    web_document_string(web, "version", PICCOLETTO_VERSION);
+    web_document_string(web, "screen", screen_name(app->screen));
+    web_document_bool(web, "menu", app->overlays.menu_open);
+    web_document_bool(web, "devices_open", app->overlays.devices_open);
+    web_document_bool(web, "network", hosts->ok);
+    web_document_bool(web, "lan", hosts->lan);
+    web_document_int(web, "selected", guest_mode(app) ? -1 : app->screens.home.selected);
 
-    web_shell_open(web, "hosts", '[');
+    web_document_open(web, "hosts", '[');
     for (size_t i = 0; i < hosts->known.list.size(); i++)
     {
         const KnownHost* host = &hosts->known.list[i];
-        web_shell_open(web, nullptr, '{');
-        web_shell_string(web, "name", host->name.c_str());
-        web_shell_bool(web, "online", host->online);
-        web_shell_bool(web, "internet", !host->online && hosts_over_internet(hosts, host));
-        web_shell_bool(web, "reconnecting", host->reconnecting);
-        web_shell_string(web, "kind", net_app_kind_label(host->kind));
-        web_shell_bool(web, "gamepad", (host->granted & NET_CAP_GAMEPAD) != 0);
-        web_shell_bool(web, "remote_play", (host->granted & NET_CAP_STREAM) != 0);
-        web_shell_bool(web, "full", (host->granted & NET_CAP_SETTINGS) != 0);
-        web_shell_int(web, "down_kbps", host->down_kbps);
-        web_shell_int(web, "up_kbps", host->up_kbps);
-        web_shell_bool(web, "measuring", hosts_measuring(hosts, static_cast<int32_t>(i)));
-        web_shell_close(web, '}');
+        web_document_open(web, nullptr, '{');
+        web_document_string(web, "name", host->name.c_str());
+        web_document_bool(web, "online", host->online);
+        web_document_bool(web, "internet", !host->online && hosts_over_internet(hosts, host));
+        web_document_bool(web, "reconnecting", host->reconnecting);
+        web_document_string(web, "kind", net_app_kind_label(host->kind));
+        web_document_bool(web, "gamepad", (host->granted & NET_CAP_GAMEPAD) != 0);
+        web_document_bool(web, "remote_play", (host->granted & NET_CAP_STREAM) != 0);
+        web_document_bool(web, "full", (host->granted & NET_CAP_SETTINGS) != 0);
+        web_document_int(web, "down_kbps", host->down_kbps);
+        web_document_int(web, "up_kbps", host->up_kbps);
+        web_document_bool(web, "measuring", hosts_measuring(hosts, static_cast<int32_t>(i)));
+        web_document_close(web, '}');
     }
-    web_shell_close(web, ']');
+    web_document_close(web, ']');
 
     // PAIR's logic runs here while it's open (its screen isn't drawn).
-    web_shell_open(web, "pair", '{');
-    web_shell_bool(web, "paired_unreadable", app->hosts.trust_unreadable);   // n14
+    web_document_open(web, "pair", '{');
+    web_document_bool(web, "paired_unreadable", app->hosts.trust_unreadable);   // n14
     if (app->screen == Screen::pair)
     {
         PairLists lists;
@@ -330,131 +331,131 @@ void publish_web_state(App* app)
         // (NetPairStep's order; checking is the page's typing, with `checking`.)
         static const char* const STEPS[4] = {"list", "typing", "typing", "done"};
         static const char* const CODE_STEPS[3] = {"starting", "showing", "done"};
-        web_shell_string(web, "mode", app->pair.screen.mode == PairMode::code ? "code" : "device");
-        web_shell_string(web, "step", STEPS[static_cast<int32_t>(view.step)]);
-        web_shell_string(web, "code_step", CODE_STEPS[static_cast<int32_t>(view.code_step)]);
+        web_document_string(web, "mode", app->pair.screen.mode == PairMode::code ? "code" : "device");
+        web_document_string(web, "step", STEPS[static_cast<int32_t>(view.step)]);
+        web_document_string(web, "code_step", CODE_STEPS[static_cast<int32_t>(view.code_step)]);
         // (The page has no card: a failed try's words are its error line while the card would show.)
         const char* error = view.error;
         if (error[0] == '\0')
         {
             error = view.notice_text[0] != '\0' ? view.notice_text : view.notice_title;
         }
-        web_shell_string(web, "error", error);
-        web_shell_string(web, "host", view.host_name);
-        web_shell_bool(web, "internet", hosts->pair.try_.internet);
-        web_shell_bool(web, "code_ready", view.code_ready);
-        web_shell_bool(web, "checking", view.checking);
-        web_shell_bool(web, "wrong", view.wrong);
-        web_shell_string(web, "code", view.shown_code);
-        web_shell_string(web, "done_name", view.done_name);
-        web_shell_string(web, "done_kind", view.done_kind);
-        web_shell_string(web, "done_granted", view.done_granted);
-        web_shell_open(web, "found", '[');
+        web_document_string(web, "error", error);
+        web_document_string(web, "host", view.host_name);
+        web_document_bool(web, "internet", hosts->pair.try_.internet);
+        web_document_bool(web, "code_ready", view.code_ready);
+        web_document_bool(web, "checking", view.checking);
+        web_document_bool(web, "wrong", view.wrong);
+        web_document_string(web, "code", view.shown_code);
+        web_document_string(web, "done_name", view.done_name);
+        web_document_string(web, "done_kind", view.done_kind);
+        web_document_string(web, "done_granted", view.done_granted);
+        web_document_open(web, "found", '[');
         for (int32_t i = 0; i < lists.count; i++)
         {
-            web_shell_open(web, nullptr, '{');
-            web_shell_string(web, "name", lists.names[i]);
-            web_shell_string(web, "kind", lists.kinds[i]);
-            web_shell_bool(web, "paired", lists.paired[i]);
-            web_shell_close(web, '}');
+            web_document_open(web, nullptr, '{');
+            web_document_string(web, "name", lists.names[i]);
+            web_document_string(web, "kind", lists.kinds[i]);
+            web_document_bool(web, "paired", lists.paired[i]);
+            web_document_close(web, '}');
         }
-        web_shell_close(web, ']');
+        web_document_close(web, ']');
     }
-    web_shell_close(web, '}');
+    web_document_close(web, '}');
 
     PadLink link = current_link(app);
-    web_shell_open(web, "link", '{');
-    web_shell_string(web, "state", link_name(hosts->link.status));
-    web_shell_string(web, "host", selected_host(app));
+    web_document_open(web, "link", '{');
+    web_document_string(web, "state", link_name(hosts->link.status));
+    web_document_string(web, "host", selected_host(app));
     // The words in piccoletto's language: the page shows what it gets.
-    web_shell_string(web, "refusal",
+    web_document_string(web, "refusal",
                      hosts->link.status == LinkStatus::failed ? piccoletto_text(&app->strings, hosts_failure_text(hosts)) : "");
-    web_shell_int(web, "ping_ms", link.ping_ms);
-    web_shell_number(web, "loss", static_cast<double>(link.loss));
+    web_document_int(web, "ping_ms", link.ping_ms);
+    web_document_number(web, "loss", static_cast<double>(link.loss));
     // The port from 0, -1 = none, as guest.port below (hosts_pad_port counts
     // from 1 with 0 = none, for the LEDs): the page adds 1 to show it.
-    web_shell_int(web, "port", hosts_pad_port(hosts) - 1);
-    web_shell_bool(web, "streaming", link.streaming);
-    web_shell_int(web, "fps", link.fps);
-    web_shell_int(web, "kbps", link.kbps);
-    web_shell_int(web, "lost", link.lost);
-    web_shell_int(web, "audio_gaps", link.audio_gaps);
-    web_shell_int(web, "delay_ms", link.delay_ms);
+    web_document_int(web, "port", hosts_pad_port(hosts) - 1);
+    web_document_bool(web, "streaming", link.streaming);
+    web_document_int(web, "fps", link.fps);
+    web_document_int(web, "kbps", link.kbps);
+    web_document_int(web, "lost", link.lost);
+    web_document_int(web, "audio_gaps", link.audio_gaps);
+    web_document_int(web, "delay_ms", link.delay_ms);
     // STATS (stream_stats.h): this side's decoding and dropped frames, the
     // host's last second (host_known false from an older piccolo), and which
     // side holds the stream back (none, host, network; "" when not known).
-    web_shell_int(web, "decode_us", link.decode_us);
-    web_shell_int(web, "not_shown", link.not_shown);
-    web_shell_bool(web, "host_known", link.host_known);
-    web_shell_number(web, "host_game_fps", link.host_game_fps_100 / 100.0);
-    web_shell_number(web, "host_sent_fps", link.host_sent_fps_100 / 100.0);
-    web_shell_int(web, "host_code_us", link.host_code_us);
-    web_shell_int(web, "host_skipped", link.host_skipped);
-    web_shell_int(web, "host_pending", link.host_pending);
+    web_document_int(web, "decode_us", link.decode_us);
+    web_document_int(web, "not_shown", link.not_shown);
+    web_document_bool(web, "host_known", link.host_known);
+    web_document_number(web, "host_game_fps", link.host_game_fps_100 / 100.0);
+    web_document_number(web, "host_sent_fps", link.host_sent_fps_100 / 100.0);
+    web_document_int(web, "host_code_us", link.host_code_us);
+    web_document_int(web, "host_skipped", link.host_skipped);
+    web_document_int(web, "host_pending", link.host_pending);
     {
         static const char* const LIMITS[] = {"", "none", "host", "network"};
         double game_fps = app->stream.view.has_picture ? app->stream.view.info.fps : 0.0;
-        web_shell_string(web, "limit", LIMITS[static_cast<int32_t>(stream_stats_limit(&link, game_fps))]);
+        web_document_string(web, "limit", LIMITS[static_cast<int32_t>(stream_stats_limit(&link, game_fps))]);
     }
-    web_shell_bool(web, "picture", app->stream.view.has_picture);
-    web_shell_string(web, "status", app->stream.shape.status);
-    web_shell_number(web, "aspect", static_cast<double>(app->stream.shape.aspect));
-    web_shell_int(web, "game_running", hosts_game_running(hosts));
-    web_shell_bool(web, "remote_play", selected_allows(app, NET_CAP_STREAM));
-    web_shell_bool(web, "watch_only", watch_only(app));
-    web_shell_bool(web, "full", selected_full_access(app));
-    web_shell_bool(web, "headless_on", hosts->stream.headless_on);
-    web_shell_bool(web, "headless_yours", hosts->stream.headless_yours);
+    web_document_bool(web, "picture", app->stream.view.has_picture);
+    web_document_string(web, "status", app->stream.shape.status);
+    web_document_number(web, "aspect", static_cast<double>(app->stream.shape.aspect));
+    web_document_int(web, "game_running", hosts_game_running(hosts));
+    web_document_bool(web, "remote_play", selected_allows(app, NET_CAP_STREAM));
+    web_document_bool(web, "watch_only", watch_only(app));
+    web_document_bool(web, "full", selected_full_access(app));
+    web_document_bool(web, "headless_on", hosts->stream.headless_on);
+    web_document_bool(web, "headless_yours", hosts->stream.headless_yours);
     uint32_t causes = 0;
-    web_shell_bool(web, "pause_offered", hosts_pause(hosts, &causes));
-    web_shell_bool(web, "paused", (causes & NET_PAUSE_USER) != 0);
-    web_shell_close(web, '}');
+    web_document_bool(web, "pause_offered", hosts_pause(hosts, &causes));
+    web_document_bool(web, "paused", (causes & NET_PAUSE_USER) != 0);
+    web_document_close(web, '}');
 
-    web_shell_open(web, "guest", '{');
-    web_shell_bool(web, "on", guest_mode(app));
-    web_shell_bool(web, "play", hosts->guest.level == NetGuestLevel::play);
-    web_shell_int(web, "port", hosts->guest.port == NET_GUEST_NO_PORT ? -1 : static_cast<int32_t>(hosts->guest.port));
-    web_shell_bool(web, "full", hosts->link.refusal == NetClientRefusal::guest_full);
-    web_shell_bool(web, "kicked", hosts->link.status == LinkStatus::failed && hosts->link.refusal == NetClientRefusal::guest_kicked);
-    web_shell_close(web, '}');
+    web_document_open(web, "guest", '{');
+    web_document_bool(web, "on", guest_mode(app));
+    web_document_bool(web, "play", hosts->guest.level == NetGuestLevel::play);
+    web_document_int(web, "port", hosts->guest.port == NET_GUEST_NO_PORT ? -1 : static_cast<int32_t>(hosts->guest.port));
+    web_document_bool(web, "full", hosts->link.refusal == NetClientRefusal::guest_full);
+    web_document_bool(web, "kicked", hosts->link.status == LinkStatus::failed && hosts->link.refusal == NetClientRefusal::guest_kicked);
+    web_document_close(web, '}');
 
-    web_shell_open(web, "devices", '{');
-    web_shell_bool(web, "known", hosts->ports.devices_known);
-    web_shell_open(web, "list", '[');
+    web_document_open(web, "devices", '{');
+    web_document_bool(web, "known", hosts->ports.devices_known);
+    web_document_open(web, "list", '[');
     for (size_t i = 0; i < hosts->ports.devices.size(); i++)
     {
         const NetDevice* device = &hosts->ports.devices[i];
         static const char* const KINDS[] = {"gamepad", "keyboard", "mouse", "network"};
         static const char* const OWNERS[] = {"host", "other", "yours"};
-        web_shell_open(web, nullptr, '{');
-        web_shell_string(web, "name", device->name.c_str());
-        web_shell_string(web, "kind", static_cast<uint8_t>(device->kind) < 4 ? KINDS[static_cast<uint8_t>(device->kind)] : "gamepad");
-        web_shell_string(web, "owner", static_cast<uint8_t>(device->owner) < 3 ? OWNERS[static_cast<uint8_t>(device->owner)] : "host");
-        web_shell_int(web, "ports", device->ports);
-        web_shell_close(web, '}');
+        web_document_open(web, nullptr, '{');
+        web_document_string(web, "name", device->name.c_str());
+        web_document_string(web, "kind", static_cast<uint8_t>(device->kind) < 4 ? KINDS[static_cast<uint8_t>(device->kind)] : "gamepad");
+        web_document_string(web, "owner", static_cast<uint8_t>(device->owner) < 3 ? OWNERS[static_cast<uint8_t>(device->owner)] : "host");
+        web_document_int(web, "ports", device->ports);
+        web_document_close(web, '}');
     }
-    web_shell_close(web, ']');
-    web_shell_close(web, '}');
+    web_document_close(web, ']');
+    web_document_close(web, '}');
 
     const PiccolettoSettings* settings = &app->settings;
-    web_shell_open(web, "settings", '{');
-    web_shell_string(web, "name", settings->phone_name);
-    web_shell_int(web, "name_max", static_cast<int64_t>(NET_DEVICE_NAME_TYPED_MAX));   // characters, as the app's fields
-    web_shell_bool(web, "first_start", app->screens.first_start_pending);   // the page's first start card
-    web_shell_bool(web, "bad_link", app->screens.bad_link);   // a guest link that doesn't check out: its card until OK
-    web_shell_int(web, "theme", static_cast<int32_t>(settings->theme));
+    web_document_open(web, "settings", '{');
+    web_document_string(web, "name", settings->phone_name);
+    web_document_int(web, "name_max", static_cast<int64_t>(NET_DEVICE_NAME_TYPED_MAX));   // characters, as the app's fields
+    web_document_bool(web, "first_start", app->screens.first_start_pending);   // the page's first start card
+    web_document_bool(web, "bad_link", app->screens.bad_link);   // a guest link that doesn't check out: its card until OK
+    web_document_int(web, "theme", static_cast<int32_t>(settings->theme));
     // The themes by key, in RetroUiTheme's order (the page names them in its
     // own sentence case and sorts them, "(HD)" after an HD one's).
-    web_shell_open(web, "themes", '[');
+    web_document_open(web, "themes", '[');
     for (int32_t i = 0; i < static_cast<int32_t>(RetroUiTheme::count); i++)
     {
         RetroUiTheme theme = static_cast<RetroUiTheme>(i);
-        web_shell_open(web, nullptr, '{');
-        web_shell_string(web, "key", retro_ui_theme_key(theme));
-        web_shell_bool(web, "hd", retro_ui_theme_palette(theme)->hd_font);
-        web_shell_close(web, '}');
+        web_document_open(web, nullptr, '{');
+        web_document_string(web, "key", retro_ui_theme_key(theme));
+        web_document_bool(web, "hd", retro_ui_theme_palette(theme)->hd_font);
+        web_document_close(web, '}');
     }
-    web_shell_close(web, ']');
+    web_document_close(web, ']');
     // The picked theme's colors, as the page's CSS variables (site.css's
     // names), so the page's own screens wear the theme the app draws with.
     RetroUiPalette palette = piccoletto_theme_palette(settings);
@@ -473,42 +474,41 @@ void publish_web_state(App* app)
         {"link", palette.section},          {"good", palette.check},
         {"code-bg", palette.field_face},
     };
-    web_shell_open(web, "colors", '{');
+    web_document_open(web, "colors", '{');
     for (const CssColor& color : CSS_COLORS)
     {
         char hex[8];
         std::snprintf(hex, sizeof(hex), "#%06X", static_cast<unsigned>(color.argb & 0xFFFFFFu));
-        web_shell_string(web, color.name, hex);
+        web_document_string(web, color.name, hex);
     }
-    web_shell_close(web, '}');
-    web_shell_bool(web, "vibrate", settings->vibrate);
-    web_shell_bool(web, "stream_stats", settings->stream_stats);
-    web_shell_int(web, "pacing", static_cast<int32_t>(settings->pacing));
-    web_shell_int(web, "shader", settings->shader);
+    web_document_close(web, '}');
+    web_document_bool(web, "vibrate", settings->vibrate);
+    web_document_bool(web, "stream_stats", settings->stream_stats);
+    web_document_int(web, "pacing", static_cast<int32_t>(settings->pacing));
+    web_document_int(web, "shader", settings->shader);
     // The picture: indices into picture_settings.h's lists (the page has
     // their names in its own case), MAX OFFSCREEN in percent.
-    web_shell_int(web, "scaling", settings->scaling);
-    web_shell_number(web, "max_offscreen", settings->max_offscreen);
-    web_shell_int(web, "filter", settings->filter);
-    web_shell_int(web, "color_profile", settings->color_profile);
-    web_shell_open(web, "shaders", '[');
+    web_document_int(web, "scaling", settings->scaling);
+    web_document_number(web, "max_offscreen", settings->max_offscreen);
+    web_document_int(web, "filter", settings->filter);
+    web_document_int(web, "color_profile", settings->color_profile);
+    web_document_open(web, "shaders", '[');
     for (int32_t i = 0; i < shader_preset_count(settings->shader_gl); i++)
     {
-        web_shell_string(web, nullptr, piccoletto_shader_label(&app->strings, settings->shader_gl, i));
+        web_document_string(web, nullptr, piccoletto_shader_label(&app->strings, settings->shader_gl, i));
     }
-    web_shell_close(web, ']');
-    web_shell_close(web, '}');
+    web_document_close(web, ']');
+    web_document_close(web, '}');
 
     bool asking = app->shaders.check.state == ShaderCheckState::asking;
-    web_shell_open(web, "shader_check", '{');
-    web_shell_bool(web, "asking", asking);
-    web_shell_string(web, "name", asking ? piccoletto_shader_label(&app->strings, settings->shader_gl, settings->shader) : "");
-    web_shell_number(web, "fps", asking && app->shaders.check.measured_ns > 0.0 ? 1e9 / app->shaders.check.measured_ns : 0.0);
-    web_shell_number(web, "target", display_hz(app));
-    web_shell_close(web, '}');
-    web_shell_end(web);
-    if (web->overflow)
+    web_document_open(web, "shader_check", '{');
+    web_document_bool(web, "asking", asking);
+    web_document_string(web, "name", asking ? piccoletto_shader_label(&app->strings, settings->shader_gl, settings->shader) : "");
+    web_document_number(web, "fps", asking && app->shaders.check.measured_ns > 0.0 ? 1e9 / app->shaders.check.measured_ns : 0.0);
+    web_document_number(web, "target", display_hz(app));
+    web_document_close(web, '}');
+    if (!web_document_end(web))
     {
-        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "web shell: the state didn't fit (%zu bytes)", sizeof(web->state));
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "web shell: the state didn't fit (%zu bytes)", web->size);
     }
 }

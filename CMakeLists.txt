@@ -403,12 +403,10 @@ if(MULTITAP_BUILD_TESTS AND NOT EMSCRIPTEN)
     # The settings' rules (the name's cut, the default name, the old keys, the
     # pacing's plan): no GUI, no network.
     piccoletto_test(settings)
-    # The page's bridge: the state written as JSON, the commands' queue, and the
-    # command and screen numbers the page's script has against the program's.
+    # The page's bridge: the command and screen numbers the page's script has
+    # against the program's.
     piccoletto_test(web_shell "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/web_shell.h" "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/screens.h"
                     "${CMAKE_CURRENT_SOURCE_DIR}/web/page/piccoletto-shell.js")
-    target_sources(piccoletto_web_shell_test PRIVATE src/ui/web_shell.cpp)
-    target_include_directories(piccoletto_web_shell_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/ui")
     # The UI text against the translations and the font (as piccolo's
     # piccolo_strings): a key not translated, a translation for a key that no
     # longer exists, a format that differs from English, a character the pixel
