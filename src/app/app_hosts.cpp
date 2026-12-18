@@ -179,7 +179,7 @@ void hosts_follow(App* app)
     {
         SDL_Log("Network: lost %s (%s): HOME", selected_host(app),
                 net_client_refusal_english(app->hosts.link.refusal));
-        go_to(app, Screen::home);
+        leave_mode(app);
     }
     // A guest whose visit ended (kicked, the host ended it, the connection
     // went) stays on REMOTE PLAY with the card that says why until OK: the

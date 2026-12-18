@@ -15,6 +15,7 @@
 #include <string>
 
 #include <SDL3/SDL_log.h>
+#include <SDL3/SDL_timer.h>
 
 #include "device_name.h"
 
@@ -149,6 +150,7 @@ static void connect_for(App* app, Screen screen)
 // follows the new one, then the new one starts.
 void go_to(App* app, Screen screen)
 {
+    app->stream.leaving = false;   // (a TUNING out of a mode gives way)
     if (screen != app->screen)
     {
         switch (app->screen)
@@ -232,7 +234,7 @@ void handle_action(App* app, NavRequest action)
         case NavRequest::none:
             break;
         case NavRequest::home:
-            go_to(app, Screen::home);
+            leave_mode(app);
             break;
         case NavRequest::debug:
             debug_preview_clear(app);   // (a preview's example data goes)
@@ -403,7 +405,7 @@ void go_back(App* app)
     }
     else if (app->screen != Screen::home)
     {
-        go_to(app, Screen::home);
+        leave_mode(app);
     }
     else
     {
@@ -460,4 +462,22 @@ void open_link(App* app, const char* link)
         go_to(app, Screen::pair);
     }
     app->pair.pairing.beacon = beacon;
+}
+
+// Leaving a mode (Andrés, 2026-12-18: "y cuando te desconectas el otro"):
+// CONNECTING comes in (held_connecting.h), TUNING goes out, the picture (or
+// the pad) rolling away for SCREEN_EFFECT_TUNING_MS before HOME.
+void leave_mode(App* app)
+{
+    bool mode = app->screen == Screen::gamepad || app->screen == Screen::remote_play;
+    if (!mode || app->testing)
+    {
+        go_to(app, Screen::home);
+        return;
+    }
+    if (!app->stream.leaving)
+    {
+        app->stream.leaving = true;
+        app->stream.leaving_start_ms = SDL_GetTicks();
+    }
 }

@@ -29,6 +29,9 @@ struct AppStream
     // CONNECTING held (Andrés, 2026-12-17): the host silent for a second,
     // over GAMEPAD and REMOTE PLAY with its countdown (held_connecting.h).
     HeldConnecting held = {};
+    // TUNING out of a mode (leave_mode), then HOME.
+    bool           leaving = false;
+    uint64_t       leaving_start_ms = 0;
 };
 
 // The display

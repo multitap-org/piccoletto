@@ -135,6 +135,23 @@ void update_stream(App* app)
     stream->shell = &app->shell;
     apply_pacing(app);
     held_connecting_update(&app->stream.held, modes_silent_ms(app, SDL_GetTicks()), modes_connected(app), SDL_GetTicks());
+    // TUNING out of the mode (leave_mode), over whatever else plays; HOME at its end.
+    app->stream.held.tuning = false;
+    if (app->stream.leaving)
+    {
+        ScreenEffectParams tuning;
+        if (screen_effect_tuning_at(SDL_GetTicks() - app->stream.leaving_start_ms, &tuning))
+        {
+            app->stream.held.params = tuning;
+            app->stream.held.caption = ScreenEffectCaption{};
+            app->stream.held.tuning = true;
+        }
+        else
+        {
+            go_to(app, Screen::home);
+            return;
+        }
+    }
     if (app->screen != Screen::remote_play)
     {
         if (app->shaders.check.state == ShaderCheckState::asking)

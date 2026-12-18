@@ -113,7 +113,7 @@ void update_gamepad_ui(App* app, uint64_t now_ms)
         if (input_hold_update(&app->input.back_hold, real_gamepad_held(pads, SDL_GAMEPAD_BUTTON_BACK), now_ms, INPUT_LONG_PRESS_MS))
         {
             SDL_Log("BACK held: HOME");
-            go_to(app, Screen::home);
+            leave_mode(app);
         }
         // Holding START opens the quick menu (START reaches the host
         // meanwhile: the game may pause, which fits a menu opening).

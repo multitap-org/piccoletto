@@ -23,6 +23,9 @@ void open_menu(App* app);
 
 // Going to a screen
 void go_to(App* app, Screen screen);
+// Out of GAMEPAD or REMOTE PLAY to HOME (the connection gone, HOME, BACK):
+// TUNING plays there first, then HOME (update_stream). Elsewhere: HOME now.
+void leave_mode(App* app);
 
 // What a tap asked for
 void handle_action(App* app, NavRequest action);

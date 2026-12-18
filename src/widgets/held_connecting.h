@@ -31,6 +31,7 @@ struct HeldConnecting
     bool     held = false;         // shown now (the session is silent)
     bool     connected = false;    // in a mode with the connection ready, last frame
     bool     intro = false;        // the entrance's CONNECTING playing
+    bool     tuning = false;       // TUNING out of the mode (app_stream.cpp sets it after the update)
     uint64_t intro_start_ms = 0;
     bool     releasing = false;    // the host answered: the bar goes
     uint64_t release_start_ms = 0;

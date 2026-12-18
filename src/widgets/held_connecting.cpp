@@ -66,7 +66,7 @@ void held_connecting_update(HeldConnecting* held, uint32_t silent_ms, bool conne
 
 bool held_connecting_shown(const HeldConnecting* held)
 {
-    return held->held || held->releasing || held->intro;
+    return held->held || held->releasing || held->intro || held->tuning;
 }
 
 // A small pseudo-random sequence for the dots (the same pattern for a seed).
