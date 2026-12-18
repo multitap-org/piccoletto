@@ -21,6 +21,7 @@ enum class NavRequest
     edit_layout,   // EDIT LAYOUT on the current pad
     edit_done,     // EDIT LAYOUT's DONE: save the layouts
     touch_controls,   // REMOTE PLAY with a real gamepad: show / hide the touch controls
+    stats,            // REMOTE PLAY: show / hide STATS (both sides' numbers)
     measure,          // HOME: speed-test the selected host now
     go_headless,      // REMOTE PLAY: take the game (the host's window hides)
     play_on_host,     // REMOTE PLAY: give it back (the host shows its window again)

@@ -39,6 +39,7 @@ const char* nav_request_name(NavRequest action)
         case NavRequest::edit_layout: return "EDIT LAYOUT";
         case NavRequest::edit_done:   return "EDIT LAYOUT DONE";
         case NavRequest::touch_controls: return "TOUCH CONTROLS";
+        case NavRequest::stats:       return "STATS";
         case NavRequest::measure:     return "MEASURE";
         case NavRequest::go_headless: return "GO HEADLESS";
         case NavRequest::play_on_host: return "PLAY ON THE HOST";
@@ -167,8 +168,8 @@ NavRequest quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const Localizatio
     }
 
     // The rest: two columns in landscape (less to scroll on 195 retro pixels), one in portrait.
-    const char* labels[8] = {};
-    NavRequest actions[8] = {};
+    const char* labels[9] = {};
+    NavRequest actions[9] = {};
     int32_t count = 0;
     char start_console[80];
     if (input->start_console != nullptr && input->start_console[0] != '\0')
@@ -207,6 +208,11 @@ NavRequest quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const Localizatio
                               : (input->touch_shown ? Str::quick_hide_touch_controls : Str::quick_show_touch_controls);
         labels[count] = piccoletto_text(strings, touch);
         actions[count++] = NavRequest::touch_controls;
+    }
+    if (input->stats)
+    {
+        labels[count] = piccoletto_text(strings, input->stats_shown ? Str::quick_hide_stats : Str::quick_show_stats);
+        actions[count++] = NavRequest::stats;
     }
     labels[count] = piccoletto_text(strings, Str::quick_rotate);
     actions[count++] = NavRequest::rotate;

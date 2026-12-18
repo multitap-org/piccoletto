@@ -43,6 +43,7 @@ struct App
     bool           testing_headless_card = false;   // --screen remote_play-headless: GO HEADLESS's card, no host
     bool           testing_watch = false;   // --screen remote_play-watching: REMOTE PLAY as a host without GAMEPAD gives it
     bool           testing_removed = false; // --screen remote_play-removed: a guest's card when the host KICKs it
+    bool           testing_stats = false;   // --screen remote_play-stats: STATS with example numbers
     WebShell       web;               // the browser: the page has the controls (web_shell.h)
     AppLinks       links;             // piccoletto:// links: one copy takes them (app_links.h, as piccolo's)
     // The screens' words in LANGUAGE (piccoletto_text.h, as piccolo's App's

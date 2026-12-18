@@ -60,6 +60,13 @@
   #cover { position: absolute; inset: 0; z-index: 2; background: var(--bg); display: flex; align-items: center; justify-content: center;
            padding: 16px; overflow-y: auto; }
   body.streaming #cover { display: none; }
+  #stats { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); z-index: 3; max-width: calc(100% - 12px);
+           padding: 4px 8px; background: rgba(0, 0, 0, 0.72); color: var(--text); font-size: 12px; line-height: 1.5;
+           white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+  #stats b { color: var(--link); font-weight: normal; }
+  #stats .limit { color: var(--muted); }
+  #stats .limit.none { color: var(--good); }
+  #stats .limit.host, #stats .limit.network { color: var(--accent); }
   .card { background: var(--band); border: 2px solid var(--shadow); box-shadow: 6px 6px 0 var(--shadow); padding: 18px 20px;
           width: min(440px, 100%); display: flex; flex-direction: column; gap: 10px; }
   .card .kicker { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
@@ -258,6 +265,7 @@
       <div id="cover"></div>
       <span class="chip" id="chip" hidden></span>
       <div id="why" hidden></div>
+      <div id="stats" hidden></div>
       <button id="menu-open" type="button" title="Quick menu (Esc)" hidden>&#9776;</button>
     </div>
     <div class="pad" id="pad-right"></div>

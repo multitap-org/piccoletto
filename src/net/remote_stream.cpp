@@ -3,6 +3,8 @@
 
 #include "remote_stream.h"
 
+#include <SDL3/SDL_timer.h>
+
 // --- Tuning -----------------------------------------------------------------
 
 // stream_tuning to the host, while streaming (under the lock).
@@ -271,6 +273,17 @@ bool remote_stream_message(Hosts* hosts, const NetClientEvent* event)
             }
             hosts->stream.pause_offered = offered;
             hosts->stream.pause_causes = offered ? causes : 0;
+        }
+        return true;
+    }
+    // What the host did with the stream's frames the last second (STATS).
+    if (event->size > 0 && event->data[0] == NET_STREAM_STATS)
+    {
+        NetStreamHostStats stats;
+        if (net_stream_read_stats(event->data, event->size, &stats))
+        {
+            hosts->stream.host_stats = stats;
+            hosts->stream.host_stats_at = static_cast<double>(SDL_GetTicks()) / 1000.0;
         }
         return true;
     }

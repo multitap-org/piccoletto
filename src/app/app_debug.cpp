@@ -43,6 +43,7 @@ static const DebugPreview PREVIEWS[] = {
     {"remote_play-connecting", "REMOTE PLAY: CONNECTING (HOST SILENT, COUNTDOWN)"},
     {"remote_play-headless", "REMOTE PLAY: GO HEADLESS CARD"},
     {"remote_play-console", "REMOTE PLAY: A LINK CONSOLE (GBA 2, ▶ GBA 3 IN THE QUICK MENU)"},
+    {"remote_play-stats", "REMOTE PLAY: STATS (A SLOW HOST)"},
     {"settings", "SETTINGS"},
     {"settings-themes", "SETTINGS: THEME'S LIST"},
     {"files-unreadable", "SETTINGS COULD NOT BE READ"},
@@ -65,6 +66,7 @@ void debug_preview_clear(App* app)
     app->testing = false;
     app->testing_watch = false;
     app->testing_removed = false;
+    app->testing_stats = false;
     app->testing_headless_card = false;
     app->testing_reconnecting = false;
     app->testing_silent_since = 0;
@@ -121,6 +123,15 @@ bool debug_preview_setup(App* app, const char* name, Screen* screen, PreviewOver
         // A guest the host KICKed: REMOVED and why, OK goes home (no host needed).
         app->testing = true;
         app->testing_removed = true;
+        *screen = Screen::remote_play;
+        return true;
+    }
+    if (std::strcmp(name, "remote_play-stats") == 0)
+    {
+        // STATS with example numbers: a host whose game runs at 33 (no host needed).
+        app->testing = true;
+        app->testing_stats = true;
+        app->settings.stream_stats = true;
         *screen = Screen::remote_play;
         return true;
     }
@@ -251,4 +262,22 @@ NavRequest draw_debug(App* app, int32_t* picked)
         labels[i] = PREVIEWS[i].label;
     }
     return debug_screen_draw(&app->screens.debug, &app->ui, &app->strings, labels, PREVIEW_COUNT, picked);
+}
+
+void debug_stream_stats(PadLink* link)
+{
+    // Andrés's VM host of 2026-12-17: the game at 33 there, all of it arriving.
+    link->state = LinkShown::ready;
+    link->ping_ms = 142;
+    link->streaming = true;
+    link->fps = 33;
+    link->kbps = 3800;
+    link->decode_us = 410;
+    link->host_known = true;
+    link->host_game_fps_100 = 3312;
+    link->host_coded_fps_100 = 3310;
+    link->host_code_us = 870;
+    link->host_skipped = 0;
+    link->host_sent_fps_100 = 3305;
+    link->host_pending = 2048;
 }

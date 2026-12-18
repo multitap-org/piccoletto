@@ -2,6 +2,7 @@
 // the stream's last second for the pads' status.
 
 #include "app_stream.h"
+#include "app_debug.h"
 #include "app.h"
 
 #include "app_shaders.h"
@@ -206,6 +207,9 @@ void update_stream(App* app)
                                                         seconds / 1000.0)
                                 : 0;
         rates->lost = continued ? stats.lost - app->stream.last.lost : 0;
+        uint32_t frames = continued ? stats.frames - app->stream.last.frames : 0;
+        rates->decode_us = frames > 0 ? static_cast<uint32_t>((stats.decode_ns - app->stream.last.decode_ns) / frames / 1000) : 0;
+        rates->not_shown = continued ? stats.skipped - app->stream.last.skipped : 0;
         rates->audio_gaps = continued && stats.audio_gaps >= app->stream.last.audio_gaps
                                 ? stats.audio_gaps - app->stream.last.audio_gaps
                                 : 0;
@@ -257,6 +261,26 @@ PadLink current_link(App* app)
         link.kbps = app->stream.rates.kbps;
         link.lost = app->stream.rates.lost;
         link.audio_gaps = app->stream.rates.audio_gaps;
+        link.decode_us = app->stream.rates.decode_us;
+        link.not_shown = app->stream.rates.not_shown;
+        // The host's last second (stream_stats), when it's fresh: 3 s at most.
+        const HostsStream* stream = &app->hosts.stream;
+        double now = static_cast<double>(SDL_GetTicks()) / 1000.0;
+        if (!app->testing_stats && stream->host_stats_at >= 0.0 && now - stream->host_stats_at < 3.0)
+        {
+            const NetStreamHostStats* host = &stream->host_stats;
+            link.host_known = true;
+            link.host_game_fps_100 = host->game_fps_100;
+            link.host_coded_fps_100 = host->coded_fps_100;
+            link.host_code_us = host->code_ms_100 * 10;
+            link.host_skipped = host->replaced + host->held + host->too_big;
+            link.host_sent_fps_100 = host->sent_fps_100;
+            link.host_pending = host->pending;
+        }
+        if (app->testing_stats)
+        {
+            debug_stream_stats(&link);   // MENU > DEBUG > REMOTE PLAY STATS: example numbers
+        }
         link.headless = app->hosts.stream.headless_on && app->hosts.stream.headless_yours;
         NetStreamTuning tuning;
         if (hosts_stream_tuning_result(&app->hosts, &tuning))

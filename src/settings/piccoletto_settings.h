@@ -56,6 +56,7 @@ struct PiccolettoSettings
     int32_t       pad_background  = 100;
     bool          pad_look_set    = false;
     StreamPacing  pacing          = StreamPacing::balanced;   // REMOTE PLAY's latency against smoothness
+    bool          stream_stats    = false;                    // REMOTE PLAY's STATS panel (both sides' numbers)
     char          beacon[BEACON_NAME_SIZE] = "";               // BEACON SERVER: "" = the default (piccolo's net_beacon)
     int32_t       shader          = 0;                        // REMOTE PLAY's shader (shader_presets.h; 0 = none)
     bool          shader_gl       = false;                    // `shader` is in the OpenGL ES list (set before loading

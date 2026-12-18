@@ -47,6 +47,7 @@ enum class WebCommand : int32_t
     pair_mode = 19,       // a: 0 PAIR A DEVICE, 1 GENERATE PAIRING CODE (shows a code)
     set_theme = 20,       // a: the theme (RetroUiTheme's order, the state's settings.themes)
     first_start_done = 21,   // the page's first start card's START (the name and theme were sent before it)
+    set_stats = 22,       // a: 1 shows REMOTE PLAY's STATS (both sides' numbers), 0 hides them
 };
 
 // The page pad's own button past the RetroPad's 16 (frontends-common's web/multitap-pad.js: QUICK;

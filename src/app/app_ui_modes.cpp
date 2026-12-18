@@ -320,6 +320,11 @@ void handle_action(App* app, NavRequest action)
             app->input.touch_with_gamepad = !app->input.touch_with_gamepad;
             close_menu(app);
             break;
+        case NavRequest::stats:
+            app->settings.stream_stats = !app->settings.stream_stats;
+            save_settings(app);
+            close_menu(app);
+            break;
         case NavRequest::start_console:
             close_menu(app);
             hosts_start_console(&app->hosts);

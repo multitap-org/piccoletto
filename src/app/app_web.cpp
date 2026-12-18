@@ -25,6 +25,7 @@
 #include "retro_ui_theme.h"
 #include "piccoletto_version.h"
 #include "shader_presets.h"
+#include "stream_stats.h"
 #include "web_shell.h"
 
 // --- Names for the page -----------------------------------------------------
@@ -215,6 +216,10 @@ void run_web_commands(App* app)
             app->settings.vibrate = command.a != 0;
             save_settings(app);
             break;
+        case WebCommand::set_stats:
+            app->settings.stream_stats = command.a != 0;
+            save_settings(app);
+            break;
         case WebCommand::headless:
             handle_action(app, command.a != 0 ? NavRequest::go_headless : NavRequest::play_on_host);
             break;
@@ -346,6 +351,22 @@ void publish_web_state(App* app)
     web_shell_int(web, "lost", link.lost);
     web_shell_int(web, "audio_gaps", link.audio_gaps);
     web_shell_int(web, "delay_ms", link.delay_ms);
+    // STATS (stream_stats.h): this side's decoding and dropped frames, the
+    // host's last second (host_known false from an older piccolo), and which
+    // side holds the stream back (none, host, network; "" when not known).
+    web_shell_int(web, "decode_us", link.decode_us);
+    web_shell_int(web, "not_shown", link.not_shown);
+    web_shell_bool(web, "host_known", link.host_known);
+    web_shell_number(web, "host_game_fps", link.host_game_fps_100 / 100.0);
+    web_shell_number(web, "host_sent_fps", link.host_sent_fps_100 / 100.0);
+    web_shell_int(web, "host_code_us", link.host_code_us);
+    web_shell_int(web, "host_skipped", link.host_skipped);
+    web_shell_int(web, "host_pending", link.host_pending);
+    {
+        static const char* const LIMITS[] = {"", "none", "host", "network"};
+        double game_fps = app->stream.view.has_picture ? app->stream.view.info.fps : 0.0;
+        web_shell_string(web, "limit", LIMITS[static_cast<int32_t>(stream_stats_limit(&link, game_fps))]);
+    }
     web_shell_bool(web, "picture", app->stream.view.has_picture);
     web_shell_string(web, "status", app->stream.shape.status);
     web_shell_number(web, "aspect", static_cast<double>(app->stream.shape.aspect));
@@ -431,6 +452,7 @@ void publish_web_state(App* app)
     }
     web_shell_close(web, '}');
     web_shell_bool(web, "vibrate", settings->vibrate);
+    web_shell_bool(web, "stream_stats", settings->stream_stats);
     web_shell_int(web, "pacing", static_cast<int32_t>(settings->pacing));
     web_shell_int(web, "shader", settings->shader);
     web_shell_open(web, "shaders", '[');

@@ -262,6 +262,10 @@ struct HostsStream
     // The console the host lets us start on our port (console_offer: ▶ GBA
     // N; number 0 = none), sent when it changes.
     NetStreamConsole       console_offer = {0, "", ""};
+    // The host's last stream_stats (every second while we stream; never from
+    // an older host), and when it came (seconds).
+    NetStreamHostStats     host_stats;
+    double                 host_stats_at = -1.0;
 };
 
 // This phone's pad and DEVICES (host_ports.cpp).

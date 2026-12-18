@@ -14,6 +14,7 @@ const PICCOLETTO_CMD = {
   go: 0, select: 1, menu: 2, pair_enter: 3, pair_cancel: 4, pair_done: 5, forget: 6, measure: 7,
   set_name: 8, set_shader: 9, set_pacing: 10, set_vibrate: 11, headless: 12, pause: 13, devices: 14,
   move_device: 15, shader_answer: 16, open_link: 17, pair_lan: 18, pair_mode: 19, set_theme: 20, first_start_done: 21,
+  set_stats: 22,
 };
 const PICCOLETTO_SCREEN = { home: 0, pair: 1, gamepad: 2, remote_play: 3, settings: 4, debug: 5, first_start: 6 };
 // The themes' names in the page's sentence case, by the app's keys (retroui's
@@ -234,9 +235,41 @@ function piccoletto_render() {
   piccoletto_render_strip(s);
   piccoletto_render_cover(s);
   piccoletto_render_picture(s);
+  piccoletto_render_stats(s);
   piccoletto_render_pane(s);
   piccoletto_render_menu(s);
   piccoletto_render_sheet(s);
+}
+
+// REMOTE PLAY's STATS (the app's stream_stats.h, as the page draws it): both
+// sides' last second over the top of the picture, and which side holds the
+// stream back. Toggled from the quick menu (Show stats / Hide stats).
+const PICCOLETTO_LIMITS = {
+  '': 'Waiting for the host\'s numbers…',
+  none: 'The game arrives at full speed',
+  host: 'Slow: the host (its game runs below speed)',
+  network: 'Slow: the network (frames don\'t arrive in time)',
+};
+
+function piccoletto_render_stats(s) {
+  const box = document.getElementById('stats');
+  const shown = s.screen === 'remote_play' && s.settings.stream_stats;
+  box.hidden = !shown;
+  if (!shown) {
+    return;
+  }
+  const l = s.link;
+  const here = 'Here ' + l.fps + ' fps · decode ' + (l.decode_us / 1000).toFixed(2) + ' ms · ping ' + l.ping_ms +
+               ' ms · lost ' + l.lost + ' · dropped ' + l.not_shown;
+  const host = l.host_known ? 'Host game ' + l.host_game_fps.toFixed(1) + ' fps · sent ' + l.host_sent_fps.toFixed(1) +
+                              ' · code ' + (l.host_code_us / 1000).toFixed(2) + ' ms · skipped ' + l.host_skipped
+                            : 'Host: no numbers (an older piccolo)';
+  const limit = PICCOLETTO_LIMITS[l.limit] !== undefined ? PICCOLETTO_LIMITS[l.limit] : '';
+  const html = '<b>Stats</b><br>' + piccoletto_esc(here) + '<br>' + piccoletto_esc(host) + '<br><span class="limit ' +
+               piccoletto_esc(l.limit) + '">' + piccoletto_esc(limit) + '</span>';
+  if (box.innerHTML !== html) {
+    box.innerHTML = html;
+  }
 }
 
 function piccoletto_render_strip(s) {
@@ -627,6 +660,10 @@ function piccoletto_menu_body(s) {
         html += '<button type="button" class="item" data-act="headless_off"><span class="grow">Play on ' + host + '<small>Its window comes back</small></span></button>';
       }
     }
+    if (s.screen === 'remote_play') {
+      html += '<button type="button" class="item" data-act="stats"><span class="grow">' + (s.settings.stream_stats ? 'Hide stats' : 'Show stats') +
+              '<small>This side\'s numbers and the host\'s: which one holds the game back</small></span></button>';
+    }
     if (s.link.pause_offered) {
       html += '<button type="button" class="item" data-act="pause"><span class="grow">' + (s.link.paused ? 'Resume the game' : 'Pause the game') + '</span></button>';
     }
@@ -771,6 +808,7 @@ function piccoletto_act(name) {
     case 'copy': piccoletto_copy(piccoletto_code_message()); break;
     case 'share': navigator.share({ text: piccoletto_code_message() }).catch(function () {}); break;
     case 'vibrate': piccoletto_cmd(PICCOLETTO_CMD.set_vibrate, s.settings.vibrate ? 0 : 1); break;
+    case 'stats': piccoletto_cmd(PICCOLETTO_CMD.set_stats, s.settings.stream_stats ? 0 : 1); break;
     case 'name': piccoletto_send_name('name-field'); break;
     case 'keep': piccoletto_cmd(PICCOLETTO_CMD.shader_answer, 1); break;
     case 'revert': piccoletto_cmd(PICCOLETTO_CMD.shader_answer, 0); break;

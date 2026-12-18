@@ -6,7 +6,7 @@
 // sheet: the host, switch to the other mode, REMOTE PLAY's SHADER and PACING,
 // PAUSE / RESUME (the host's PAUSE, REMOTE PLAY granted), EDIT LAYOUT, DEVICES
 // (SETTINGS granted), SHOW / HIDE TOUCH CONTROLS (a real gamepad in REMOTE PLAY),
-// ROTATE, LEAVE. It is retroui's touch_sidebar with piccolo's look (its ☰
+// SHOW / HIDE STATS (REMOTE PLAY, stream_stats.h), ROTATE, LEAVE. It is retroui's touch_sidebar with piccolo's look (its ☰
 // sidebar on the phone HOME): the header MENU and ›, then a list a finger
 // drags to scroll (touch_list), the host with its online lamp first. The
 // screen behind is dimmed and takes no taps; a tap outside, the › or B
@@ -56,6 +56,8 @@ struct QuickMenuState
     bool        pause = false;               // the host offers PAUSE (REMOTE PLAY granted, a game running)
     bool        paused = false;              // ... and a player paused it (it reads RESUME)
     const char* start_console = nullptr;     // REMOTE PLAY: the host offers our port's console ("GBA 2": ▶ GBA 2)
+    bool        stats = false;               // REMOTE PLAY: SHOW STATS / HIDE STATS
+    bool        stats_shown = false;
 };
 
 // Starts it sliding in from the right, its list at the top.

@@ -230,6 +230,8 @@ void piccoletto_settings_load(PiccolettoSettings* settings, const SettingsFile* 
     {
         std::snprintf(settings->beacon, sizeof(settings->beacon), "%s", beacon);
     }
+    const char* stream_stats = settings_file_get(file, "", "remote_play_stats");
+    settings->stream_stats = stream_stats != nullptr && std::strcmp(stream_stats, "true") == 0;
     settings->pacing = static_cast<StreamPacing>(
         find_key(settings_file_get(file, "", "remote_play_pacing"), PACING_KEYS, static_cast<int32_t>(StreamPacing::count), 1));
     // One key per GPU path: a device that changes path keeps the other's choice.
@@ -260,6 +262,7 @@ void piccoletto_settings_save(const PiccolettoSettings* settings, SettingsFile* 
         settings_file_remove(file, "", OLD_KEYS[i]);
     }
     settings_file_set(file, "", "remote_play_pacing", PACING_KEYS[static_cast<int32_t>(settings->pacing)]);
+    settings_file_set(file, "", "remote_play_stats", settings->stream_stats ? "true" : "false");
     settings_file_set(file, "", shader_key(settings->shader_gl), shader_preset(settings->shader_gl, settings->shader)->key);
 }
 

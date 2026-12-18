@@ -36,6 +36,7 @@
 #include "remote_play_screen.h"
 #include "retropad.h"
 #include "settings_screen.h"
+#include "stream_stats.h"
 #include "shader_check_view.h"
 #include "shader_presets.h"
 #include "side_panel.h"   // SIDE_PANEL_GUIDE: the guide line's height
@@ -601,6 +602,12 @@ void draw_screen(App* app)
         bool picture = app->screen == Screen::remote_play && app->stream.view.has_picture;
         held_connecting_draw(&app->stream.held, &app->ui, &app->strings, picture);
         draw_pause_banner(app);
+        if (app->screen == Screen::remote_play && (app->settings.stream_stats || app->testing_stats))
+        {
+            // STATS (the quick menu's SHOW STATS): both sides' last second.
+            double game_fps = app->stream.view.has_picture ? app->stream.view.info.fps : 0.0;
+            stream_stats_draw(&app->ui, &app->strings, &link, game_fps, 0.0f);
+        }
     }
     draw_trust_strip(app);
     if (app->screen == Screen::remote_play)
@@ -698,6 +705,8 @@ void draw_screen(App* app)
         input.devices = selected_full_access(app);
         input.touch_toggle = app->screen == Screen::remote_play && gamepad_connected && !watch_only(app);
         input.touch_shown = show_touch;
+        input.stats = app->screen == Screen::remote_play;
+        input.stats_shown = app->settings.stream_stats;
         if (app->screen == Screen::remote_play && hosts_streaming(&app->hosts) && hosts_headless_offered(&app->hosts))
         {
             if (!app->hosts.stream.headless_on)

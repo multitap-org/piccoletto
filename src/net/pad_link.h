@@ -26,6 +26,17 @@ struct PadLink
     uint32_t  audio_gaps = 0;   // lost audio filled in
     int32_t   delay_ms = -1;    // the host's frame delay for the stream (-1 = not known)
     bool      headless = false; // GO HEADLESS: this phone has the game
+    // REMOTE PLAY's STATS (stream_stats.h): this side's last second...
+    uint32_t  decode_us = 0;    // decoding a frame, on average
+    uint32_t  not_shown = 0;    // whole frames dropped before they were shown (the queue was past its depth)
+    // ... and the host's (its stream_stats, a second old at most; host_known false from an older host).
+    bool      host_known = false;
+    uint32_t  host_game_fps_100 = 0;   // the game's rate there (frames handed to the stream)
+    uint32_t  host_coded_fps_100 = 0;
+    uint32_t  host_code_us = 0;        // coding a frame, on average
+    uint32_t  host_skipped = 0;        // frames the host had and didn't send us (replaced, held, too big)
+    uint32_t  host_sent_fps_100 = 0;   // frames it sent us
+    uint32_t  host_pending = 0;        // bytes WebRTC held for us there (0 on the LAN)
     // ready, but nothing has come from the host for this long (ms; 0 = it's
     // heard): from NET_SESSION_SILENT_MS the modes show CONNECTING held with
     // a countdown to NET_SESSION_HOLD_MS (held_connecting.h).

@@ -9,6 +9,7 @@
 #include "screens.h"
 
 struct App;
+struct PadLink;
 
 // What a preview opens over its screen.
 enum class PreviewOverlay
@@ -23,5 +24,8 @@ const char* debug_preview_label(int32_t index);
 bool debug_preview_setup(App* app, const char* name, Screen* screen, PreviewOverlay* overlay);
 void debug_preview_open_overlay(App* app, PreviewOverlay overlay);
 void debug_preview_clear(App* app);
+
+// MENU > DEBUG > REMOTE PLAY: STATS's example numbers (a slow host).
+void debug_stream_stats(PadLink* link);
 void debug_preview_open(App* app, int32_t index);
 NavRequest draw_debug(App* app, int32_t* picked);

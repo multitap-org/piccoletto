@@ -158,6 +158,8 @@ quick_hide_touch = HIDE TOUCH
 quick_show_touch = SHOW TOUCH
 quick_hide_touch_controls = HIDE TOUCH CONTROLS
 quick_show_touch_controls = SHOW TOUCH CONTROLS
+quick_show_stats = SHOW STATS
+quick_hide_stats = HIDE STATS
 quick_rotate = ROTATE
 quick_leave = LEAVE
 quick_hint = HOLD START · B CLOSES
@@ -174,6 +176,16 @@ stream_game_video = GAME VIDEO
 stream_connecting = CONNECTING…
 stream_no_game = NO GAME RUNNING
 stream_waiting_picture = WAITING FOR THE PICTURE…
+
+# REMOTE PLAY's STATS (stream_stats.h): this device's last second, the host's, and which holds it back
+stats_title = STATS
+stats_here = HERE %u FPS · DECODE %s MS · PING %u MS · LOST %u · DROPPED %u
+stats_host = HOST GAME %s FPS · SENT %s · CODE %s MS · SKIPPED %u
+stats_host_unknown = HOST: NO NUMBERS (AN OLDER PICCOLO)
+stats_limit_unknown = WAITING FOR THE HOST'S NUMBERS…
+stats_limit_none = THE GAME ARRIVES AT FULL SPEED
+stats_limit_host = SLOW: THE HOST (ITS GAME RUNS BELOW SPEED)
+stats_limit_network = SLOW: THE NETWORK (FRAMES DON'T ARRIVE IN TIME)
 
 # The pause strip over the pads
 pause_menu = MENU
