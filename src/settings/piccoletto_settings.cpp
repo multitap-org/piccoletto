@@ -157,6 +157,30 @@ static void write_percent(SettingsFile* file, const char* key, int32_t value)
     settings_file_set(file, "", key, text);
 }
 
+// A share 0..1 at `key`, kept as thousandths (an integer: no locale's decimal point), if there and valid.
+static void read_share(const SettingsFile* file, const char* key, float* out)
+{
+    const char* text = settings_file_get(file, "", key);
+    if (text == nullptr)
+    {
+        return;
+    }
+    char* end = nullptr;
+    long value = std::strtol(text, &end, 10);
+    if (end != text && value >= 0 && value <= 1000)
+    {
+        *out = static_cast<float>(value) / 1000.0f;
+    }
+}
+
+static void write_share(SettingsFile* file, const char* key, float value)
+{
+    float clamped = value > 0.0f ? (value < 1.0f ? value : 1.0f) : 0.0f;
+    char text[16];
+    std::snprintf(text, sizeof(text), "%ld", std::lround(clamped * 1000.0f));
+    settings_file_set(file, "", key, text);
+}
+
 static const char* shader_key(bool gl)
 {
     return gl ? "remote_play_shader_gl" : "remote_play_shader";
@@ -232,6 +256,10 @@ void piccoletto_settings_load(PiccolettoSettings* settings, const SettingsFile* 
     }
     const char* stream_stats = settings_file_get(file, "", "remote_play_stats");
     settings->stream_stats = stream_stats != nullptr && std::strcmp(stream_stats, "true") == 0;
+    read_share(file, "remote_play_hud_portrait_x", &settings->hud_portrait_x);
+    read_share(file, "remote_play_hud_portrait_y", &settings->hud_portrait_y);
+    read_share(file, "remote_play_hud_landscape_x", &settings->hud_landscape_x);
+    read_share(file, "remote_play_hud_landscape_y", &settings->hud_landscape_y);
     settings->pacing = static_cast<StreamPacing>(
         find_key(settings_file_get(file, "", "remote_play_pacing"), PACING_KEYS, static_cast<int32_t>(StreamPacing::count), 1));
     // One key per GPU path: a device that changes path keeps the other's choice.
@@ -263,6 +291,10 @@ void piccoletto_settings_save(const PiccolettoSettings* settings, SettingsFile* 
     }
     settings_file_set(file, "", "remote_play_pacing", PACING_KEYS[static_cast<int32_t>(settings->pacing)]);
     settings_file_set(file, "", "remote_play_stats", settings->stream_stats ? "true" : "false");
+    write_share(file, "remote_play_hud_portrait_x", settings->hud_portrait_x);
+    write_share(file, "remote_play_hud_portrait_y", settings->hud_portrait_y);
+    write_share(file, "remote_play_hud_landscape_x", settings->hud_landscape_x);
+    write_share(file, "remote_play_hud_landscape_y", settings->hud_landscape_y);
     settings_file_set(file, "", shader_key(settings->shader_gl), shader_preset(settings->shader_gl, settings->shader)->key);
 }
 

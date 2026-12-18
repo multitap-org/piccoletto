@@ -130,6 +130,28 @@ int main()
         check(bad.pad_fill == 20 && !bad.pad_look_set, "opacities: out of 0..100 is ignored");
     }
 
+    // REMOTE PLAY's HUD card: one place per orientation, kept as thousandths.
+    {
+        PiccolettoSettings set;
+        set.hud_portrait_x = 1.0f;
+        set.hud_portrait_y = 0.25f;
+        set.hud_landscape_x = 0.5f;
+        set.hud_landscape_y = 1.0f;
+        SettingsFile file;
+        piccoletto_settings_save(&set, &file);
+        const char* saved = settings_file_get(&file, "", "remote_play_hud_portrait_y");
+        check(saved != nullptr && std::strcmp(saved, "250") == 0, "hud: saved as thousandths");
+        PiccolettoSettings read;
+        piccoletto_settings_load(&read, &file);
+        check(read.hud_portrait_x == 1.0f && read.hud_portrait_y == 0.25f && read.hud_landscape_x == 0.5f &&
+                  read.hud_landscape_y == 1.0f,
+              "hud: both orientations read back");
+        settings_file_set(&file, "", "remote_play_hud_landscape_x", "2000");
+        PiccolettoSettings bad;
+        piccoletto_settings_load(&bad, &file);
+        check(bad.hud_landscape_x == 0.0f, "hud: out of 0..1000 is ignored");
+    }
+
     // FIRST START: shown once, while piccoletto.cfg has no first_start_done.
     // A new install (no file) sees it; an install from before it (a file
     // with a phone_name: every save writes one) never does; a start from a

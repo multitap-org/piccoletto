@@ -14,7 +14,7 @@
 #include "localization.h"
 #include "pad_editor.h"
 #include "pad_layouts.h"
-#include "pad_link.h"
+#include "remote_hud.h"
 #include "screens.h"
 #include "touch_ui.h"
 
@@ -34,13 +34,11 @@ struct RemoteStream
     const char* status = nullptr;       // instead of the picture: why there's none ("NO GAME RUNNING"..., translated)
 };
 
-// `hotkeys`: the host lets this phone use them (REMOTE PLAY granted: the HOTKEY button).
 // `show_touch` false: the touch controls aren't drawn (a real gamepad is
-// connected); EDIT LAYOUT still shows them.
-// `link`: the connection to the host (ping, loss), for the status line.
-NavRequest remote_play_screen_draw(const TouchUi* ui, const Localization* strings, const char* host, int32_t port, const PadLink* link,
-                                  bool hotkeys, bool show_touch, const RemoteStream* stream, PadLayouts* layouts,
-                                  PadEditor* editor);
+// connected); EDIT LAYOUT still shows them. `hud`: the squares at the top
+// right and the HUD card (remote_hud.h; hidden while editing).
+NavRequest remote_play_screen_draw(const TouchUi* ui, const Localization* strings, bool show_touch, const RemoteStream* stream,
+                                  PadLayouts* layouts, PadEditor* editor, RemoteHud* hud);
 
 // Only the picture, as big as its shape allows in the whole screen (the
 // browser, where the page draws the controls: web_shell.h). Nothing while

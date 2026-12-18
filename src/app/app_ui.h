@@ -13,6 +13,7 @@
 #include "home_screen.h"
 #include "net_settings.h"
 #include "ports_widget.h"
+#include "remote_hud.h"
 #include "screens.h"
 #include "settings_screen.h"
 #include "touch_pad.h"
@@ -27,6 +28,7 @@ struct AppScreens
     PortsWidget   ports      = {};   // the ports' tabs over the pads, and DEVICES
     std::vector<NetDevice> example_devices;   // --screen devices without a host
     TouchPad       touch_pad;         // the pad's layouts, EDIT LAYOUT and touch_layouts.cfg (touch_pad.h)
+    RemoteHud      hud;               // REMOTE PLAY's squares and HUD card (remote_hud.h)
     uint64_t       guest_ready_at = 0;   // a guest's REMOTE PLAY: when what it may do was last shown
     bool           bad_link = false;     // a guest link that doesn't check out: its card until OK (open_link)
     uint32_t       guest_shown_what = 0xffffffffu;

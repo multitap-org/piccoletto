@@ -212,6 +212,7 @@ set(PICCOLETTO_SOURCES
     src/widgets/stream_view.cpp
     src/widgets/held_connecting.cpp
     src/widgets/stream_stats.cpp
+    src/widgets/remote_hud.cpp
     src/widgets/touch_pad.cpp
     src/input/real_gamepad.cpp
     src/ui/web_shell.cpp

@@ -2,9 +2,9 @@
 
 // HOME's title bar icons, top right: + (PAIR A DEVICE, with how many unpaired
 // devices were found), rotate, ☰. The left side is the screen's (the name on
-// HOME). And the pads' status in the bottom left corner of GAMEPAD and REMOTE
-// PLAY: the port's LEDs and the ping. (The pads have no title bar: the quick
-// menu's arrow is theirs, quick_menu.h.)
+// HOME). And GAMEPAD's status in the bottom left corner: the port's LEDs and
+// the ping. (GAMEPAD has no title bar: the quick menu's arrow is its,
+// quick_menu.h. REMOTE PLAY has the HUD instead: remote_hud.h.)
 
 #include <cstddef>
 #include <cstdint>
@@ -31,8 +31,8 @@ float title_bar_port_leds(const TouchUi* ui, float x, float y, int32_t port);
 // The ping as three bars (Andrés): under 16 ms three green, under 48 ms two
 // yellow, else one red; all dim while connecting or offline. Then the ms
 // and the packet loss ("20 MS 0%"), "…" while connecting or OFFLINE.
-// REMOTE PLAY adds the stream's part ("60 FPS 11.9 MBPS · DELAY 7") unless
-// `with_stream` is false (portrait's second line, title_bar_stream_text).
+// While streaming it adds the stream's part ("60 FPS 11.9 MBPS · DELAY 7")
+// unless `with_stream` is false (title_bar_stream_text).
 // Returns the width.
 float title_bar_ping(const TouchUi* ui, const Localization* strings, float x, float y, const PadLink* link, bool with_stream,
                      uint32_t text_argb);
