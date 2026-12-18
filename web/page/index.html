@@ -293,7 +293,7 @@
 <script src="piccoletto-shell.js"></script>
 <script>
   multitap_pad_start({ root: '#main', kind: 'snes', state: 'piccoletto_web_pad', show: null, toggle: 'pad-toggle',
-                       storage_key: 'piccoletto-pad-shown', menu_button: false, on_shown: piccoletto_shell_pad_shown,
+                       storage_key: 'piccoletto-pad-shown', menu_button: false, mobile_default: true, on_shown: piccoletto_shell_pad_shown,
                        observe: ['main', 'pad-left', 'pad-right', 'pad-meta'] });
   piccoletto_shell_start();
   piccoletto_page_start();
