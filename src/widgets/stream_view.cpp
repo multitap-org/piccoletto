@@ -103,13 +103,23 @@ bool stream_view_draw(StreamView* view, const TouchUi* ui, AppShell* shell, floa
         return false;
     }
     float scale = static_cast<float>(ui->scale);
+    // The browser (and a high-DPI desktop) lays the UI out in points, not
+    // in the screen's pixels: there ImGui's units are CSS pixels and the
+    // framebuffer has devicePixelRatio times more. The picture is worked out
+    // in the framebuffer's pixels, so a preset's last pass is as big as the
+    // picture really is on screen and drawn 1:1. In ImGui's units a phone's
+    // picture would be 2.6 times too small, its scanlines undersampled, and
+    // then stretched by the GUI with nearest: moiré and banding.
+    const ImGuiIO& io = ImGui::GetIO();
+    float pixels_x = io.DisplayFramebufferScale.x > 0.0f ? io.DisplayFramebufferScale.x : 1.0f;
+    float pixels_y = io.DisplayFramebufferScale.y > 0.0f ? io.DisplayFramebufferScale.y : 1.0f;
     // The rectangle already has the stream's aspect: fill it.
     ViewportInput input;
     input.frame_width = view->texture.content_width;
     input.frame_height = view->texture.content_height;
     input.core_aspect = view->info.aspect;
-    input.window_width = static_cast<uint32_t>(std::lround(width * scale));
-    input.window_height = static_cast<uint32_t>(std::lround(height * scale));
+    input.window_width = static_cast<uint32_t>(std::lround(width * scale * pixels_x));
+    input.window_height = static_cast<uint32_t>(std::lround(height * scale * pixels_y));
     input.aspect = ViewportAspect::stretch;
     input.scaling = ViewportScaling::full;
     input.filter = ViewportFilter::sharp_bilinear;
@@ -127,10 +137,16 @@ bool stream_view_draw(StreamView* view, const TouchUi* ui, AppShell* shell, floa
     const ImGuiViewport* screen = ImGui::GetMainViewport();
     // The GPU work is recorded once prepared, as when the picture was drawn
     // here (stream_view_record), whether or not there's an image to show.
+    // Placed on whole framebuffer pixels, then back in ImGui's units.
+    float origin_x = std::round((screen->Pos.x + x * scale) * pixels_x);
+    float origin_y = std::round((screen->Pos.y + y * scale) * pixels_y);
     ShownImage image;
-    if (video_output_shown_image(&view->output, &view->texture, screen->Pos.x + x * scale, screen->Pos.y + y * scale,
-                                 &image))
+    if (video_output_shown_image(&view->output, &view->texture, origin_x, origin_y, &image))
     {
+        image.x /= pixels_x;
+        image.y /= pixels_y;
+        image.width /= pixels_x;
+        image.height /= pixels_y;
         game_view_draw_in_window(&image);
     }
     view->drawn = true;
