@@ -13,6 +13,11 @@
 // VideoOutput); GAMEPAD has no picture, so the same knobs are drawn over the
 // pad with plain rectangles (noise as scattered dots, the bar, its fill).
 // Either way the caption is drawn here.
+//
+// Also on entering a mode (Andrés, 2026-12-18: "cuando recien te conectas
+// tambien sale el connecting por unos segundos, puro eye candy"): piccolo's
+// CONNECTING (screen_effect_connecting_at, SCREEN_EFFECT_CONNECTING_MS) plays
+// once over the first picture or the pad.
 
 #include <cstdint>
 
@@ -24,6 +29,9 @@ struct TouchUi;
 struct HeldConnecting
 {
     bool     held = false;         // shown now (the session is silent)
+    bool     connected = false;    // in a mode with the connection ready, last frame
+    bool     intro = false;        // the entrance's CONNECTING playing
+    uint64_t intro_start_ms = 0;
     bool     releasing = false;    // the host answered: the bar goes
     uint64_t release_start_ms = 0;
     float    release_fill = 0.0f;  // the bar's fill when it was let go (its last held frame's)

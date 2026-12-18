@@ -27,8 +27,15 @@ void held_connecting_update(HeldConnecting* held, uint32_t silent_ms, bool conne
         *held = HeldConnecting{};
         return;
     }
+    if (!held->connected)
+    {
+        held->connected = true;
+        held->intro = true;
+        held->intro_start_ms = now_ms;
+    }
     if (silent_ms >= NET_SESSION_SILENT_MS)
     {
+        held->intro = false;   // the hold takes over
         held->held = true;
         held->releasing = false;
         uint64_t shown_ms = silent_ms - NET_SESSION_SILENT_MS;
@@ -49,12 +56,17 @@ void held_connecting_update(HeldConnecting* held, uint32_t silent_ms, bool conne
     {
         held->releasing = screen_effect_connecting_release_at(now_ms - held->release_start_ms, held->release_fill,
                                                               &held->params, &held->caption);
+        return;
+    }
+    if (held->intro)
+    {
+        held->intro = screen_effect_connecting_at(now_ms - held->intro_start_ms, &held->params, &held->caption);
     }
 }
 
 bool held_connecting_shown(const HeldConnecting* held)
 {
-    return held->held || held->releasing;
+    return held->held || held->releasing || held->intro;
 }
 
 // A small pseudo-random sequence for the dots (the same pattern for a seed).

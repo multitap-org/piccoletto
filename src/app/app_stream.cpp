@@ -187,6 +187,7 @@ void update_stream(App* app)
         const ScreenEffectParams* held = &app->stream.held.params;
         view->effect.noise = held->noise > view->effect.noise ? held->noise : view->effect.noise;
         view->effect.seed = held->seed;
+        view->effect.roll = held->roll;   // (the entrance's CONNECTING rolls the picture)
         view->effect.tracking_y = held->tracking_y;
         view->effect.tracking_height = held->tracking_height;
         view->effect.tracking_fill = held->tracking_fill;
