@@ -1417,6 +1417,16 @@ int main(int argc, char** argv)
               hosts->guest.beacon.empty(),
           "piccoletto web's hash, the default beacon");
     hosts_clear_guest(hosts);
+    // What the page's JOIN hands open_link: the address's '#' as it was (the
+    // join page's "Play in the browser"), in either case.
+    check(hosts_set_guest(hosts, "#join=7hqelxhbgx2e3.abcdefghijklmnopqrstuvwxyz") && hosts->guest.beacon.empty(),
+          "the page's JOIN: its '#join=room.token'");
+    hosts_clear_guest(hosts);
+    check(hosts_set_guest(hosts, "#JOIN=7HQELXHBGX2E3.ABCDEFGHIJKLMNOPQRSTUVWXYZ"), "... typed in capitals");
+    hosts_clear_guest(hosts);
+    check(!hosts_set_guest(hosts, "#join=7hqelxhbgx2e3.abcdefghijklmnopqrstuvwxy") &&
+              net_guest_link_looks_like("#join=7hqelxhbgx2e3.abcdefghijklmnopqrstuvwxy"),
+          "a token cut short isn't taken, but is a guest link (open_link says so)");
     Pump pump;
     pump.hosts = hosts;
     pump.access = access;

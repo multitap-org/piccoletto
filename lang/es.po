@@ -491,6 +491,14 @@ msgctxt "quick_show_touch_controls"
 msgid "SHOW TOUCH CONTROLS"
 msgstr "MOSTRAR CONTROLES TÁCTILES"
 
+msgctxt "quick_show_stats"
+msgid "SHOW STATS"
+msgstr "VER ESTADÍSTICAS"
+
+msgctxt "quick_hide_stats"
+msgid "HIDE STATS"
+msgstr "OCULTAR ESTADÍSTICAS"
+
 msgctxt "quick_rotate"
 msgid "ROTATE"
 msgstr "ROTAR"
@@ -538,6 +546,38 @@ msgstr "NINGÚN JUEGO CORRIENDO"
 msgctxt "stream_waiting_picture"
 msgid "WAITING FOR THE PICTURE…"
 msgstr "ESPERANDO LA IMAGEN…"
+
+msgctxt "stats_title"
+msgid "STATS"
+msgstr "ESTADÍSTICAS"
+
+msgctxt "stats_here"
+msgid "HERE %u FPS · DECODE %s MS · PING %u MS · LOST %u · DROPPED %u"
+msgstr "AQUÍ %u FPS · DECODIFICAR %s MS · PING %u MS · PERDIDOS %u · DESCARTADOS %u"
+
+msgctxt "stats_host"
+msgid "HOST GAME %s FPS · SENT %s · CODE %s MS · SKIPPED %u"
+msgstr "HOST JUEGO %s FPS · ENVIADOS %s · CODIFICAR %s MS · SALTADOS %u"
+
+msgctxt "stats_host_unknown"
+msgid "HOST: NO NUMBERS (AN OLDER PICCOLO)"
+msgstr "HOST: SIN DATOS (UN PICCOLO ANTERIOR)"
+
+msgctxt "stats_limit_unknown"
+msgid "WAITING FOR THE HOST'S NUMBERS…"
+msgstr "ESPERANDO LOS DATOS DEL HOST…"
+
+msgctxt "stats_limit_none"
+msgid "THE GAME ARRIVES AT FULL SPEED"
+msgstr "EL JUEGO LLEGA A VELOCIDAD COMPLETA"
+
+msgctxt "stats_limit_host"
+msgid "SLOW: THE HOST (ITS GAME RUNS BELOW SPEED)"
+msgstr "LENTO: EL HOST (SU JUEGO VA POR DEBAJO DE LA VELOCIDAD)"
+
+msgctxt "stats_limit_network"
+msgid "SLOW: THE NETWORK (FRAMES DON'T ARRIVE IN TIME)"
+msgstr "LENTO: LA RED (LOS CUADROS NO LLEGAN A TIEMPO)"
 
 msgctxt "pause_menu"
 msgid "MENU"
@@ -598,6 +638,14 @@ msgstr "FUERA DE LA SESIÓN"
 msgctxt "card_couldnt_join"
 msgid "COULDN'T JOIN"
 msgstr "NO SE PUDO UNIR"
+
+msgctxt "card_bad_link"
+msgid "THIS INVITE LINK DOESN'T WORK"
+msgstr "ESTE ENLACE DE INVITACIÓN NO FUNCIONA"
+
+msgctxt "card_bad_link_line"
+msgid "IT'S CUT SHORT OR MISTYPED. ASK THE HOST FOR A NEW ONE."
+msgstr "ESTÁ INCOMPLETO O MAL ESCRITO. PIDE UNO NUEVO AL HOST."
 
 msgctxt "card_joining"
 msgid "JOINING"

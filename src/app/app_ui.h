@@ -28,6 +28,7 @@ struct AppScreens
     std::vector<NetDevice> example_devices;   // --screen devices without a host
     TouchPad       touch_pad;         // the pad's layouts, EDIT LAYOUT and touch_layouts.cfg (touch_pad.h)
     uint64_t       guest_ready_at = 0;   // a guest's REMOTE PLAY: when what it may do was last shown
+    bool           bad_link = false;     // a guest link that doesn't check out: its card until OK (open_link)
     uint32_t       guest_shown_what = 0xffffffffu;
     // GO HEADLESS's card (Andrés, 2026-12-16, Q9): once a stream, to the
     // owner (a paired host), a few seconds; HOLD START takes the game.

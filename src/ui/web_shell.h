@@ -48,6 +48,7 @@ enum class WebCommand : int32_t
     set_theme = 20,       // a: the theme (RetroUiTheme's order, the state's settings.themes)
     first_start_done = 21,   // the page's first start card's START (the name and theme were sent before it)
     set_stats = 22,       // a: 1 shows REMOTE PLAY's STATS (both sides' numbers), 0 hides them
+    bad_link_ok = 23,     // the card of a guest link that doesn't check out: OK
 };
 
 // The page pad's own button past the RetroPad's 16 (frontends-common's web/multitap-pad.js: QUICK;

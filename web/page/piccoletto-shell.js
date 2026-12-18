@@ -14,7 +14,7 @@ const PICCOLETTO_CMD = {
   go: 0, select: 1, menu: 2, pair_enter: 3, pair_cancel: 4, pair_done: 5, forget: 6, measure: 7,
   set_name: 8, set_shader: 9, set_pacing: 10, set_vibrate: 11, headless: 12, pause: 13, devices: 14,
   move_device: 15, shader_answer: 16, open_link: 17, pair_lan: 18, pair_mode: 19, set_theme: 20, first_start_done: 21,
-  set_stats: 22,
+  set_stats: 22, bad_link_ok: 23,
 };
 const PICCOLETTO_SCREEN = { home: 0, pair: 1, gamepad: 2, remote_play: 3, settings: 4, debug: 5, first_start: 6 };
 // The themes' names in the page's sentence case, by the app's keys (retroui's
@@ -291,7 +291,12 @@ function piccoletto_render_cover(s) {
     return;
   }
   let html = '';
-  if (piccoletto_shell.join_link !== '' && s.screen !== 'remote_play') {
+  if (s.settings.bad_link) {
+    // A guest link that doesn't check out: said, never HOME in silence.
+    html = '<div class="card"><span class="kicker">Invite link</span><h2>This invite link doesn\'t work</h2>' +
+           '<small>It\'s cut short or mistyped. Ask the host for a new one.</small>' +
+           '<div class="row"><button class="btn primary wide" data-act="bad_link_ok">OK</button></div></div>';
+  } else if (piccoletto_shell.join_link !== '' && s.screen !== 'remote_play') {
     html = piccoletto_join_card(s);
   } else if (s.settings.first_start && !piccoletto_shell.first_start_later && (s.screen === 'home' || s.screen === 'first_start')) {
     html = piccoletto_first_start_card(s);
@@ -809,6 +814,7 @@ function piccoletto_act(name) {
     case 'share': navigator.share({ text: piccoletto_code_message() }).catch(function () {}); break;
     case 'vibrate': piccoletto_cmd(PICCOLETTO_CMD.set_vibrate, s.settings.vibrate ? 0 : 1); break;
     case 'stats': piccoletto_cmd(PICCOLETTO_CMD.set_stats, s.settings.stream_stats ? 0 : 1); break;
+    case 'bad_link_ok': piccoletto_cmd(PICCOLETTO_CMD.bad_link_ok); break;
     case 'name': piccoletto_send_name('name-field'); break;
     case 'keep': piccoletto_cmd(PICCOLETTO_CMD.shader_answer, 1); break;
     case 'revert': piccoletto_cmd(PICCOLETTO_CMD.shader_answer, 0); break;

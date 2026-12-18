@@ -437,6 +437,7 @@ struct ScreenTaps
     SettingsChange    settings;                          // SETTINGS, the quick menu: what was set
     int32_t           debug_pick = -1;                   // DEBUG: the preview tapped
     bool              files_ok = false;                  // SETTINGS COULD NOT BE READ: OK
+    bool              bad_link_ok = false;               // THIS INVITE LINK DOESN'T WORK: OK
     bool              card_ok = false;                   // REMOTE PLAY's card: OK (a guest that couldn't join)
     bool              first_start = false;               // FIRST START: START
 };
@@ -459,6 +460,10 @@ static void apply_taps(App* app, const ScreenTaps* taps)
     {
         debug_preview_open(app, taps->debug_pick);
         return;
+    }
+    if (taps->bad_link_ok)
+    {
+        app->screens.bad_link = false;
     }
     if (taps->files_ok)
     {
@@ -615,6 +620,17 @@ void draw_screen(App* app)
         WatchCard card = watch_card_state(app);
         taps.card_ok = card.shown && draw_watch_card(app, &card);
         draw_headless_card(app, SDL_GetTicks());
+    }
+    // A guest link that doesn't check out (open_link), over any screen until OK.
+    if (app->screens.bad_link && !taps.card_ok)
+    {
+        WatchCard card;
+        card.shown = true;
+        card.title = piccoletto_text(&app->strings, Str::card_bad_link);
+        card.line = piccoletto_text(&app->strings, Str::card_bad_link_line);
+        card.failed = true;
+        card.ok_id = "##bad_link_ok";
+        taps.bad_link_ok = draw_watch_card(app, &card);
     }
     // A settings file that could not be read, over any screen until OK.
     if (app->files.error_open && !taps.card_ok)

@@ -216,6 +216,9 @@ void run_web_commands(App* app)
             app->settings.vibrate = command.a != 0;
             save_settings(app);
             break;
+        case WebCommand::bad_link_ok:
+            app->screens.bad_link = false;
+            break;
         case WebCommand::set_stats:
             app->settings.stream_stats = command.a != 0;
             save_settings(app);
@@ -412,6 +415,7 @@ void publish_web_state(App* app)
     web_shell_string(web, "name", settings->phone_name);
     web_shell_int(web, "name_max", static_cast<int64_t>(NET_DEVICE_NAME_TYPED_MAX));   // characters, as the app's fields
     web_shell_bool(web, "first_start", app->screens.first_start_pending);   // the page's first start card
+    web_shell_bool(web, "bad_link", app->screens.bad_link);   // a guest link that doesn't check out: its card until OK
     web_shell_int(web, "theme", static_cast<int32_t>(settings->theme));
     // The themes by key, in RetroUiTheme's order (the page names them in its
     // own sentence case and sorts them, "(HD)" after an HD one's).

@@ -439,9 +439,20 @@ void open_link(App* app, const char* link)
         go_to(app, Screen::remote_play);
         return;
     }
+    if (net_guest_link_looks_like(link))
+    {
+        // A guest link whose room doesn't match its token, or cut short:
+        // said, never dropped in silence (Andrés, 2026-12-17: JOIN left
+        // the page on HOME with nothing said).
+        SDL_Log("Network: a guest link that doesn't check out (cut short, mistyped, or its room doesn't match its "
+                "token): not joined");
+        app->screens.bad_link = true;
+        return;
+    }
     std::string beacon;
     if (!hosts_link_beacon(link, &beacon))
     {
+        SDL_Log("Network: a link that is neither a guest link nor a pairing link: ignored");
         return;
     }
     if (app->screen != Screen::pair)
