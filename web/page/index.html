@@ -177,41 +177,14 @@
   #overlay .box { max-width: 36em; }
   #overlay progress { width: 16em; height: 6px; margin-top: 12px; accent-color: var(--accent); }
 
-  /* The touch pad (frontends-common's multitap-pad.js; the look of piccolo's core.html). */
-  .pad { display: none; }
-  body.has-pad #main { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr);
-                       grid-template-areas: "padl stage padr"; }
-  body.has-pad #stage { grid-area: stage; }
-  body.has-pad #pad-left { grid-area: padl; }
-  body.has-pad #pad-right { grid-area: padr; }
-  body.has-pad #pad-meta, .pad-button.meta.upright { display: none; }
-  body.has-pad .pad { display: flex; flex-direction: column; align-items: center; justify-content: space-around; gap: 3vmin;
-                      padding: 3vmin; background: var(--band); touch-action: none; user-select: none; -webkit-user-select: none;
-                      -webkit-touch-callout: none; --unit: min(15vh, 9vw, 72px); }
+  /* The touch pad (multitap-pad.css), here: its color, and GAMEPAD's card on
+     all the room above it. */
+  body.has-pad .pad { background: var(--band); }
+  .pad-button { box-shadow: 3px 3px 0 var(--shadow); }
+  .pad-button.held { box-shadow: 1px 1px 0 var(--shadow); }
   @media (orientation: portrait) {
-    /* Like a Game Boy: the picture on top, the pad way down where the thumbs
-       are (Andrés), the room between left empty. */
-    body.has-pad #main { grid-template-columns: 1fr 1fr; grid-template-rows: auto minmax(0, 1fr) auto auto;
-                         grid-template-areas: "stage stage" "gap gap" "padl padr" "padm padm"; }
-    body.has-pad #stage { aspect-ratio: var(--picture-aspect, 4 / 3); max-height: 62vh; }
     body.has-pad.mode-gamepad #stage { aspect-ratio: auto; max-height: none; grid-row: 1 / 3; }
-    body.has-pad .pad { --unit: min(13vw, 72px); padding: 3vw 3vw 2vw; border-top: 0; justify-content: flex-end; }
-    body.has-pad #pad-meta { display: flex; grid-area: padm; flex-direction: row; justify-content: center; gap: 5vw; padding: 2vw 3vw 7vw; }
-    body.has-pad .pad-button.meta.sideways { display: none; }
-    body.has-pad .pad-button.meta.upright { display: flex; }
   }
-  .pad-button { display: flex; align-items: center; justify-content: center; background: var(--bg); color: var(--text);
-                border: 2px solid var(--edge); box-shadow: 3px 3px 0 var(--shadow); font-weight: 700; letter-spacing: 0.06em; }
-  .pad-button.held { background: var(--accent); color: var(--on-accent); border-color: var(--accent); box-shadow: 1px 1px 0 var(--shadow); }
-  .pad-button.round { width: var(--unit); height: var(--unit); border-radius: 50%; font-size: calc(var(--unit) * 0.38); }
-  .pad-button.shoulder { width: calc(var(--unit) * 2.4); height: calc(var(--unit) * 0.7); border-radius: 10px 10px 4px 4px; font-size: calc(var(--unit) * 0.3); }
-  .pad-button.meta { width: calc(var(--unit) * 1.6); height: calc(var(--unit) * 0.5); border-radius: 999px; font-size: 10px; }
-  .face { position: relative; width: calc(var(--unit) * 2.6); height: calc(var(--unit) * 2.6); }
-  .face .pad-button { position: absolute; }
-  .face.four .x { left: calc(var(--unit) * 0.8); top: 0; }
-  .face.four .y { left: 0; top: calc(var(--unit) * 0.8); }
-  .face.four .a { right: 0; top: calc(var(--unit) * 0.8); }
-  .face.four .b { left: calc(var(--unit) * 0.8); bottom: 0; }
 
   /* A phone's strip has room for the short name only. */
   @media (max-width: 640px) {
@@ -258,7 +231,7 @@
 <script>
   piccoletto_shell_start();
   multitap_pad_start({ root: '#main', kind: 'snes', state: 'piccoletto_web_pad', show: null, toggle: ['ms-pad', 'ms-game-pad'],
-                       storage_key: 'piccoletto-pad-shown', menu_button: false, quick_button: false, mobile_default: true, on_shown: null,
+                       storage_key: 'piccoletto-pad-shown', mobile_default: true, on_shown: null,
                        observe: ['main', 'pad-left', 'pad-right', 'pad-meta'] });
   piccoletto_page_start();
 </script>

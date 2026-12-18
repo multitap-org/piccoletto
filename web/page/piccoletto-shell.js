@@ -278,7 +278,6 @@ function piccoletto_render() {
   piccoletto_render_cover(s);
   piccoletto_render_picture(s);
   piccoletto_render_hud(s);
-  multitap_sidebar_show_game_icons(modes);
   piccoletto_render_stats(s);
   piccoletto_render_pane(s);
   piccoletto_render_menu(s);
