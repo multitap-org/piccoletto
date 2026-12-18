@@ -213,13 +213,12 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
         y = label(ui, x, y, piccoletto_text(strings, OPACITY_LABELS[i]));
         char percent[16];
         std::snprintf(percent, sizeof(percent), "%d%%", static_cast<int>(*current[i]));
-        const char* opacity_steps[3] = {"-", percent, "+"};
         char id[24];
         std::snprintf(id, sizeof(id), "##opacity%d", static_cast<int>(i));
-        int32_t opacity = touch_ui_choices(ui, id, opacity_steps, 3, 1, x, y, column, CONTROL);
-        if (opacity == 0 || opacity == 2)
+        int32_t opacity = touch_ui_stepper(ui, id, percent, x, y, column, CONTROL);
+        if (opacity != 0)
         {
-            int32_t value = *current[i] + (opacity == 0 ? -PAD_OPACITY_STEP : PAD_OPACITY_STEP);
+            int32_t value = *current[i] + opacity * PAD_OPACITY_STEP;
             *next[i] = value < 0 ? 0 : (value > 100 ? 100 : value);
             change->next.pad_look_set = true;   // from now on these win for every theme
             change->changed = true;
@@ -238,14 +237,14 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
     }
     y += CONTROL + ROW_GAP;
 
-    // Lightest first; - / + step through them.
+    // Lightest first; ◀ / ▶ step through them (a list: arrows, Andrés 2026-12-18).
     y = label(ui, x, y, piccoletto_text(strings, Str::settings_shader));
-    const char* shader_steps[3] = {"-", piccoletto_shader_label(strings, settings->shader_gl, settings->shader), "+"};
-    int32_t shader = touch_ui_choices(ui, "##shader", shader_steps, 3, 1, x, y, column, CONTROL);
-    if (shader == 0 || shader == 2)
+    int32_t shader = touch_ui_stepper(ui, "##shader", piccoletto_shader_label(strings, settings->shader_gl, settings->shader), x,
+                                      y, column, CONTROL, TouchStep::list);
+    if (shader != 0)
     {
         int32_t count = shader_preset_count(settings->shader_gl);
-        change->next.shader = (settings->shader + (shader == 0 ? count - 1 : 1)) % count;
+        change->next.shader = (settings->shader + count + shader) % count;
         change->changed = true;
     }
     y += CONTROL + ROW_GAP;
@@ -282,7 +281,7 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
     y = label(ui, x, y, piccoletto_text(strings, Str::settings_about));
     char about[96];
     std::snprintf(about, sizeof(about), piccoletto_text(strings, Str::settings_version), version);
-    touch_ui_text(ui, x + 2.0f, y, about, palette->text, TouchText::normal);
+    touch_ui_text_fit(ui, x + 2.0f, y, column - 2.0f, about, palette->text, TouchText::normal);   // a long build name: cut with "…"
     y += LABEL_HEIGHT;
     touch_ui_text(ui, x + 2.0f, y, piccoletto_text(strings, Str::settings_about_line), palette->text_disabled, TouchText::normal);
     y += LABEL_HEIGHT + GAP;

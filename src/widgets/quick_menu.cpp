@@ -137,13 +137,13 @@ NavRequest quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const Localizatio
         y += ROW + ROW_GAP;
     }
 
-    // REMOTE PLAY's picture: the shader (- / + step through the presets) and the pacing.
+    // REMOTE PLAY's picture: the shader (◀ / ▶ step through the presets) and the pacing.
     if (in_remote_play)
     {
         y += SECTION_GAP - ROW_GAP;
         y = label(list, x, y, piccoletto_text(strings, Str::quick_shader));
         const char* shader = piccoletto_shader_label(strings, settings->shader_gl, settings->shader);
-        int32_t step = touch_ui_stepper(list, "##quick_shader", shader, x, y, inner, ROW);
+        int32_t step = touch_ui_stepper(list, "##quick_shader", shader, x, y, inner, ROW, TouchStep::list);
         if (step != 0)
         {
             int32_t count = shader_preset_count(settings->shader_gl);
