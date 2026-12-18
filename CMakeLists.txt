@@ -320,6 +320,9 @@ if(EMSCRIPTEN)
         -sWASMFS -sPTHREAD_POOL_SIZE=5   # 5: the paired links' thread too
         "--embed-file=${CMAKE_CURRENT_SOURCE_DIR}/deps/piccolo-shaders-legacy@/shaders/gl"
         "--exclude-file=${CMAKE_CURRENT_SOURCE_DIR}/deps/piccolo-shaders-legacy/.git"
+        # COLOR PROFILE's pass 0 and the final scales on OpenGL ES
+        # (frontends-common's shaders/picture/gl), where main.cpp looks.
+        "--embed-file=${FRONTENDS_COMMON_PICTURE_SHADERS}/gl@/shaders/picture/gl"
         # The translations (lang/<code>.po, a few KB), where piccoletto_text.cpp
         # looks next to the program.
         "--embed-file=${CMAKE_CURRENT_SOURCE_DIR}/lang@/lang"
@@ -350,8 +353,10 @@ endif()
 # REMOTE PLAY's shaders next to the program, where shader_presets.h looks:
 # piccolo's curated slang presets (deps/piccolo-shaders, each file under its
 # own license) in shaders/presets, the OpenGL ES ones
-# (deps/piccolo-shaders-legacy) in shaders/gl. (Android: build-apk.sh puts
-# them in the APK; the browser embeds shaders/gl, above.)
+# (deps/piccolo-shaders-legacy) in shaders/gl, and COLOR PROFILE's pass 0
+# with the final scales (frontends-common's, as piccolo's) in shaders/picture.
+# (Android: build-apk.sh puts them in the APK; the browser embeds shaders/gl
+# and shaders/picture/gl, above.)
 if(NOT ANDROID AND NOT EMSCRIPTEN)
     # hosts-common's copy_presets.cmake (MULTITAP_COPY_PRESETS_SCRIPT, the
     # same as piccolo's): the folders without the submodules' .git file.
@@ -363,6 +368,8 @@ if(NOT ANDROID AND NOT EMSCRIPTEN)
                 -DDESTINATION=$<TARGET_FILE_DIR:piccoletto>/shaders/presets -P "${PICCOLETTO_COPY_PRESETS}"
         COMMAND ${CMAKE_COMMAND} -DSOURCE=${PICCOLETTO_GL_PRESETS}
                 -DDESTINATION=$<TARGET_FILE_DIR:piccoletto>/shaders/gl -P "${PICCOLETTO_COPY_PRESETS}"
+        COMMAND ${CMAKE_COMMAND} -E copy_directory "${FRONTENDS_COMMON_PICTURE_SHADERS}"
+                "$<TARGET_FILE_DIR:piccoletto>/shaders/picture"
         COMMENT "Copying the shader presets next to piccoletto"
         VERBATIM)
     if(_piccoletto_install)
@@ -371,6 +378,8 @@ if(NOT ANDROID AND NOT EMSCRIPTEN)
                     -DDESTINATION=${_piccoletto_install}/shaders/presets -P "${PICCOLETTO_COPY_PRESETS}"
             COMMAND ${CMAKE_COMMAND} -DSOURCE=${PICCOLETTO_GL_PRESETS}
                     -DDESTINATION=${_piccoletto_install}/shaders/gl -P "${PICCOLETTO_COPY_PRESETS}"
+            COMMAND ${CMAKE_COMMAND} -E copy_directory "${FRONTENDS_COMMON_PICTURE_SHADERS}"
+                    "${_piccoletto_install}/shaders/picture"
             DEPENDS piccoletto
             COMMENT "Copying the shader presets to ${_piccoletto_install}/shaders"
             VERBATIM)

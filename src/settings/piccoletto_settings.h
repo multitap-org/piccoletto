@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "picture_settings.h"   // SCALING, FILTER, COLOR PROFILE: piccolo's, from frontends-common
 #include "retro_ui.h"
 
 struct SettingsFile;
@@ -58,6 +59,14 @@ struct PiccolettoSettings
     StreamPacing  pacing          = StreamPacing::balanced;   // REMOTE PLAY's latency against smoothness
     bool          stream_stats    = false;                    // REMOTE PLAY's STATS panel (both sides' numbers)
     char          beacon[BEACON_NAME_SIZE] = "";               // BEACON SERVER: "" = the default (piccolo's net_beacon)
+    // REMOTE PLAY's picture: piccolo's SCALING, INTEGER (AUTO): MAX OFFSCREEN,
+    // FILTER and COLOR PROFILE (indices into frontends-common's
+    // picture_settings.h lists; the percent on its 0.5 steps). The filter
+    // only counts without a shader preset (a preset replaces it).
+    uint32_t      scaling         = PICTURE_SCALING_DEFAULT;
+    double        max_offscreen   = PICTURE_MAX_OFFSCREEN_DEFAULT;
+    uint32_t      filter          = PICTURE_FILTER_DEFAULT;
+    uint32_t      color_profile   = PICTURE_COLOR_PROFILE_NONE;
     int32_t       shader          = 0;                        // REMOTE PLAY's shader (shader_presets.h; 0 = none)
     bool          shader_gl       = false;                    // `shader` is in the OpenGL ES list (set before loading
                                                               // from the GPU path; not saved)

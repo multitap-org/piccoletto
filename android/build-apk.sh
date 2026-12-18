@@ -169,6 +169,9 @@ pack_shaders() {   # <source folder> <folder under shaders/>
     (cd "$1" && find . -type f ! -path './.git*' | sed 's|^\./||' | sort | tar cf - -T -) | (cd "$apk_dir/assets/shaders/$2" && tar xf -)
 }
 pack_shaders "$root/deps/piccolo-shaders-legacy" gl
+# COLOR PROFILE's pass 0 and the final scales (frontends-common's, as
+# piccolo's) in shaders/picture: .slangp there, .glpreset in its gl/.
+pack_shaders "$root/deps/common/frontends-common/shaders/picture" picture
 if [ "$legacy" = 0 ]; then
     pack_shaders "$root/deps/piccolo-shaders" presets
 fi

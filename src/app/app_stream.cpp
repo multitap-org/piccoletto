@@ -162,7 +162,12 @@ void update_stream(App* app)
         return;
     }
     StreamView* view = &app->stream.view;
-    // The shader preset: loaded only when the choice changes (it waits for the GPU).
+    // The shader stages: loaded only when the choice changes (it waits for the
+    // GPU): the preset, and pass 0 for a COLOR PROFILE with the final scale
+    // for the FILTER when there's no preset.
+    bool stages_changed = app->settings.shader != app->shaders.applied ||
+                          app->settings.color_profile != app->shaders.profile_applied ||
+                          app->settings.filter != app->shaders.filter_applied;
     if (app->settings.shader != app->shaders.applied)
     {
         // A change (not the first load): measure the new preset; NONE needs no check.
@@ -182,8 +187,16 @@ void update_stream(App* app)
         app->shaders.applied = app->settings.shader;
         const ShaderPreset* preset = shader_preset(app->settings.shader_gl, app->settings.shader);
         app->shaders.path = preset->key[0] != '\0' ? app->shaders.presets_folder + "/" + preset->key : std::string();
-        stream_view_set_shader(view, &app->shaders.library, &app->shell, app->shaders.path.c_str());
     }
+    if (stages_changed)
+    {
+        app->shaders.profile_applied = app->settings.color_profile;
+        app->shaders.filter_applied = app->settings.filter;
+        stream_view_set_shader(view, &app->shaders.library, &app->shell, app->shaders.path.c_str(), app->settings.color_profile,
+                               picture_filter(app->settings.filter), app->shaders.picture_folder.c_str());
+    }
+    stream_view_set_picture(view, picture_scaling(app->settings.scaling), app->settings.max_offscreen,
+                            picture_filter(app->settings.filter));
     stream_view_update(view, &app->hosts, &app->shell);
     // Another console on the host (a PORT MANAGER move): TUNING.
     uint64_t now_ms = SDL_GetTicks();

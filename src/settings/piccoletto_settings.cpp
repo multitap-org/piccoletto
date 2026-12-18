@@ -237,6 +237,16 @@ void piccoletto_settings_load(PiccolettoSettings* settings, const SettingsFile* 
     // One key per GPU path: a device that changes path keeps the other's choice.
     const char* shader = settings_file_get(file, "", shader_key(settings->shader_gl));
     settings->shader = shader != nullptr ? shader_preset_find(settings->shader_gl, shader) : 0;
+    // The picture: piccolo's values (frontends-common's picture_settings.h).
+    settings->scaling = picture_key_index(PICTURE_SCALING_KEYS, PICTURE_SCALING_COUNT,
+                                          settings_file_get(file, "", "remote_play_scaling"), PICTURE_SCALING_DEFAULT);
+    const char* offscreen = settings_file_get(file, "", "remote_play_max_offscreen");
+    settings->max_offscreen = offscreen != nullptr ? picture_max_offscreen_step(std::strtod(offscreen, nullptr), 0)
+                                                   : PICTURE_MAX_OFFSCREEN_DEFAULT;
+    settings->filter = picture_key_index(PICTURE_FILTER_KEYS, PICTURE_FILTER_COUNT, settings_file_get(file, "", "remote_play_filter"),
+                                         PICTURE_FILTER_DEFAULT);
+    settings->color_profile = picture_key_index(PICTURE_COLOR_PROFILE_KEYS, PICTURE_COLOR_PROFILE_COUNT,
+                                                settings_file_get(file, "", "remote_play_color_profile"), PICTURE_COLOR_PROFILE_NONE);
 }
 
 void piccoletto_settings_save(const PiccolettoSettings* settings, SettingsFile* file)
@@ -264,6 +274,14 @@ void piccoletto_settings_save(const PiccolettoSettings* settings, SettingsFile* 
     settings_file_set(file, "", "remote_play_pacing", PACING_KEYS[static_cast<int32_t>(settings->pacing)]);
     settings_file_set(file, "", "remote_play_stats", settings->stream_stats ? "true" : "false");
     settings_file_set(file, "", shader_key(settings->shader_gl), shader_preset(settings->shader_gl, settings->shader)->key);
+    settings_file_set(file, "", "remote_play_scaling", PICTURE_SCALING_KEYS[settings->scaling < PICTURE_SCALING_COUNT ? settings->scaling : 0]);
+    char offscreen[16];
+    std::snprintf(offscreen, sizeof(offscreen), "%g", settings->max_offscreen);
+    settings_file_set(file, "", "remote_play_max_offscreen", offscreen);
+    settings_file_set(file, "", "remote_play_filter",
+                      PICTURE_FILTER_KEYS[settings->filter < PICTURE_FILTER_COUNT ? settings->filter : PICTURE_FILTER_DEFAULT]);
+    settings_file_set(file, "", "remote_play_color_profile",
+                      PICTURE_COLOR_PROFILE_KEYS[settings->color_profile < PICTURE_COLOR_PROFILE_COUNT ? settings->color_profile : 0]);
 }
 
 StreamPacingPlan stream_pacing_plan(StreamPacing pacing, uint32_t usual_in_flight)

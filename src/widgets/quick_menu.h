@@ -3,7 +3,8 @@
 // The quick menu over GAMEPAD and REMOTE PLAY (Andrés, 2026-11-20; the
 // mockup: https://claude.ai/artifact/53qEApFSH3rxkxRHUyHjJo): a sidebar that
 // slides in from the right. It replaces the pads' title bar and the old ☰
-// sheet: the host, switch to the other mode, REMOTE PLAY's SHADER and PACING,
+// sheet: the host, switch to the other mode, REMOTE PLAY's SHADER, SCALING
+// (MAX OFFSCREEN with INTEGER (AUTO)), FILTER, COLOR PROFILE and PACING,
 // PAUSE / RESUME (the host's PAUSE, REMOTE PLAY granted), EDIT LAYOUT, DEVICES
 // (SETTINGS granted), SHOW / HIDE TOUCH CONTROLS (a real gamepad in REMOTE PLAY),
 // SHOW / HIDE STATS (REMOTE PLAY, stream_stats.h), ROTATE, LEAVE. It is retroui's touch_sidebar with piccolo's look (its ☰
@@ -32,7 +33,7 @@ struct QuickMenu
     TouchSidebar sidebar = {.share_portrait = 0.9f, .share_landscape = 0.5f};
     TouchDrag drag = {};
     float scroll = 0.0f;               // the list's, retro pixels
-    bool  settings_changed = false;    // SHADER or PACING changed: save them when it closes
+    bool  settings_changed = false;    // SHADER, the picture or PACING changed: save them when it closes
 };
 
 // GO HEADLESS's item (REMOTE PLAY while streaming).

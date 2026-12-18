@@ -70,7 +70,23 @@ void stream_view_update(StreamView* view, Hosts* hosts, AppShell* shell)
     }
 }
 
-void stream_view_set_shader(StreamView* view, const ShaderLibrary* library, AppShell* shell, const char* preset_path)
+// Stage `stage` holds `path` ("" = empty): loaded only when it differs (waits
+// for the GPU). False when it failed (logged by VideoOutput; the stage is empty).
+static bool hold_stage(StreamView* view, const ShaderLibrary* library, AppShell* shell, uint32_t stage, const char* path)
+{
+    if (video_output_stage_preset(&view->output, stage) == path)
+    {
+        return true;
+    }
+    if (stage == 0)
+    {
+        view->profile_applied = PICTURE_COLOR_PROFILE_COUNT;   // a new pass 0 starts at its defaults
+    }
+    return video_output_load_stage(&view->output, library, shell, stage, path);
+}
+
+void stream_view_set_shader(StreamView* view, const ShaderLibrary* library, AppShell* shell, const char* preset_path,
+                            uint32_t color_profile, ViewportFilter filter, const char* picture_folder)
 {
     view->library = library;
     // Vulkan needs librashader; OpenGL ES runs its presets itself (the legacy
@@ -79,19 +95,59 @@ void stream_view_set_shader(StreamView* view, const ShaderLibrary* library, AppS
     {
         return;
     }
+    bool gl = shell->api == GpuApi::gl;
     if (preset_path[0] == '\0')
     {
-        // Also forgets a preset that failed, so choosing it again retries it.
-        // An empty stage costs nothing to clear (no GPU wait).
-        video_output_load_stage(&view->output, library, shell, 1, "");
+        view->failed_preset.clear();   // choosing it again retries it
+    }
+    // Pass 0 only for a color profile: without one the picture is drawn as
+    // before (plain, or the preset alone), at no cost.
+    bool pass0 = color_profile != PICTURE_COLOR_PROFILE_NONE && color_profile < PICTURE_COLOR_PROFILE_COUNT &&
+                 picture_folder[0] != '\0';
+    std::string folder = picture_folder;
+    std::string pass0_path = pass0 ? folder + "/" + picture_pass0_preset(gl) : std::string();
+    if (!hold_stage(view, library, shell, 0, pass0_path.c_str()))
+    {
+        pass0 = false;   // (logged) the picture goes on without it
+    }
+    // Stage 1: the preset, unless it failed; with pass 0 and no preset, the
+    // final scale (pass 0 alone leaves the picture at the stream's size).
+    std::string scale = pass0 ? folder + "/" + picture_scale_preset(filter, gl) : std::string();
+    bool use_preset = preset_path[0] != '\0' && view->failed_preset != preset_path;
+    if (use_preset && !hold_stage(view, library, shell, 1, preset_path))
+    {
+        view->failed_preset = preset_path;
+        use_preset = false;
+    }
+    if (!use_preset)
+    {
+        hold_stage(view, library, shell, 1, scale.c_str());
+    }
+
+    // Pass 0's numbers: the profile's, the other controls at rest (OpenGL ES
+    // has no defaults). Only after a load or a change of profile.
+    if (!video_output_stage_loaded(&view->output, 0) || view->profile_applied == color_profile)
+    {
         return;
     }
-    if (video_output_stage_preset(&view->output, 1) == preset_path ||
-        video_output_stage_failed_preset(&view->output, 1) == preset_path)
+    for (uint32_t i = 0; i < PICTURE_PASS0_CONTROL_COUNT; i++)
     {
-        return;   // loaded, or it failed already (logged): not every frame
+        video_output_set_param(&view->output, library, shell, 0, PICTURE_PASS0_CONTROLS[i].param, PICTURE_PASS0_CONTROLS[i].neutral);
     }
-    video_output_load_stage(&view->output, library, shell, 1, preset_path);
+    float values[PICTURE_PROFILE_PARAM_COUNT] = {};
+    picture_color_profile_params(color_profile, 1.0f, values);
+    for (uint32_t i = 0; i < PICTURE_PROFILE_PARAM_COUNT; i++)
+    {
+        video_output_set_param(&view->output, library, shell, 0, PICTURE_PROFILE_PARAM_NAMES[i], values[i]);
+    }
+    view->profile_applied = color_profile;
+}
+
+void stream_view_set_picture(StreamView* view, ViewportScaling scaling, double max_offscreen, ViewportFilter filter)
+{
+    view->scaling = scaling;
+    view->max_offscreen = max_offscreen;
+    view->filter = filter;
 }
 
 bool stream_view_draw(StreamView* view, const TouchUi* ui, AppShell* shell, float x, float y, float width, float height)
@@ -113,7 +169,9 @@ bool stream_view_draw(StreamView* view, const TouchUi* ui, AppShell* shell, floa
     const ImGuiIO& io = ImGui::GetIO();
     float pixels_x = io.DisplayFramebufferScale.x > 0.0f ? io.DisplayFramebufferScale.x : 1.0f;
     float pixels_y = io.DisplayFramebufferScale.y > 0.0f ? io.DisplayFramebufferScale.y : 1.0f;
-    // The rectangle already has the stream's aspect: fill it.
+    // The rectangle already has the stream's aspect: SCALING decides how much
+    // of it the picture takes (FULL fills it; the integer sizes may leave a
+    // border or, INTEGER (OVER) / (AUTO), go past it, clipped below).
     ViewportInput input;
     input.frame_width = view->texture.content_width;
     input.frame_height = view->texture.content_height;
@@ -121,8 +179,9 @@ bool stream_view_draw(StreamView* view, const TouchUi* ui, AppShell* shell, floa
     input.window_width = static_cast<uint32_t>(std::lround(width * scale * pixels_x));
     input.window_height = static_cast<uint32_t>(std::lround(height * scale * pixels_y));
     input.aspect = ViewportAspect::stretch;
-    input.scaling = ViewportScaling::full;
-    input.filter = ViewportFilter::sharp_bilinear;
+    input.scaling = view->scaling;
+    input.max_offscreen_percent = view->max_offscreen;
+    input.filter = view->filter;
     ViewportResult viewport;
     if (!viewport_compute(&input, &viewport))
     {
@@ -147,7 +206,13 @@ bool stream_view_draw(StreamView* view, const TouchUi* ui, AppShell* shell, floa
         image.y /= pixels_y;
         image.width /= pixels_x;
         image.height /= pixels_y;
+        // Kept inside the rectangle (a picture bigger than it, INTEGER (OVER),
+        // would cover the pad or the status line).
+        ImDrawList* draw = ImGui::GetWindowDrawList();
+        draw->PushClipRect(ImVec2(screen->Pos.x + x * scale, screen->Pos.y + y * scale),
+                           ImVec2(screen->Pos.x + (x + width) * scale, screen->Pos.y + (y + height) * scale), true);
         game_view_draw_in_window(&image);
+        draw->PopClipRect();
     }
     view->drawn = true;
     return true;

@@ -1,6 +1,6 @@
 // piccoletto's settings rules that need no GUI: a phone's name cut between
 // UTF-8 characters, the default name a phone starts with, the old keys read
-// once, FIRST START's once-only rule, HD FONT, the pacing's plan.
+// once, FIRST START's once-only rule, HD FONT, the picture's keys, the pacing's plan.
 //
 //   piccoletto_settings_test
 
@@ -185,6 +185,36 @@ int main()
         PiccolettoSettings off;
         piccoletto_settings_load(&off, &saved);
         check(off.hd_font_set && !off.hd_font, "hd font: OFF by hand kept");
+    }
+
+    // REMOTE PLAY's picture: piccolo's defaults without the keys, and its
+    // values (frontends-common's picture_settings.h) saved and read back.
+    {
+        SettingsFile file;
+        PiccolettoSettings picture;
+        piccoletto_settings_load(&picture, &file);
+        check(picture.scaling == PICTURE_SCALING_DEFAULT && picture.max_offscreen == PICTURE_MAX_OFFSCREEN_DEFAULT &&
+                  picture.filter == PICTURE_FILTER_DEFAULT && picture.color_profile == PICTURE_COLOR_PROFILE_NONE,
+              "picture: piccolo's defaults (FULL, 5%, SHARP BILINEAR, NONE)");
+        picture.scaling = 3;
+        picture.max_offscreen = 12.5;
+        picture.filter = 0;
+        picture.color_profile = 1;
+        piccoletto_settings_save(&picture, &file);
+        const char* scaling = settings_file_get(&file, "", "remote_play_scaling");
+        const char* profile = settings_file_get(&file, "", "remote_play_color_profile");
+        check(scaling != nullptr && std::strcmp(scaling, "auto") == 0 && profile != nullptr && std::strcmp(profile, "gba") == 0,
+              "picture: saved with piccolo's values");
+        PiccolettoSettings back;
+        piccoletto_settings_load(&back, &file);
+        check(back.scaling == 3 && back.max_offscreen == 12.5 && back.filter == 0 && back.color_profile == 1, "picture: read back");
+        settings_file_set(&file, "", "remote_play_scaling", "sideways");
+        settings_file_set(&file, "", "remote_play_max_offscreen", "80");
+        settings_file_set(&file, "", "remote_play_color_profile", "commodore");
+        piccoletto_settings_load(&back, &file);
+        check(back.scaling == PICTURE_SCALING_DEFAULT && back.max_offscreen == PICTURE_MAX_OFFSCREEN_MAX &&
+                  back.color_profile == PICTURE_COLOR_PROFILE_NONE,
+              "picture: unknown values are the defaults, the percent kept in range");
     }
 
     // The pacing: LATENCY is one frame in flight and a late start, SMOOTH a

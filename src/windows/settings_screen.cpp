@@ -12,6 +12,7 @@
 #include "device_name.h"
 #include "piccoletto_text.h"
 #include "piccoletto_theme.h"
+#include "picture_settings.h"
 #include "pixel_font_imgui.h"
 #include "setting_rows.h"
 #include "shader_presets.h"
@@ -237,6 +238,53 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
     }
     y += CONTROL + ROW_GAP;
 
+    // The picture: piccolo's SCALING, MAX OFFSCREEN, FILTER and COLOR PROFILE
+    // (frontends-common's picture_settings.h), lists with ◀ / ▶, the percent
+    // with - / +. Applied by REMOTE PLAY's picture (stream_view.h).
+    y = label(ui, x, y, piccoletto_text(strings, Str::settings_scaling));
+    int32_t scaling = touch_ui_stepper(ui, "##scaling", piccoletto_scaling_label(strings, settings->scaling), x, y, column, CONTROL,
+                                       TouchStep::list);
+    if (scaling != 0)
+    {
+        change->next.scaling = setting_list_step(settings->scaling, scaling, PICTURE_SCALING_COUNT);
+        change->changed = true;
+    }
+    y += CONTROL;
+    y = setting_hint(ui, x, y, column, piccoletto_text(strings, Str::settings_scaling_help)) + ROW_GAP;
+
+    y = label(ui, x, y, piccoletto_text(strings, Str::settings_max_offscreen));
+    char offscreen[16];
+    piccoletto_offscreen_label(settings->max_offscreen, offscreen, sizeof(offscreen));
+    int32_t offscreen_step = touch_ui_stepper(ui, "##max_offscreen", offscreen, x, y, column, CONTROL);
+    if (offscreen_step != 0)
+    {
+        change->next.max_offscreen = picture_max_offscreen_step(settings->max_offscreen, offscreen_step);
+        change->changed = true;
+    }
+    y += CONTROL + ROW_GAP;
+
+    y = label(ui, x, y, piccoletto_text(strings, Str::settings_filter));
+    int32_t filter = touch_ui_stepper(ui, "##filter", piccoletto_filter_label(strings, settings->filter), x, y, column, CONTROL,
+                                      TouchStep::list);
+    if (filter != 0)
+    {
+        change->next.filter = setting_list_step(settings->filter, filter, PICTURE_FILTER_COUNT);
+        change->changed = true;
+    }
+    y += CONTROL;
+    y = setting_hint(ui, x, y, column, piccoletto_text(strings, Str::settings_filter_help)) + ROW_GAP;
+
+    y = label(ui, x, y, piccoletto_text(strings, Str::settings_color_profile));
+    int32_t profile = touch_ui_stepper(ui, "##color_profile", piccoletto_color_profile_label(strings, settings->color_profile), x, y,
+                                       column, CONTROL, TouchStep::list);
+    if (profile != 0)
+    {
+        change->next.color_profile = setting_list_step(settings->color_profile, profile, PICTURE_COLOR_PROFILE_COUNT);
+        change->changed = true;
+    }
+    y += CONTROL;
+    y = setting_hint(ui, x, y, column, piccoletto_text(strings, Str::settings_color_profile_help)) + ROW_GAP;
+
     // Lightest first; ◀ / ▶ step through them (a list: arrows, Andrés 2026-12-18).
     y = label(ui, x, y, piccoletto_text(strings, Str::settings_shader));
     int32_t shader = touch_ui_stepper(ui, "##shader", piccoletto_shader_label(strings, settings->shader_gl, settings->shader), x,
@@ -247,7 +295,8 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
         change->next.shader = (settings->shader + count + shader) % count;
         change->changed = true;
     }
-    y += CONTROL + ROW_GAP;
+    y += CONTROL;
+    y = setting_hint(ui, x, y, column, piccoletto_text(strings, Str::shader_replaces_filter)) + ROW_GAP;
 
     // ENTER A CODE and GENERATE PAIRING CODE go through it (a link's own wins);
     // empty is the default one. A paired host keeps the beacon it was paired on.

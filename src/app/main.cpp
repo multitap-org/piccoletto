@@ -368,6 +368,9 @@ static bool app_startup(App* app, const AppOptions* options)
         if (!shipped.empty())
         {
             app->shaders.presets_folder = shipped + "shaders/" + shader_presets_folder(app->settings.shader_gl);
+            // COLOR PROFILE's pass 0 and the final scales (frontends-common's
+            // shaders/picture, copied there by the build).
+            app->shaders.picture_folder = shipped + (app->settings.shader_gl ? "shaders/picture/gl" : "shaders/picture");
         }
     }
 

@@ -33,5 +33,9 @@ struct SettingTextField
 bool setting_text_field(const TouchUi* ui, const char* id, char* text, size_t size, const SettingTextField* options, float x,
                         float y, float width, bool* entered);
 
+// A list's choice moved by a stepper's ◀ / ▶ (`step` -1 or 1), going round
+// at either end of its `count` choices.
+uint32_t setting_list_step(uint32_t current, int32_t step, uint32_t count);
+
 // A closed list's field: the value at the left, an arrow at the right. True when tapped.
 bool setting_list_field(const TouchUi* ui, const char* id, const char* value, float x, float y, float width);

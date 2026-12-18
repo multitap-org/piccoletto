@@ -2,11 +2,13 @@
 
 #include "piccoletto_text.h"
 
+#include <cstdio>
 #include <string>
 
 #include <SDL3/SDL.h>
 
 #include "host_fs.h"
+#include "picture_settings.h"
 #include "shader_presets.h"
 
 // In RetroUiTheme's order; the console themes are named after the hardware
@@ -53,6 +55,40 @@ const char* piccoletto_shader_label(const Localization* strings, bool gl, int32_
         return piccoletto_text(strings, Str::shader_none);
     }
     return shader_preset(gl, index)->label;
+}
+
+// The words in the order of frontends-common's keys (picture_settings.h).
+static const Str SCALING_NAMES[] = {Str::scaling_full, Str::scaling_integer_under, Str::scaling_integer_over, Str::scaling_auto};
+static_assert(sizeof(SCALING_NAMES) / sizeof(SCALING_NAMES[0]) == PICTURE_SCALING_COUNT, "a name for every scaling");
+static const Str FILTER_NAMES[] = {Str::filter_nearest, Str::filter_bilinear, Str::filter_sharp_bilinear};
+static_assert(sizeof(FILTER_NAMES) / sizeof(FILTER_NAMES[0]) == PICTURE_FILTER_COUNT, "a name for every filter");
+static const Str COLOR_PROFILE_NAMES[] = {
+    Str::color_profile_none,     Str::color_profile_gba,         Str::color_profile_gba_sp101, Str::color_profile_gba_nso,
+    Str::color_profile_gbc,      Str::color_profile_gbc_gambatte, Str::color_profile_gb_micro, Str::color_profile_nds,
+    Str::color_profile_nds_lite, Str::color_profile_psp,         Str::color_profile_switch_oled, Str::color_profile_palm,
+    Str::color_profile_vba,      Str::color_profile_ntsc,
+};
+static_assert(sizeof(COLOR_PROFILE_NAMES) / sizeof(COLOR_PROFILE_NAMES[0]) == PICTURE_COLOR_PROFILE_COUNT,
+              "a name for every color profile");
+
+const char* piccoletto_scaling_label(const Localization* strings, uint32_t index)
+{
+    return index < PICTURE_SCALING_COUNT ? piccoletto_text(strings, SCALING_NAMES[index]) : "?";
+}
+
+const char* piccoletto_filter_label(const Localization* strings, uint32_t index)
+{
+    return index < PICTURE_FILTER_COUNT ? piccoletto_text(strings, FILTER_NAMES[index]) : "?";
+}
+
+const char* piccoletto_color_profile_label(const Localization* strings, uint32_t index)
+{
+    return index < PICTURE_COLOR_PROFILE_COUNT ? piccoletto_text(strings, COLOR_PROFILE_NAMES[index]) : "?";
+}
+
+void piccoletto_offscreen_label(double percent, char* out, size_t size)
+{
+    std::snprintf(out, size, "%g%%", percent);
 }
 
 const char* piccoletto_theme_name(const Localization* strings, RetroUiTheme theme)

@@ -9,7 +9,9 @@
 #include <SDL3/SDL_timer.h>
 
 #include "piccoletto_text.h"
+#include "picture_settings.h"
 #include "pixel_font_imgui.h"
+#include "setting_rows.h"   // setting_list_step
 #include "shader_presets.h"
 
 // Retro pixels (2 dp each on a phone), piccolo's sidebar's.
@@ -148,6 +150,72 @@ NavRequest quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const Localizatio
         {
             int32_t count = shader_preset_count(settings->shader_gl);
             change->next.shader = (settings->shader + count + step) % count;
+            change->changed = true;
+            menu->settings_changed = true;
+        }
+        y += ROW + ROW_GAP;
+
+        // The picture (frontends-common's picture_settings.h, named as in
+        // piccolo): SCALING, MAX OFFSCREEN only while SCALING is INTEGER
+        // (AUTO), FILTER, COLOR PROFILE.
+        y = label(list, x, y, piccoletto_text(strings, Str::quick_scaling));
+        int32_t scaling = touch_ui_stepper(list, "##quick_scaling", piccoletto_scaling_label(strings, settings->scaling), x, y, inner,
+                                           ROW, TouchStep::list);
+        if (scaling != 0)
+        {
+            change->next.scaling = setting_list_step(settings->scaling, scaling, PICTURE_SCALING_COUNT);
+            change->changed = true;
+            menu->settings_changed = true;
+        }
+        y += ROW + ROW_GAP;
+        if (picture_scaling(settings->scaling) == ViewportScaling::automatic)
+        {
+            y = label(list, x, y, piccoletto_text(strings, Str::settings_max_offscreen));
+            char offscreen[16];
+            piccoletto_offscreen_label(settings->max_offscreen, offscreen, sizeof(offscreen));
+            int32_t offscreen_step = touch_ui_stepper(list, "##quick_max_offscreen", offscreen, x, y, inner, ROW);
+            if (offscreen_step != 0)
+            {
+                change->next.max_offscreen = picture_max_offscreen_step(settings->max_offscreen, offscreen_step);
+                change->changed = true;
+                menu->settings_changed = true;
+            }
+            y += ROW + ROW_GAP;
+        }
+
+        // A shader preset replaces the filter: FILTER is grey then and a line
+        // says why; its value stays and counts again with no preset.
+        bool replaced = settings->shader != 0;
+        TouchUi filter_ui = *list;
+        if (replaced)
+        {
+            filter_ui.palette.field_text = filter_ui.palette.text_disabled;
+            filter_ui.palette.button_text = filter_ui.palette.text_disabled;
+            filter_ui.palette.button_idle_text = filter_ui.palette.text_disabled;
+        }
+        y = label(list, x, y, piccoletto_text(strings, Str::quick_filter));
+        int32_t filter = touch_ui_stepper(&filter_ui, "##quick_filter", piccoletto_filter_label(strings, settings->filter), x, y, inner,
+                                          ROW, TouchStep::list);
+        if (filter != 0)
+        {
+            change->next.filter = setting_list_step(settings->filter, filter, PICTURE_FILTER_COUNT);
+            change->changed = true;
+            menu->settings_changed = true;
+        }
+        y += ROW + ROW_GAP;
+        if (replaced)
+        {
+            y += touch_ui_text_wrapped(list, x + 1.0f, y, inner - 1.0f, piccoletto_text(strings, Str::shader_replaces_filter),
+                                       palette->text_disabled, TouchText::normal) +
+                 ROW_GAP;
+        }
+
+        y = label(list, x, y, piccoletto_text(strings, Str::quick_color_profile));
+        int32_t profile = touch_ui_stepper(list, "##quick_color_profile", piccoletto_color_profile_label(strings, settings->color_profile),
+                                           x, y, inner, ROW, TouchStep::list);
+        if (profile != 0)
+        {
+            change->next.color_profile = setting_list_step(settings->color_profile, profile, PICTURE_COLOR_PROFILE_COUNT);
             change->changed = true;
             menu->settings_changed = true;
         }

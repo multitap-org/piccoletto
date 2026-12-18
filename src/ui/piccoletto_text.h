@@ -5,6 +5,7 @@
 // piccolo's piccolo_text.h. Every text piccoletto's screens show goes
 // through here; log messages stay English.
 
+#include <cstddef>
 #include <cstdint>
 
 #include "localization.h"
@@ -29,6 +30,15 @@ void piccoletto_text_load_language(Localization* strings, AppLanguage language, 
 // A shader preset's name as SETTINGS and the quick menu show it: the first,
 // no shader, is NONE in the current language; the others are names.
 const char* piccoletto_shader_label(const Localization* strings, bool gl, int32_t index);
+
+// REMOTE PLAY's picture choices as SETTINGS and the quick menu show them, in
+// the current language: SCALING, FILTER and COLOR PROFILE by their index in
+// frontends-common's picture_settings.h lists ("?" past the list), and MAX
+// OFFSCREEN's percent ("5%", "5.5%") into `out`.
+const char* piccoletto_scaling_label(const Localization* strings, uint32_t index);
+const char* piccoletto_filter_label(const Localization* strings, uint32_t index);
+const char* piccoletto_color_profile_label(const Localization* strings, uint32_t index);
+void piccoletto_offscreen_label(double percent, char* out, size_t size);
 
 // A theme's name in the current language ("BLUE"...).
 const char* piccoletto_theme_name(const Localization* strings, RetroUiTheme theme);

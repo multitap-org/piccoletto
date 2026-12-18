@@ -323,6 +323,122 @@ msgctxt "shader_none"
 msgid "NONE"
 msgstr "NINGUNO"
 
+msgctxt "settings_scaling"
+msgid "REMOTE PLAY SCALING"
+msgstr "ESCALA DE JUGAR A DISTANCIA"
+
+msgctxt "settings_scaling_help"
+msgid "INTEGER SIZES KEEP EVERY PIXEL THE SAME SIZE. INTEGER (AUTO): ONE SIZE UP IF IT GOES PAST THE WINDOW BY AT MOST THE % BELOW."
+msgstr "LOS TAMAÑOS ENTEROS DEJAN TODOS LOS PÍXELES DEL MISMO TAMAÑO. ENTERO (AUTO): UN TAMAÑO MÁS SI SE SALE DE LA VENTANA COMO MUCHO EL PORCENTAJE DE ABAJO."
+
+msgctxt "settings_max_offscreen"
+msgid "INTEGER (AUTO): MAX OFFSCREEN"
+msgstr "ENTERO (AUTO): MÁXIMO FUERA DE PANTALLA"
+
+msgctxt "settings_filter"
+msgid "REMOTE PLAY FILTER"
+msgstr "FILTRO DE JUGAR A DISTANCIA"
+
+msgctxt "settings_filter_help"
+msgid "SHARP BILINEAR: SHARP PIXELS, SOFT ONLY WHERE A PIXEL LANDS BETWEEN TWO SCREEN PIXELS."
+msgstr "BILINEAL NÍTIDO: PÍXELES NÍTIDOS, SUAVES SOLO DONDE UN PÍXEL CAE ENTRE DOS DE LA PANTALLA."
+
+msgctxt "settings_color_profile"
+msgid "REMOTE PLAY COLOR PROFILE"
+msgstr "PERFIL DE COLOR DE JUGAR A DISTANCIA"
+
+msgctxt "settings_color_profile_help"
+msgid "THE COLORS OF A REAL SCREEN, SUCH AS A HANDHELD'S LCD OR AN NTSC TV. IT'S APPLIED FIRST, SO IT ALSO WORKS WITH A SHADER. NONE LEAVES THE COLORS AS THEY ARE."
+msgstr "LOS COLORES DE UNA PANTALLA REAL, COMO EL LCD DE UNA PORTÁTIL O UN TELEVISOR NTSC. SE APLICA PRIMERO, ASÍ QUE TAMBIÉN FUNCIONA CON UN SHADER. NINGUNO DEJA LOS COLORES COMO ESTÁN."
+
+msgctxt "shader_replaces_filter"
+msgid "A SHADER PRESET REPLACES THE FILTER."
+msgstr "UN PRESET DE SHADER REEMPLAZA AL FILTRO."
+
+msgctxt "scaling_full"
+msgid "FULL"
+msgstr "COMPLETA"
+
+msgctxt "scaling_integer_under"
+msgid "INTEGER (UNDER)"
+msgstr "ENTERA (POR DEBAJO)"
+
+msgctxt "scaling_integer_over"
+msgid "INTEGER (OVER)"
+msgstr "ENTERA (POR ENCIMA)"
+
+msgctxt "scaling_auto"
+msgid "INTEGER (AUTO)"
+msgstr "ENTERO (AUTO)"
+
+msgctxt "filter_nearest"
+msgid "NEAREST"
+msgstr "VECINO MÁS CERCANO"
+
+msgctxt "filter_bilinear"
+msgid "BILINEAR"
+msgstr "BILINEAL"
+
+msgctxt "filter_sharp_bilinear"
+msgid "SHARP BILINEAR"
+msgstr "BILINEAL NÍTIDO"
+
+msgctxt "color_profile_none"
+msgid "NONE"
+msgstr "NINGUNO"
+
+msgctxt "color_profile_gba"
+msgid "GAME BOY ADVANCE"
+msgstr "GAME BOY ADVANCE"
+
+msgctxt "color_profile_gba_sp101"
+msgid "GBA SP (AGS-101)"
+msgstr "GBA SP (AGS-101)"
+
+msgctxt "color_profile_gba_nso"
+msgid "GBA (SWITCH ONLINE)"
+msgstr "GBA (SWITCH ONLINE)"
+
+msgctxt "color_profile_gbc"
+msgid "GAME BOY COLOR"
+msgstr "GAME BOY COLOR"
+
+msgctxt "color_profile_gbc_gambatte"
+msgid "GBC (GAMBATTE)"
+msgstr "GBC (GAMBATTE)"
+
+msgctxt "color_profile_gb_micro"
+msgid "GAME BOY MICRO"
+msgstr "GAME BOY MICRO"
+
+msgctxt "color_profile_nds"
+msgid "NINTENDO DS"
+msgstr "NINTENDO DS"
+
+msgctxt "color_profile_nds_lite"
+msgid "DS LITE"
+msgstr "DS LITE"
+
+msgctxt "color_profile_psp"
+msgid "PSP"
+msgstr "PSP"
+
+msgctxt "color_profile_switch_oled"
+msgid "SWITCH OLED"
+msgstr "SWITCH OLED"
+
+msgctxt "color_profile_palm"
+msgid "PALM"
+msgstr "PALM"
+
+msgctxt "color_profile_vba"
+msgid "VISUALBOYADVANCE"
+msgstr "VISUALBOYADVANCE"
+
+msgctxt "color_profile_ntsc"
+msgid "NTSC (TV)"
+msgstr "NTSC (TV)"
+
 msgctxt "settings_beacon"
 msgid "BEACON SERVER"
 msgstr "SERVIDOR BEACON"
@@ -446,6 +562,18 @@ msgstr "VISTAS PREVIAS CON DATOS DE EJEMPLO"
 msgctxt "quick_shader"
 msgid "SHADER"
 msgstr "SHADER"
+
+msgctxt "quick_scaling"
+msgid "SCALING"
+msgstr "ESCALA"
+
+msgctxt "quick_filter"
+msgid "FILTER"
+msgstr "FILTRO"
+
+msgctxt "quick_color_profile"
+msgid "COLOR PROFILE"
+msgstr "PERFIL DE COLOR"
 
 msgctxt "quick_pacing"
 msgid "PACING"

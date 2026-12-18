@@ -72,3 +72,17 @@ bool setting_list_field(const TouchUi* ui, const char* id, const char* value, fl
                   TouchText::normal);
     return tapped;
 }
+
+uint32_t setting_list_step(uint32_t current, int32_t step, uint32_t count)
+{
+    if (count == 0)
+    {
+        return 0;
+    }
+    current = current < count ? current : 0;
+    if (step < 0)
+    {
+        return current == 0 ? count - 1 : current - 1;
+    }
+    return step > 0 ? (current + 1) % count : current;
+}
