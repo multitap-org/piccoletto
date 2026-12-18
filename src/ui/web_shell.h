@@ -10,7 +10,8 @@
 //                 run by app_web.cpp at the start of the next frame through its
 //                 own go_to / handle_action (one path for both UIs);
 //                 piccoletto_web_pad(bits): the HTML touch pad, as RetroPad
-//                 bits (merged with the real gamepads like the touch pad).
+//                 bits (merged with the real gamepads like the touch pad);
+//                 piccoletto_web_pad_show(on): that pad is shown or hidden.
 //   app -> page   piccoletto_web_state(): the app's state as JSON, written
 //                 by app_web.cpp into a fixed buffer every frame.
 //
@@ -71,6 +72,7 @@ struct WebShell
     bool            active = false;     // the page has the controls
     WebCommandQueue commands;           // WebCommand's numbers; each with its a, b and text
     uint32_t        pad_bits = 0;       // the HTML touch pad (RetroPad bits; 16 = the quick menu)
+    bool            pad_shown = false;  // the HTML touch pad is on the page (the room around the picture follows it)
     WebDocument     state;              // over the two buffers below (web_shell_attach)
     char            state_writing[WEB_SHELL_STATE_SIZE] = {};
     char            state_published[WEB_SHELL_STATE_SIZE] = {};

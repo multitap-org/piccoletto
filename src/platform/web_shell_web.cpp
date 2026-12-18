@@ -25,6 +25,19 @@ extern "C" EMSCRIPTEN_KEEPALIVE void piccoletto_web_pad(int32_t bits)
     }
 }
 
+// The page shows its touch pad (1) or hides it (0). Returns 0 before main()
+// has started: the page asks again (multitap-pad.js).
+extern "C" EMSCRIPTEN_KEEPALIVE int32_t piccoletto_web_pad_show(int32_t on)
+{
+    WebShell* shell = web_shell_attached();
+    if (shell == nullptr)
+    {
+        return 0;
+    }
+    shell->pad_shown = on != 0;
+    return 1;
+}
+
 extern "C" EMSCRIPTEN_KEEPALIVE const char* piccoletto_web_state()
 {
     WebShell* shell = web_shell_attached();

@@ -380,6 +380,12 @@ static void draw_web_screen(App* app)
     touch_ui_begin_screen(&app->ui, "##screen");
     if (app->screen == Screen::remote_play)
     {
+        if (!app->web.pad_shown)
+        {
+            // Black around the picture. With the page's touch pad it is the
+            // theme's background (the window's), as the pad's (Andrés, 2026-12-18).
+            ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(0.0f, 0.0f), ImGui::GetIO().DisplaySize, IM_COL32_BLACK);
+        }
         remote_play_screen_draw_picture(&app->ui, &app->stream.shape);
     }
     touch_ui_end_screen();
