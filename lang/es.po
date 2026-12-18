@@ -328,8 +328,8 @@ msgid "BEACON SERVER"
 msgstr "SERVIDOR BEACON"
 
 msgctxt "settings_beacon_default"
-msgid "THE DEFAULT ONE"
-msgstr "EL PREDETERMINADO"
+msgid "DEFAULT"
+msgstr "PREDETERMINADO"
 
 msgctxt "settings_paired"
 msgid "PAIRED DEVICES"
