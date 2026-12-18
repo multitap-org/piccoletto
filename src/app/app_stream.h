@@ -17,6 +17,8 @@ struct AppStream
     RemoteStream   shape     = {};   // the stream's shape (placeholder until there's one)
     StreamView     view = {};  // REMOTE PLAY's picture
     NetClientStreamStats last = {};   // the stream's counts a second ago
+    NetClientStreamStats logged = {};  // the counts at the last "Stream (piccoletto)" log line
+    double               logged_at = 0.0;
     double         sampled = 0.0;     // when they were taken
     PadLink        rates = {};        // the last second's fps, rate, losses
     // TUNING (Andrés, 2026-12-16, Q7): the picture rolls in when the host

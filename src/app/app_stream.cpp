@@ -89,6 +89,41 @@ static bool modes_connected(App* app)
     return app->testing_silent_since != 0 || hosts_pad_link(&app->hosts).state == LinkShown::ready;
 }
 
+// Every 5 s in REMOTE PLAY, the log says what arrived (Andrés, 2026-12-17:
+// 33 fps from a host at 60 through the beacon). The host logs its side
+// ("Stream (host): ..."); the two lines together tell a host that can't keep
+// up (its frames span 2 host loops each, nothing lost) from a link that
+// can't carry it (frames lost, or the round trip climbing).
+static void log_stream_rates(App* app, const NetClientStreamStats* stats, double now)
+{
+    if (app->screen != Screen::remote_play || app->hosts.link.status != LinkStatus::ready ||
+        stats->frames < app->stream.logged.frames)
+    {
+        app->stream.logged = *stats;
+        app->stream.logged_at = now;
+        return;
+    }
+    double seconds = now - app->stream.logged_at;
+    if (seconds < 5.0)
+    {
+        return;
+    }
+    const NetClientStreamStats* was = &app->stream.logged;
+    uint32_t frames = stats->frames - was->frames;
+    uint32_t spanned = stats->host_frames - was->host_frames;
+    double decode_ms = frames > 0 ? static_cast<double>(stats->decode_ns - was->decode_ns) / frames / 1e6 : 0.0;
+    SDL_Log("Stream (piccoletto): %.1f fps whole, %.2f host loops each, %u lost, %u not shown, %u keyframe asks; "
+            "%.2f Mbit/s; decode %.2f ms (%.2f at most); round trip %u ms, loss %.0f%%; via %s",
+            frames / seconds, frames > 0 ? static_cast<double>(spanned) / frames : 0.0, stats->lost - was->lost,
+            stats->skipped - was->skipped, stats->keyframe_requests - was->keyframe_requests,
+            static_cast<double>(stats->bytes - was->bytes) * 8.0 / seconds / 1e6, decode_ms,
+            static_cast<double>(stats->decode_max_ns) / 1e6, static_cast<unsigned>(app->hosts.link.stats.round_trip_ms),
+            app->hosts.link.stats.loss * 100.0,
+            app->hosts.net.client.via_signal ? "WebRTC" : app->hosts.net.client.via_beacon ? "the beacon (UDP)" : "the LAN");
+    app->stream.logged = *stats;
+    app->stream.logged_at = now;
+}
+
 // REMOTE PLAY: the newest picture uploaded; the stream's shape, or why
 // there's no picture. GAMEPAD and REMOTE PLAY: CONNECTING held while the
 // host is silent.
@@ -174,6 +209,7 @@ void update_stream(App* app)
         rates->audio_gaps = continued && stats.audio_gaps >= app->stream.last.audio_gaps
                                 ? stats.audio_gaps - app->stream.last.audio_gaps
                                 : 0;
+        log_stream_rates(app, &stats, now);
         app->stream.last = stats;
         app->stream.sampled = now;
     }
