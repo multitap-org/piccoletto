@@ -271,6 +271,11 @@ else()
 endif()
 target_include_directories(piccoletto PRIVATE ${PICCOLETTO_SOURCE_FOLDERS})
 target_link_libraries(piccoletto PRIVATE piccoletto_logic frontend_common frontend_net retroui)
+# net_http (the build record's download) where frontends-common built it; the
+# browser build has none (the page fetches the record).
+if(TARGET frontend_download)
+    target_compile_definitions(piccoletto PRIVATE PICCOLETTO_HTTP=1)
+endif()
 
 set(PICCOLETTO_VERSION_BASE 0.3.1)
 multitap_version(PICCOLETTO_VERSION ${PICCOLETTO_VERSION_BASE} "${CMAKE_CURRENT_SOURCE_DIR}")

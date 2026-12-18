@@ -31,7 +31,9 @@
 #include "hd_font_imgui.h"
 #include "imgui.h"
 #include "imgui_impl_sdl3.h"
+#if PICCOLETTO_HTTP
 #include "net_http.h"
+#endif
 #include "piccoletto_text.h"
 #include "piccoletto_version.h"
 #include "pixel_font.h"
@@ -432,7 +434,9 @@ int main(int argc, char** argv)
     // HTTP's one setup, on the main thread (curl's isn't thread safe) and
     // before the network starts: it fetches this build's signed record
     // (net_device_info), which said "net_http_init wasn't called" without it.
+#if PICCOLETTO_HTTP
     net_http_init("piccoletto/" PICCOLETTO_VERSION);
+#endif
     if (!app_startup(app, &options))
     {
         app_shutdown(app);
