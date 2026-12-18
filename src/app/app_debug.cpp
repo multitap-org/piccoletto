@@ -27,7 +27,7 @@ static const DebugPreview PREVIEWS[] = {
     {"pair", "PAIR"},
     {"pair-typing", "PAIR: TYPING A CODE"},
     {"pair-timed-out", "PAIR: PAIRING TIMED OUT"},
-    {"pair-code", "PAIR: GENERATE PAIRING CODE"},
+    {"pair-code", "PAIR: GENERATE A CODE"},
     {"pair-too-many", "PAIR: TOO MANY ATTEMPTS"},
     {"pair-paired", "PAIR: PAIRED WITH"},
     {"pair-not-known", "PAIR: PAIRED, NOT KNOWN YET"},

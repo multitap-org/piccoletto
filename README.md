@@ -12,10 +12,10 @@ OpenGL ES 2) and the desktop (Linux, Windows) for development.
 
 ### What's there
 
-- **Pairing**: PAIR A DEVICE (a piccolo on the LAN pops its code up with the
-  permissions it grants; you type it here) or ENTER A CODE (a piccolo
-  elsewhere shows one), and GENERATE PAIRING CODE (the piccolo types this
-  phone's code, sent with SEND CODE). Everything encrypted; the device asked
+- **Pairing**: ENTER A CODE (a piccolo on the LAN pops its code up with the
+  permissions it grants, and you type it here; a piccolo elsewhere shows
+  one), and GENERATE A CODE (the piccolo types this phone's code, sent with
+  SEND CODE). Everything encrypted; the device asked
   has the code and grants the permissions. FORGET on both sides. Ping, packet
   loss and a speed test with each host.
 - **GAMEPAD**: the phone as a controller (a RetroPad): multi-touch buttons and

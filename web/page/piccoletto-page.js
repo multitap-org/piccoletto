@@ -55,7 +55,12 @@ function piccoletto_page_started() {
   // gesture), like the app, which has no system bars. The touch still
   // reaches piccoletto.
   if (piccoletto_page_touch_device()) {
-    window.addEventListener('pointerdown', function () { piccoletto_page_fullscreen(); }, { once: true, capture: true });
+    window.addEventListener('pointerdown', function (event) {
+      // (The full screen icon does it itself, at its click.)
+      if (event.target.closest('#ms-full, #ms-game-full') === null) {
+        piccoletto_page_fullscreen();
+      }
+    }, { once: true, capture: true });
   }
 }
 

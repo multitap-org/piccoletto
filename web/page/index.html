@@ -1,10 +1,10 @@
 <!doctype html>
 <!-- piccoletto in the browser: piccolo's companion (the gamepad, remote play,
      devices). The app runs as on a phone; its controls are this page's
-     (piccoletto-shell.js, the app's web_shell.h): the strip, SETTINGS as a
-     panel like piccolo's FILES, the quick menu, the touch pad. The canvas
+     (piccoletto-shell.js, the app's web_shell.h): the strip, the sidebar with
+     PAIR and SETTINGS, the quick menu, the touch pad. The canvas
      only shows REMOTE PLAY's picture. Mockups: piccolo-agents
-     docs/mockups/piccoletto-web. piccolo's web/package.sh puts this folder in
+     docs/mockups/piccoletto-web and web-sidebar. piccolo's web/package.sh puts this folder in
      the web zip as piccoletto/, next to piccolo's pages; the shared scripts
      and sw.js are one folder up (frontends-common's web/), the websites'
      look in ../_site/v1. Everything here is relative. -->
@@ -19,9 +19,12 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-32.png">
 <link rel="stylesheet" href="../_site/v1/site.css">
+<link rel="stylesheet" href="../multitap-sidebar.css">
+<link rel="stylesheet" href="../multitap-pad.css">
 <style>
   /* The look is piccolo's websites' (../_site/v1/site.css: tokens, fonts) and
-     piccolo's page (core.html): the strip, FILES' panel, the pad. */
+     piccolo's page (core.html): the strip, the pad. The sidebar and the icon
+     buttons are multitap-sidebar.css. */
   html, body { height: 100%; overflow: hidden; }
   body { font-size: 13px; line-height: 1.4; touch-action: manipulation; }
   button { font: inherit; color: inherit; }
@@ -34,17 +37,12 @@
   #strip a.home { display: flex; align-items: center; gap: 8px; color: var(--text); text-decoration: none;
                   font: 600 17px/1 var(--font-heading); white-space: nowrap; }
   #strip a.home img { width: 22px; height: 22px; }
-  #strip a.home span { font: 400 13px/1 var(--font-text); color: var(--muted); }
+  #strip a.home small { font: 400 13px/1 var(--font-text); color: var(--muted); }
   /* DEV and piccoletto's commit (piccolo's web/package.sh fills it in), as piccolo's pages. */
   #strip .channel { padding: 1px 6px; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 11px; letter-spacing: 0.08em;
-                    white-space: nowrap; }
-  #strip .hostchip { display: flex; align-items: center; gap: 6px; padding: 2px 8px; border: 2px solid var(--edge); font-size: 11px;
-                     letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+                    white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   #strip .space { flex: 1; }
-  #strip button { min-height: 26px; padding: 2px 10px; background: var(--bg); border: 2px solid var(--edge); box-shadow: 2px 2px 0 var(--shadow);
-                  font-weight: 700; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; white-space: nowrap; }
-  #strip button:hover, #strip button.active { border-color: var(--accent); }
-  #strip .short { display: none; }
+  #strip .narrow { display: none; }
   /* While a mode is played the strip steps aside (as piccolo's while a game runs). */
   body.playing #strip { display: none; }
 
@@ -62,7 +60,7 @@
   #cover { position: absolute; inset: 0; z-index: 2; background: var(--bg); display: flex; align-items: center; justify-content: center;
            padding: 16px; overflow-y: auto; }
   body.streaming #cover { display: none; }
-  /* STATISTICS sits at the bottom so it never covers the two squares or the HUD's usual place. */
+  /* STATISTICS sits at the bottom so it never covers the icons or the HUD's usual place. */
   #stats { position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%); z-index: 3; max-width: calc(100% - 12px);
            padding: 4px 8px; background: rgba(0, 0, 0, 0.72); color: var(--text); font-size: 12px; line-height: 1.5;
            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
@@ -89,15 +87,10 @@
             display: flex; align-items: center; justify-content: center; color: var(--muted); }
   .leds i.on { background: var(--accent); color: var(--on-accent); }
 
-  /* Over the picture: two see-through squares at the top right (the HUD's
-     signal bars, then the quick menu's), the HUD card, why there's no
-     picture. Layers: the picture, the card, the squares, the quick menu
-     (the touch pad never shares room with the picture on this page). */
-  .square { position: absolute; top: 8px; z-index: 4; width: 40px; height: 34px; display: flex; align-items: center; justify-content: center;
-            background: rgba(16, 24, 40, 0.45); color: #E0E6F0; border: 2px solid rgba(224, 230, 240, 0.35); font-weight: 700; font-size: 16px;
-            cursor: pointer; padding: 0; }
-  #menu-open { right: 8px; }
-  #hud-open { right: 54px; }
+  /* Over the picture: the game's icons (multitap-sidebar.css; the HUD's
+     signal bars are one), the HUD card, why there's no picture. Layers: the
+     picture, the card, the icons, the sidebar, the quick menu (the touch pad
+     never shares room with the picture on this page). */
   #hud-open.lit { background: var(--accent); border-color: var(--accent); }
   /* Signal bars: four rising bars. In the square they are white while all is
      well, then amber, then red with fewer lit (the square is the basic
@@ -106,8 +99,9 @@
   .sig i { width: 3px; background: rgba(224, 230, 240, 0.28); }
   .sig i:nth-child(1) { height: 30%; } .sig i:nth-child(2) { height: 55%; } .sig i:nth-child(3) { height: 80%; } .sig i:nth-child(4) { height: 100%; }
   .sig.good i.on { background: #3AD46A; } .sig.warn i.on { background: #F0B840; } .sig.bad i.on { background: #F06060; }
-  .square .sig { height: 14px; } .square .sig i { width: 4px; }
-  .square .sig.good i.on { background: #E0E6F0; }
+  #hud-open .sig { height: 14px; } #hud-open .sig i { width: 4px; }
+  #hud-open .sig.good i.on { background: currentColor; }
+  .below #hud-open .sig i:not(.on) { background: var(--grid); }
   #hud-open.lit .sig i.on { background: var(--on-accent); }
   /* The HUD card: dragged anywhere on the picture, snapped lightly near a corner. */
   #hud { position: absolute; left: 8px; top: 8px; z-index: 3; display: flex; flex-direction: column; gap: 4px; padding: 7px 10px;
@@ -122,44 +116,8 @@
   #why { position: absolute; z-index: 3; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 6px 12px; background: rgba(16, 24, 40, 0.7);
          color: #E0E6F0; letter-spacing: 0.1em; text-transform: uppercase; font-size: 12px; text-align: center; }
 
-  /* SETTINGS and PAIR: the side panel (the look of piccolo's FILES, core.html). */
-  #pane { width: 320px; flex: none; display: flex; flex-direction: column; background: var(--band); border-left: 2px solid var(--shadow);
-          font-size: 12px; text-transform: uppercase; z-index: 4; }
-  #pane.closed { display: none; }
-  #pane header { display: flex; align-items: center; gap: 4px; padding: 4px 6px; background: var(--bg); border-bottom: 2px solid var(--shadow);
-                 font-weight: 700; letter-spacing: 0.08em; }
-  #pane header .title { flex: 1; }
-  #pane button.plain { background: transparent; border: 1px solid transparent; padding: 1px 5px; font-size: 11px; letter-spacing: 0.08em;
-                       text-transform: uppercase; cursor: pointer; }
-  #pane button.plain:hover { border-color: var(--accent); }
-  #pane-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
-  #pane-list li { display: flex; align-items: center; gap: 6px; padding: 5px 6px; border-bottom: 1px solid var(--shadow); min-height: 32px; }
-  #pane-list li:hover { background: var(--grid); }
-  #pane-list li.folder { cursor: pointer; color: var(--link); font-weight: 700; }
-  #pane-list li.head { color: var(--text); font-weight: 700; font-size: 11px; letter-spacing: 0.12em; background: var(--bg); min-height: 0; padding: 3px 6px; }
-  #pane-list li.picked { box-shadow: inset 0 0 0 2px var(--accent); }
-  #pane-list li.block { flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 6px; }
-  #pane-list li.block:hover, #pane-list li.head:hover { background: transparent; }
-  #pane-list .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #pane-list .size { color: var(--muted); font-size: 11px; white-space: nowrap; }
-  #pane-list .actions { display: flex; gap: 2px; visibility: hidden; }
-  #pane-list li:hover .actions, #pane-list li.picked .actions { visibility: visible; }
-  @media (hover: none) { #pane-list .actions { visibility: visible; } }
-  #pane-list .actions button { padding: 2px 6px; font-size: 10px; background: transparent; border: 1px solid var(--edge); letter-spacing: 0.06em;
-                               text-transform: uppercase; cursor: pointer; }
-  #pane-list .actions button:hover { border-color: var(--accent); }
-  #pane-list .actions button.go { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-  #pane-list .value { font-size: 11px; white-space: nowrap; }
-  #pane-list .hint { color: var(--muted); font-size: 10px; letter-spacing: 0.04em; text-transform: none; }
-  #pane-list .field { flex: 1; min-width: 0; height: 30px; background: var(--bg); border: 2px solid var(--edge); color: var(--text);
-                      font: inherit; font-size: 12px; padding: 0 6px; text-transform: uppercase; }
-  #pane-list li.choice { cursor: pointer; }
-  #pane-list li.choice .radio { width: 12px; height: 12px; border: 2px solid var(--edge); flex: none; }
-  #pane-list li.choice.on .radio { background: var(--accent); border-color: var(--accent); }
   .bigcode { font: 700 26px/1.1 var(--font-text); letter-spacing: 0.08em; text-align: center; padding: 8px 0; background: var(--bg);
              border: 2px solid var(--accent); font-variant-numeric: tabular-nums; }
-  #pane footer { padding: 4px 6px; border-top: 1px solid var(--shadow); color: var(--muted); font-size: 10px; letter-spacing: 0.08em; }
-
   /* QUICK MENU: a slide-out over the screen, vertical tabs (piccolo's QUICK MENU). */
   #qm { position: absolute; inset: 0; z-index: 6; }
   #qm .dim { position: absolute; inset: 0; background: rgba(16, 24, 40, 0.6); }
@@ -170,6 +128,7 @@
                      font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; }
   #qm .tabs button[aria-selected="true"] { background: var(--band); color: var(--heading-accent); box-shadow: inset 4px 0 0 var(--accent); }
   #qm .tabs .space { flex: 1; }
+  #qm .tabs .space ~ button { border-top: 1px solid var(--shadow); border-bottom: 0; }
   #qm .body { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-y: auto; }
   #qm h3 { margin: 0; padding: 10px 12px 4px; font: 600 18px/1.1 var(--font-heading); text-transform: none; color: var(--text); }
   #qm .sub { padding: 0 12px 8px; color: var(--muted); font-size: 10px; letter-spacing: 0.08em; display: flex; gap: 6px; align-items: center; }
@@ -229,7 +188,6 @@
   body.has-pad .pad { display: flex; flex-direction: column; align-items: center; justify-content: space-around; gap: 3vmin;
                       padding: 3vmin; background: var(--band); touch-action: none; user-select: none; -webkit-user-select: none;
                       -webkit-touch-callout: none; --unit: min(15vh, 9vw, 72px); }
-  body.has-pad #pane { position: fixed; inset: 0 0 0 auto; width: min(100%, 360px); }
   @media (orientation: portrait) {
     /* Like a Game Boy: the picture on top, the pad way down where the thumbs
        are (Andrés), the room between left empty. */
@@ -244,17 +202,10 @@
   }
   .pad-button { display: flex; align-items: center; justify-content: center; background: var(--bg); color: var(--text);
                 border: 2px solid var(--edge); box-shadow: 3px 3px 0 var(--shadow); font-weight: 700; letter-spacing: 0.06em; }
-  .pad-button.held, .dpad span.held { background: var(--accent); color: var(--on-accent); border-color: var(--accent); box-shadow: 1px 1px 0 var(--shadow); }
+  .pad-button.held { background: var(--accent); color: var(--on-accent); border-color: var(--accent); box-shadow: 1px 1px 0 var(--shadow); }
   .pad-button.round { width: var(--unit); height: var(--unit); border-radius: 50%; font-size: calc(var(--unit) * 0.38); }
   .pad-button.shoulder { width: calc(var(--unit) * 2.4); height: calc(var(--unit) * 0.7); border-radius: 10px 10px 4px 4px; font-size: calc(var(--unit) * 0.3); }
   .pad-button.meta { width: calc(var(--unit) * 1.6); height: calc(var(--unit) * 0.5); border-radius: 999px; font-size: 10px; }
-  .dpad { position: relative; width: calc(var(--unit) * 2.6); height: calc(var(--unit) * 2.6); }
-  .dpad span { position: absolute; width: calc(var(--unit) * 0.9); height: calc(var(--unit) * 0.9); background: var(--bg);
-               border: 2px solid var(--edge); box-shadow: 3px 3px 0 var(--shadow); }
-  .dpad .up { left: calc(var(--unit) * 0.85); top: 0; }
-  .dpad .down { left: calc(var(--unit) * 0.85); bottom: 0; }
-  .dpad .left { left: 0; top: calc(var(--unit) * 0.85); }
-  .dpad .right { right: 0; top: calc(var(--unit) * 0.85); }
   .face { position: relative; width: calc(var(--unit) * 2.6); height: calc(var(--unit) * 2.6); }
   .face .pad-button { position: absolute; }
   .face.four .x { left: calc(var(--unit) * 0.8); top: 0; }
@@ -262,32 +213,22 @@
   .face.four .a { right: 0; top: calc(var(--unit) * 0.8); }
   .face.four .b { left: calc(var(--unit) * 0.8); bottom: 0; }
 
-  /* Narrow screens: the panel goes over the page; the strip keeps the buttons. */
+  /* A phone's strip has room for the short name only. */
   @media (max-width: 640px) {
-    #pane { position: fixed; inset: 38px 0 0 auto; width: min(100%, 360px); }
-    #strip { gap: 6px; padding: 0 6px; }
-    #strip a.home { font-size: 0; gap: 0; }
-    #strip a.home span, #strip .space, #strip .hostchip { display: none; }
-    #strip .channel { font-size: 10px; padding: 1px 4px; }
-    #strip button { flex: 1 1 0; min-width: 0; padding: 2px 4px; overflow: hidden; text-overflow: ellipsis; }
-    #strip .long { display: none; }
-    #strip .short { display: inline; }
+    #strip .wide { display: none; }
+    #strip .narrow { display: inline; }
   }
   /* ?ui=app: piccoletto's own screens in the canvas, the page steps aside. */
-  body.app-ui #strip, body.app-ui #cover, body.app-ui #pane, body.app-ui #hud, body.app-ui .square { display: none !important; }
+  body.app-ui #strip, body.app-ui #cover, body.app-ui #sidebar, body.app-ui .ms-shade, body.app-ui #hud, body.app-ui #game-icons { display: none !important; }
 </style>
 </head>
 <body data-channel="@CHANNEL@">
 <div id="app">
   <div id="strip">
-    <a class="home" href="../" title="Back to piccolo in the browser"><img src="icon-32.png" alt="">piccolo <span>play / piccoletto</span></a>
+    <a class="home" href="../" title="Back to piccolo in the browser"><img src="icon-32.png" alt=""><span class="wide">piccolo <small>play / piccoletto</small></span><span class="narrow">piccoletto</span></a>
     <span class="channel" id="channel" hidden>DEV @COMMIT@</span>
-    <span class="hostchip" id="strip-host" hidden></span>
     <span class="space"></span>
-    <button id="pair-open" type="button" title="Pair with a piccolo">Pair</button>
-    <button id="settings-open" type="button" title="Your hosts and this browser's settings">Settings</button>
-    <button id="pad-toggle" type="button" title="Buttons on the screen, beside or under the picture">Pad</button>
-    <button id="fullscreen" type="button" title="piccoletto on the whole screen (Esc leaves)"><span class="long">Full screen</span><span class="short">Full</span></button>
+    <div id="strip-icons"></div>
   </div>
   <div id="main">
     <div class="pad" id="pad-left"></div>
@@ -297,19 +238,12 @@
       <div id="why" hidden></div>
       <div id="stats" hidden></div>
       <div id="hud" hidden></div>
-      <button id="hud-open" class="square" type="button" title="Show or hide the connection's details" hidden></button>
-      <button id="menu-open" class="square" type="button" title="Quick menu (Esc)" hidden>&#9776;</button>
+      <div id="game-icons" hidden><button id="hud-open" class="ms-icon" type="button" title="Show or hide the connection's details" hidden></button></div>
     </div>
     <div class="pad" id="pad-right"></div>
     <div class="pad" id="pad-meta"></div>
-    <aside id="pane" class="closed" aria-label="Settings">
-      <header>
-        <span class="title" id="pane-title">Settings</span>
-        <button class="plain" id="pane-close" type="button" title="Hide the panel">&times;</button>
-      </header>
-      <ul id="pane-list"></ul>
-      <footer id="pane-footer"></footer>
-    </aside>
+    <aside id="sidebar" class="closed" aria-label="Pair and settings"></aside>
+    <div class="ms-shade"></div>
     <div id="qm" hidden></div>
     <div id="sheet" hidden></div>
   </div>
@@ -318,13 +252,14 @@
 <script src="../multitap-storage.js"></script>
 <script src="../multitap-page.js"></script>
 <script src="../multitap-pad.js"></script>
+<script src="../multitap-sidebar.js"></script>
 <script src="piccoletto-page.js"></script>
 <script src="piccoletto-shell.js"></script>
 <script>
-  multitap_pad_start({ root: '#main', kind: 'snes', state: 'piccoletto_web_pad', show: null, toggle: 'pad-toggle',
-                       storage_key: 'piccoletto-pad-shown', menu_button: false, quick_button: false, mobile_default: true, on_shown: piccoletto_shell_pad_shown,
-                       observe: ['main', 'pad-left', 'pad-right', 'pad-meta'] });
   piccoletto_shell_start();
+  multitap_pad_start({ root: '#main', kind: 'snes', state: 'piccoletto_web_pad', show: null, toggle: ['ms-pad', 'ms-game-pad'],
+                       storage_key: 'piccoletto-pad-shown', menu_button: false, quick_button: false, mobile_default: true, on_shown: null,
+                       observe: ['main', 'pad-left', 'pad-right', 'pad-meta'] });
   piccoletto_page_start();
 </script>
 </body>

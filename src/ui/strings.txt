@@ -42,8 +42,8 @@ home_menu = MENU
 # PAIR
 pair_title = PAIR
 pair_done = PAIRED WITH %s
-pair_mode_device = PAIR A DEVICE
-pair_mode_code = GENERATE PAIRING CODE
+pair_mode_device = ENTER A CODE
+pair_mode_code = GENERATE A CODE
 pair_discover = DISCOVER DEVICES
 pair_none_found = NO LOCAL DEVICES FOUND
 pair_enter_code = ENTER A CODE
@@ -59,7 +59,7 @@ pair_try_again = TRY AGAIN
 pair_type_this_code = TYPE THIS CODE ON THE OTHER DEVICE
 pair_send_code = SEND CODE
 pair_close = CLOSE
-pair_share_text = PICCOLETTO PAIRING CODE: %.3s %.3s %.3s. TYPE IT ON THE PICCOLO IN PAIR... > PAIR A DEVICE > ENTER A CODE.
+pair_share_text = PICCOLETTO PAIRING CODE: %.3s %.3s %.3s. ON THE PICCOLO, OPEN PAIR AND CHOOSE ENTER A CODE.
 pair_network_error = NETWORK ERROR
 trust_unreadable = PAIRED LIST UNREADABLE: PAIRINGS AREN'T SAVED
 
