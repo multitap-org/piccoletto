@@ -147,6 +147,7 @@ jobs:
           # exe_hash TARGET FILE: the program's own hash, for exe_sha256.
           : > exe_hashes
           exe_hash() {
+            [ -f "$2" ] || { echo "no program at $2 for $1"; exit 1; }   # never a build without its record
             echo "$1 $(sha256sum "$2" | cut -d ' ' -f 1)" >> exe_hashes
           }
           # flatpak_exe_hash TARGET BUNDLE PATH: the same for a file inside a Flatpak bundle.
@@ -164,7 +165,8 @@ jobs:
             dir=$(find artifacts -type d -path "*piccoletto-windows-$arch")
             [ -n "$dir" ] || { echo "no Windows $arch folder"; exit 1; }
             (cd "$dir" && zip -q -r -9 "$GITHUB_WORKSPACE/release/piccoletto-$version-windows-$arch.zip" .)
-            exe_hash "windows-$arch" "$dir/piccoletto.exe"
+            # The artifact may hold the files in a piccoletto/ folder (the zip unpacks into it).
+            exe_hash "windows-$arch" "$(find "$dir" -name piccoletto.exe | head -n 1)"
           done
           for arch in x86_64 aarch64; do
             cp "$(one "piccoletto-$arch.flatpak")" "release/piccoletto-$version-linux-$arch.flatpak"
