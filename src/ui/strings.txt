@@ -191,14 +191,12 @@ quick_hide_touch = HIDE TOUCH
 quick_show_touch = SHOW TOUCH
 quick_hide_touch_controls = HIDE TOUCH CONTROLS
 quick_show_touch_controls = SHOW TOUCH CONTROLS
-quick_show_stats = SHOW STATS
-quick_hide_stats = HIDE STATS
+quick_statistics = STATISTICS
 quick_rotate = ROTATE
 quick_leave = LEAVE
 quick_hint = HOLD START · B CLOSES
 
 # The pads and their status line (units like MS, FPS, MBPS stay as they are)
-pad_hotkey = HOTKEY
 status_headless = HEADLESS
 status_delay = DELAY
 status_lost = LOST
@@ -210,8 +208,18 @@ stream_connecting = CONNECTING…
 stream_no_game = NO GAME RUNNING
 stream_waiting_picture = WAITING FOR THE PICTURE…
 
-# REMOTE PLAY's STATS (stream_stats.h): this device's last second, the host's, and which holds it back
-stats_title = STATS
+# REMOTE PLAY's HUD card (remote_hud.h): who this phone is, the ping, the stream, the losses
+hud_port = PORT %d
+hud_guest_port = GUEST · PORT %d
+hud_watching = WATCHING
+hud_no_port = NO PORT
+hud_ping = %u MS · %s LOSS
+hud_rate = %u FPS · %s MBPS
+hud_lost = LOST %u
+hud_gaps = GAPS %u
+
+# REMOTE PLAY's STATISTICS (stream_stats.h): this device's last second, the host's, and which holds it back
+stats_title = STATISTICS
 stats_here = HERE %u FPS · DECODE %s MS · PING %u MS · LOST %u · DROPPED %u
 stats_host = HOST GAME %s FPS · SENT %s · CODE %s MS · SKIPPED %u
 stats_host_unknown = HOST: NO NUMBERS (AN OLDER PICCOLO)

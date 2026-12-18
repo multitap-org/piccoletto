@@ -57,7 +57,14 @@ struct PiccolettoSettings
     int32_t       pad_background  = 100;
     bool          pad_look_set    = false;
     StreamPacing  pacing          = StreamPacing::balanced;   // REMOTE PLAY's latency against smoothness
-    bool          stream_stats    = false;                    // REMOTE PLAY's STATS panel (both sides' numbers)
+    bool          stream_stats    = false;                    // REMOTE PLAY's STATISTICS panel (both sides' numbers)
+    // Where REMOTE PLAY's HUD card was left, one place per orientation
+    // (retroui's StatsHudSpot: its share of the picture's room, 0..1 each
+    // way; 0, 0 is the top left corner, the default).
+    float         hud_portrait_x  = 0.0f;
+    float         hud_portrait_y  = 0.0f;
+    float         hud_landscape_x = 0.0f;
+    float         hud_landscape_y = 0.0f;
     char          beacon[BEACON_NAME_SIZE] = "";               // BEACON SERVER: "" = the default (piccolo's net_beacon)
     // REMOTE PLAY's picture: piccolo's SCALING, INTEGER (AUTO): MAX OFFSCREEN,
     // FILTER and COLOR PROFILE (indices into frontends-common's

@@ -12,10 +12,10 @@
 #include "touch_pad.h"
 
 // The pad's layout (or its editor, while editing).
-static NavRequest draw_pad(const TouchUi* ui, const Localization* strings, const PadFrame* frame, PadLayout* layout, PadEditor* editor,
-                           bool hotkeys)
+static NavRequest draw_pad(const TouchUi* ui, const PadFrame* frame, PadLayout* layout, PadEditor* editor)
 {
-    layout->action_label = hotkeys ? piccoletto_text(strings, Str::pad_hotkey) : nullptr;   // (retroui's action button: piccoletto's HOTKEY)
+    // No action button: its HOTKEY never did anything (the host has no hotkey protocol yet; Andrés, 2026-12-18).
+    layout->action_label = nullptr;
     // retroui's menu button, between SELECT and START: the quick menu (as its arrow and holding START do).
     layout->menu_label = PIXEL_FONT_UTF8_MENU;
     if (editor->active)
@@ -30,7 +30,7 @@ static NavRequest draw_pad(const TouchUi* ui, const Localization* strings, const
 }
 
 NavRequest gamepad_screen_draw(const TouchUi* ui, const Localization* strings, int32_t port, const PadLink* link,
-                              bool hotkeys, PadLayouts* layouts, PadEditor* editor)
+                              PadLayouts* layouts, PadEditor* editor)
 {
     const RetroUiPalette* palette = &ui->palette;
     bool landscape = touch_ui_width(ui) > touch_ui_height(ui);
@@ -51,7 +51,7 @@ NavRequest gamepad_screen_draw(const TouchUi* ui, const Localization* strings, i
                 action = NavRequest::menu;
             }
         }
-        NavRequest pad = draw_pad(ui, strings, &frame, layout, editor, hotkeys);
+        NavRequest pad = draw_pad(ui, &frame, layout, editor);
         return pad != NavRequest::none ? pad : action;
     }
 
@@ -68,6 +68,6 @@ NavRequest gamepad_screen_draw(const TouchUi* ui, const Localization* strings, i
             action = NavRequest::menu;
         }
     }
-    NavRequest pad = draw_pad(ui, strings, &frame, layout, editor, hotkeys);
+    NavRequest pad = draw_pad(ui, &frame, layout, editor);
     return pad != NavRequest::none ? pad : action;
 }

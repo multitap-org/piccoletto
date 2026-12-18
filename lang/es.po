@@ -619,13 +619,9 @@ msgctxt "quick_show_touch_controls"
 msgid "SHOW TOUCH CONTROLS"
 msgstr "MOSTRAR CONTROLES TÁCTILES"
 
-msgctxt "quick_show_stats"
-msgid "SHOW STATS"
-msgstr "VER ESTADÍSTICAS"
-
-msgctxt "quick_hide_stats"
-msgid "HIDE STATS"
-msgstr "OCULTAR ESTADÍSTICAS"
+msgctxt "quick_statistics"
+msgid "STATISTICS"
+msgstr "ESTADÍSTICAS"
 
 msgctxt "quick_rotate"
 msgid "ROTATE"
@@ -638,10 +634,6 @@ msgstr "SALIR"
 msgctxt "quick_hint"
 msgid "HOLD START · B CLOSES"
 msgstr "MANTÉN START · B CIERRA"
-
-msgctxt "pad_hotkey"
-msgid "HOTKEY"
-msgstr "HOTKEY"
 
 msgctxt "status_headless"
 msgid "HEADLESS"
@@ -675,8 +667,40 @@ msgctxt "stream_waiting_picture"
 msgid "WAITING FOR THE PICTURE…"
 msgstr "ESPERANDO LA IMAGEN…"
 
+msgctxt "hud_port"
+msgid "PORT %d"
+msgstr "PUERTO %d"
+
+msgctxt "hud_guest_port"
+msgid "GUEST · PORT %d"
+msgstr "INVITADO · PUERTO %d"
+
+msgctxt "hud_watching"
+msgid "WATCHING"
+msgstr "MIRANDO"
+
+msgctxt "hud_no_port"
+msgid "NO PORT"
+msgstr "SIN PUERTO"
+
+msgctxt "hud_ping"
+msgid "%u MS · %s LOSS"
+msgstr "%u MS · %s PÉRDIDA"
+
+msgctxt "hud_rate"
+msgid "%u FPS · %s MBPS"
+msgstr "%u FPS · %s MBPS"
+
+msgctxt "hud_lost"
+msgid "LOST %u"
+msgstr "PERDIDOS %u"
+
+msgctxt "hud_gaps"
+msgid "GAPS %u"
+msgstr "HUECOS %u"
+
 msgctxt "stats_title"
-msgid "STATS"
+msgid "STATISTICS"
 msgstr "ESTADÍSTICAS"
 
 msgctxt "stats_here"

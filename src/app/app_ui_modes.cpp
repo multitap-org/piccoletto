@@ -322,6 +322,9 @@ void handle_action(App* app, NavRequest action)
             app->input.touch_with_gamepad = !app->input.touch_with_gamepad;
             close_menu(app);
             break;
+        case NavRequest::hud:
+            app->screens.hud.shown = !app->screens.hud.shown;   // (not saved: the picture starts clean)
+            break;
         case NavRequest::stats:
             app->settings.stream_stats = !app->settings.stream_stats;
             save_settings(app);

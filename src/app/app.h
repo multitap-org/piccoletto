@@ -10,6 +10,7 @@
 // not piccolo's AppPaths (piccoletto keeps only settings/: no cores, saves or
 // states). See the coherence notes, l4 and l6.
 
+#include "app_debug.h"
 #include "app_links.h"
 #include "app_shell.h"
 #include "hosts.h"
@@ -43,7 +44,8 @@ struct App
     bool           testing_headless_card = false;   // --screen remote_play-headless: GO HEADLESS's card, no host
     bool           testing_watch = false;   // --screen remote_play-watching: REMOTE PLAY as a host without GAMEPAD gives it
     bool           testing_removed = false; // --screen remote_play-removed: a guest's card when the host KICKs it
-    bool           testing_stats = false;   // --screen remote_play-stats: STATS with example numbers
+    bool           testing_stats = false;   // --screen remote_play-stats: STATISTICS with example numbers
+    HudPreview     testing_hud = HudPreview::none;   // --screen remote_play-hud-good / -worse / -bad: the HUD card's examples
     WebShell       web;               // the browser: the page has the controls (web_shell.h)
     AppLinks       links;             // piccoletto:// links: one copy takes them (app_links.h, as piccolo's)
     // The screens' words in LANGUAGE (piccoletto_text.h, as piccolo's App's

@@ -425,6 +425,53 @@ static float first_start_guide(App* app, bool draw)
     return SIDE_PANEL_GUIDE;
 }
 
+// --- REMOTE PLAY -----------------------------------------------------------
+
+// REMOTE PLAY with its HUD: the card's words from this frame's link, its
+// place from the settings (one per orientation); when a finger lets it go
+// somewhere new, that place is saved.
+static NavRequest draw_remote_play(App* app, const PadLink* link, bool show_touch)
+{
+    RemoteHud* hud = &app->screens.hud;
+    HudRole role = HudRole::player;
+    if (watch_only(app))
+    {
+        role = HudRole::watching;
+    }
+    else if (guest_mode(app))
+    {
+        role = HudRole::guest;
+    }
+    PadLink shown = *link;
+    if (app->testing_hud != HudPreview::none)
+    {
+        debug_hud_link(app->testing_hud, &shown);   // MENU > DEBUG > REMOTE PLAY: HUD ...: example numbers
+    }
+    int32_t port = app->testing_hud != HudPreview::none ? 1 : hosts_pad_port(&app->hosts);
+    // The console we stream when it's a link cable's (PORT 1 · GBA 2).
+    const NetStreamConsole* console = &app->hosts.stream.console;
+    const char* console_name = app->hosts.stream.console_known ? console->short_name.c_str() : nullptr;
+    remote_hud_fill(&hud->card, &app->strings, &shown, port, role, console_name);
+    bool landscape = touch_ui_width(&app->ui) > touch_ui_height(&app->ui);
+    float* spot_x = landscape ? &app->settings.hud_landscape_x : &app->settings.hud_portrait_x;
+    float* spot_y = landscape ? &app->settings.hud_landscape_y : &app->settings.hud_portrait_y;
+    hud->spot.x = *spot_x;
+    hud->spot.y = *spot_y;
+    NavRequest action = remote_play_screen_draw(&app->ui, &app->strings, show_touch, &app->stream.shape,
+                                                &app->screens.touch_pad.layouts, &app->screens.touch_pad.editor, hud);
+    // While a finger moves it the place follows; saved once it is let go.
+    if (hud->drag.moving || hud->dropped)
+    {
+        *spot_x = hud->spot.x;
+        *spot_y = hud->spot.y;
+    }
+    if (hud->dropped)
+    {
+        save_settings(app);
+    }
+    return action;
+}
+
 // What one frame's screens asked for: collected while drawing, done after it
 // (apply_taps), so nothing is sent, saved or forgotten from inside a draw.
 struct ScreenTaps
@@ -549,26 +596,11 @@ void draw_screen(App* app)
             break;
         case Screen::gamepad:
             action = gamepad_screen_draw(&app->ui, &app->strings, hosts_pad_port(&app->hosts), &link,
-                                         selected_allows(app, NET_CAP_STREAM), &app->screens.touch_pad.layouts, &app->screens.touch_pad.editor);
+                                         &app->screens.touch_pad.layouts, &app->screens.touch_pad.editor);
             break;
         case Screen::remote_play:
-        {
-            // The host, and the console we stream when it's a link cable's (HOST · GBA 2).
-            char host[160];
-            const NetStreamConsole* console = &app->hosts.stream.console;
-            if (app->hosts.stream.console_known && !console->short_name.empty())
-            {
-                std::snprintf(host, sizeof(host), "%s · %s", selected_host(app), console->short_name.c_str());
-            }
-            else
-            {
-                std::snprintf(host, sizeof(host), "%s", selected_host(app));
-            }
-            action = remote_play_screen_draw(&app->ui, &app->strings, host, hosts_pad_port(&app->hosts), &link,
-                                             selected_allows(app, NET_CAP_STREAM), show_touch, &app->stream.shape, &app->screens.touch_pad.layouts,
-                                             &app->screens.touch_pad.editor);
+            action = draw_remote_play(app, &link, show_touch);
             break;
-        }
         case Screen::debug:
             action = draw_debug(app, &taps.debug_pick);
             break;
@@ -609,7 +641,7 @@ void draw_screen(App* app)
         draw_pause_banner(app);
         if (app->screen == Screen::remote_play && (app->settings.stream_stats || app->testing_stats))
         {
-            // STATS (the quick menu's SHOW STATS): both sides' last second.
+            // STATISTICS (the quick menu's): both sides' last second.
             double game_fps = app->stream.view.has_picture ? app->stream.view.info.fps : 0.0;
             stream_stats_draw(&app->ui, &app->strings, &link, game_fps, 0.0f);
         }

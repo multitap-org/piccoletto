@@ -7,8 +7,8 @@
 // before they were shown. The host (its stream_stats; an older piccolo sends
 // none): the game's own rate there, the frames it sent us, its coding time
 // and the frames it had and didn't send. Then which side holds it back.
-// Toggled by the quick menu's SHOW STATS / HIDE STATS (kept in the settings);
-// MENU > DEBUG > REMOTE PLAY STATS shows it with example numbers.
+// Toggled by the quick menu's STATISTICS (kept in the settings);
+// MENU > DEBUG > REMOTE PLAY: STATISTICS shows it with example numbers.
 
 #include <cstdint>
 

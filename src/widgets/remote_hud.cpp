@@ -1,0 +1,150 @@
+// REMOTE PLAY's HUD: retroui's stats_hud with this app's numbers and words (remote_hud.h).
+
+#include "remote_hud.h"
+
+#include <cstdio>
+#include <cstring>
+
+#include "piccoletto_text.h"
+
+// `text` after what `out` holds, cut to its size (on a UTF-8 character's start).
+static void append(char* out, size_t size, const char* text)
+{
+    size_t used = std::strlen(out);
+    size_t length = std::strlen(text);
+    if (used + length >= size)
+    {
+        length = size - 1 - used;
+        while (length > 0 && (static_cast<unsigned char>(text[length]) & 0xC0u) == 0x80u)
+        {
+            length--;   // (not inside a character)
+        }
+    }
+    std::memcpy(out + used, text, length);
+    out[used + length] = '\0';
+}
+
+// The level from what REMOTE PLAY measures: the ping and loss of the link,
+// and the frames that arrived whole against those the host says it sent
+// (once it sends its numbers; an older piccolo doesn't).
+static StatsHudLevel link_level(const PadLink* link)
+{
+    StatsHudSignal signal;
+    signal.ready = link->state == LinkShown::ready;
+    signal.ping_ms = link->ping_ms;
+    signal.loss = link->loss;
+    double sent = link->host_sent_fps_100 / 100.0;
+    signal.sent_known = link->streaming && link->host_known && sent > 0.0;
+    signal.arriving = signal.sent_known ? static_cast<float>(static_cast<double>(link->fps) / sent) : 1.0f;
+    return stats_hud_level(&signal);
+}
+
+void remote_hud_fill(StatsHudCard* card, const Localization* strings, const PadLink* link, int32_t port, HudRole role,
+                     const char* console)
+{
+    *card = StatsHudCard{};
+    card->level = link_level(link);
+    bool on_port = role != HudRole::watching && port >= 1 && port <= static_cast<int32_t>(STATS_HUD_PORTS);
+    card->port_lit = on_port ? port - 1 : -1;
+    if (role == HudRole::watching)
+    {
+        std::snprintf(card->who, sizeof(card->who), "%s", piccoletto_text(strings, Str::hud_watching));
+    }
+    else if (!on_port)
+    {
+        std::snprintf(card->who, sizeof(card->who), "%s", piccoletto_text(strings, Str::hud_no_port));
+    }
+    else
+    {
+        Str who = role == HudRole::guest ? Str::hud_guest_port : Str::hud_port;
+        std::snprintf(card->who, sizeof(card->who), piccoletto_text(strings, who), static_cast<int>(port));
+    }
+    if (console != nullptr && console[0] != '\0')
+    {
+        append(card->who, sizeof(card->who), " · ");
+        append(card->who, sizeof(card->who), console);
+    }
+
+    if (link->state != LinkShown::ready)
+    {
+        // (CONNECTING itself shows over the picture: held_connecting.)
+        std::snprintf(card->ping, sizeof(card->ping), "%s",
+                      link->state == LinkShown::connecting ? "…" : piccoletto_text(strings, Str::home_offline));
+        return;
+    }
+    char loss[16];
+    if (link->loss > 0.0f)
+    {
+        std::snprintf(loss, sizeof(loss), "%.1f%%", static_cast<double>(link->loss) * 100.0);
+    }
+    else
+    {
+        std::snprintf(loss, sizeof(loss), "0%%");
+    }
+    std::snprintf(card->ping, sizeof(card->ping), piccoletto_text(strings, Str::hud_ping), static_cast<unsigned>(link->ping_ms), loss);
+    if (!link->streaming)
+    {
+        return;
+    }
+    char mbps[16];
+    std::snprintf(mbps, sizeof(mbps), "%.1f", static_cast<double>(link->kbps) / 1000.0);
+    std::snprintf(card->rate, sizeof(card->rate), piccoletto_text(strings, Str::hud_rate), static_cast<unsigned>(link->fps), mbps);
+    // Lost frames and audio gaps get their own line, only while there are any.
+    char lost[24] = {};
+    char gaps[24] = {};
+    if (link->lost > 0)
+    {
+        std::snprintf(lost, sizeof(lost), piccoletto_text(strings, Str::hud_lost), static_cast<unsigned>(link->lost));
+    }
+    if (link->audio_gaps > 0)
+    {
+        std::snprintf(gaps, sizeof(gaps), piccoletto_text(strings, Str::hud_gaps), static_cast<unsigned>(link->audio_gaps));
+    }
+    append(card->extra, sizeof(card->extra), lost);
+    if (lost[0] != '\0' && gaps[0] != '\0')
+    {
+        append(card->extra, sizeof(card->extra), " · ");
+    }
+    append(card->extra, sizeof(card->extra), gaps);
+}
+
+void remote_hud_draw_card(RemoteHud* hud, const TouchUi* ui, float x, float y, float width, float height, const PadFrame* frame,
+                          const PadLayout* layout)
+{
+    hud->dropped = false;
+    if (!hud->shown)
+    {
+        hud->drag = StatsHudDrag{};
+        return;
+    }
+    StatsHudRect picture;
+    picture.x = x;
+    picture.y = y;
+    picture.width = width;
+    picture.height = height;
+    StatsHudRect card;
+    stats_hud_card_size(ui, &hud->card, &card.width, &card.height);
+    stats_hud_place(&hud->spot, &picture, card.width, card.height, &card.x, &card.y);
+    // Moved first (before the pad plays: a finger it takes isn't the pad's),
+    // then drawn where it is now.
+    StatsHudRect squares = stats_hud_squares_rect(ui);
+    StatsHudMove move = stats_hud_drag(&hud->drag, ui->fingers, static_cast<float>(ui->scale), &card, &picture, frame, layout,
+                                       &squares, &hud->spot);
+    hud->dropped = move == StatsHudMove::dropped;
+    stats_hud_place(&hud->spot, &picture, card.width, card.height, &card.x, &card.y);
+    stats_hud_card_draw(ui, &hud->card, card.x, card.y);
+}
+
+NavRequest remote_hud_draw_squares(const RemoteHud* hud, const TouchUi* ui)
+{
+    NavRequest action = NavRequest::none;
+    if (stats_hud_square(ui, "##hud_square", &hud->card.level, hud->shown))
+    {
+        action = NavRequest::hud;
+    }
+    if (stats_hud_menu_square(ui, "##hud_menu"))
+    {
+        action = NavRequest::menu;
+    }
+    return action;
+}

@@ -43,7 +43,10 @@ static const DebugPreview PREVIEWS[] = {
     {"remote_play-connecting", "REMOTE PLAY: CONNECTING (HOST SILENT, COUNTDOWN)"},
     {"remote_play-headless", "REMOTE PLAY: GO HEADLESS CARD"},
     {"remote_play-console", "REMOTE PLAY: A LINK CONSOLE (GBA 2, ▶ GBA 3 IN THE QUICK MENU)"},
-    {"remote_play-stats", "REMOTE PLAY: STATS (A SLOW HOST)"},
+    {"remote_play-stats", "REMOTE PLAY: STATISTICS (A SLOW HOST)"},
+    {"remote_play-hud-good", "REMOTE PLAY: HUD (A GOOD CONNECTION)"},
+    {"remote_play-hud-worse", "REMOTE PLAY: HUD (A WORSE CONNECTION)"},
+    {"remote_play-hud-bad", "REMOTE PLAY: HUD (A BAD CONNECTION)"},
     {"settings", "SETTINGS"},
     {"settings-themes", "SETTINGS: THEME'S LIST"},
     {"files-unreadable", "SETTINGS COULD NOT BE READ"},
@@ -67,6 +70,11 @@ void debug_preview_clear(App* app)
     app->testing_watch = false;
     app->testing_removed = false;
     app->testing_stats = false;
+    if (app->testing_hud != HudPreview::none)
+    {
+        app->screens.hud.shown = false;   // (the preview showed the card)
+    }
+    app->testing_hud = HudPreview::none;
     app->testing_headless_card = false;
     app->testing_reconnecting = false;
     app->testing_silent_since = 0;
@@ -128,12 +136,26 @@ bool debug_preview_setup(App* app, const char* name, Screen* screen, PreviewOver
     }
     if (std::strcmp(name, "remote_play-stats") == 0)
     {
-        // STATS with example numbers: a host whose game runs at 33 (no host needed).
+        // STATISTICS with example numbers: a host whose game runs at 33 (no host needed).
         app->testing = true;
         app->testing_stats = true;
         app->settings.stream_stats = true;
         *screen = Screen::remote_play;
         return true;
+    }
+    static const char* const HUD_NAMES[] = {"remote_play-hud-good", "remote_play-hud-worse", "remote_play-hud-bad"};
+    static const HudPreview HUD_PREVIEWS[] = {HudPreview::good, HudPreview::worse, HudPreview::bad};
+    for (int32_t i = 0; i < 3; i++)
+    {
+        if (std::strcmp(name, HUD_NAMES[i]) == 0)
+        {
+            // The HUD card shown over REMOTE PLAY with one level's numbers (no host needed).
+            app->testing = true;
+            app->testing_hud = HUD_PREVIEWS[i];
+            app->screens.hud.shown = true;
+            *screen = Screen::remote_play;
+            return true;
+        }
     }
     if (std::strcmp(name, "remote_play-headless") == 0)
     {
@@ -280,4 +302,34 @@ void debug_stream_stats(PadLink* link)
     link->host_skipped = 0;
     link->host_sent_fps_100 = 3305;
     link->host_pending = 2048;
+}
+
+void debug_hud_link(HudPreview preview, PadLink* link)
+{
+    // The mockup's three: 20 ms, 65 ms with a little loss, 140 ms losing frames.
+    link->state = LinkShown::ready;
+    link->streaming = true;
+    link->host_known = true;
+    link->ping_ms = 20;
+    link->loss = 0.0f;
+    link->fps = 60;
+    link->host_sent_fps_100 = 6000;
+    link->kbps = 2400;
+    link->lost = 0;
+    link->audio_gaps = 0;
+    if (preview == HudPreview::worse)
+    {
+        link->ping_ms = 65;
+        link->loss = 0.004f;
+        link->kbps = 2100;
+    }
+    else if (preview == HudPreview::bad)
+    {
+        link->ping_ms = 140;
+        link->loss = 0.032f;
+        link->fps = 52;
+        link->kbps = 1100;
+        link->lost = 12;
+        link->audio_gaps = 3;
+    }
 }
