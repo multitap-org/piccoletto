@@ -278,7 +278,7 @@ if(TARGET frontend_download)
     target_compile_definitions(piccoletto PRIVATE PICCOLETTO_HTTP=1)
 endif()
 
-set(PICCOLETTO_VERSION_BASE 0.3.1)
+set(PICCOLETTO_VERSION_BASE 0.3.5)
 multitap_version(PICCOLETTO_VERSION ${PICCOLETTO_VERSION_BASE} "${CMAKE_CURRENT_SOURCE_DIR}")
 multitap_write_version_header("${PICCOLETTO_GENERATED}" piccoletto PICCOLETTO_VERSION "${PICCOLETTO_VERSION}")
 target_include_directories(piccoletto PRIVATE "${PICCOLETTO_GENERATED}")
