@@ -868,7 +868,7 @@ function piccoletto_shell_pad_shown(shown) {
 function piccoletto_shell_start() {
   const hash = location.hash;
   const app_ui = location.search.indexOf('ui=app') >= 0;   // (platform_page_has_controls' own test)
-  if (hash.indexOf('join=') >= 0 && !app_ui) {
+  if (hash.toLowerCase().indexOf('join=') >= 0 && !app_ui) {   // (any case: the app reads it lowercased)
     piccoletto_shell.join_link = hash;
     history.replaceState(null, '', location.pathname + location.search);
   }
