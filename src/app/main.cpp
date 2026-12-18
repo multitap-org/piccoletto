@@ -25,6 +25,7 @@
 #include "app_console.h"
 #include "app_links.h"
 #include "app_loop.h"
+#include "idle_pace.h"
 #include "app_shell.h"
 #include "app_storage.h"
 #include "haptics.h"
@@ -133,9 +134,32 @@ static bool app_frame(App* app)
     return app->running;
 }
 
+// Never faster than the display, as piccolo's idle loop (idle_pace.h):
+// vsync should hold the loop there, but a driver forcing it off, or a frame
+// skipped while the window is resized, spun it (Andrés, 2026-12-18: coil
+// whine with the window maximized). On the desktop's loop only: the
+// browser's animation frames already follow the display.
+static void pace_loop(App* app)
+{
+    static uint64_t last_end_ns = 0;
+    if (!app_loop_can_wait())
+    {
+        return;
+    }
+    uint64_t sleep = idle_pace_sleep_ns(last_end_ns, SDL_GetTicksNS(), app_shell_display_refresh_hz(&app->shell));
+    if (sleep > 0)
+    {
+        SDL_DelayNS(sleep);
+    }
+    last_end_ns = SDL_GetTicksNS();
+}
+
 static bool app_frame_callback(void* data)
 {
-    return app_frame(static_cast<App*>(data));
+    App* app = static_cast<App*>(data);
+    bool running = app_frame(app);
+    pace_loop(app);
+    return running;
 }
 
 // The browser is leaving (app_loop_on_leave): what piccoletto writes when a
