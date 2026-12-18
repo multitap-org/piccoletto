@@ -50,8 +50,9 @@
 // --- The options ------------------------------------------------------------
 
 // Desktop testing: --screen <name> opens on that screen (main has the names
-// that are a screen with example data: pair-typing, devices...), --landscape
-// starts with the window turned, --aspect W:H sets the stream's shape (4:3,
+// that are a screen with example data: pair-typing, devices...), --portrait
+// starts with the window upright (a computer starts on its side: Andrés,
+// 2026-12-18; --landscape is still taken), --aspect W:H sets the stream's shape (4:3,
 // 8:7, 2:3 for the DS...), --edit opens GAMEPAD / REMOTE PLAY in EDIT LAYOUT.
 // --pair-link and --join open a link (Android's intents arrive that way).
 static bool parse_aspect(const char* text, RemoteStream* stream)
@@ -157,7 +158,15 @@ struct AppOptions
     Screen      first = Screen::home;
     std::string link_beacon;   // opened with a link: its beacon (open_link)
     std::string join_link;     // opened with a guest link (--join, or the browser's #join=)
+    // A computer's window starts on its side (Andrés, 2026-12-18: "piccoletto
+    // en PC debe abrir en landscape por defecto"); a phone or the browser
+    // follows the device (upright here, as before: SDL on Android may pick
+    // its orientation from the window's shape).
+#if defined(__ANDROID__) || defined(__EMSCRIPTEN__)
     bool        landscape = false;
+#else
+    bool        landscape = true;
+#endif
     bool        edit = false;
     PreviewOverlay overlay = PreviewOverlay::none;
     // As typed (pointers into argv), applied once the App exists (apply_options).
@@ -173,6 +182,7 @@ enum class AppOption : uint32_t
 {
     screen,
     landscape,
+    portrait,
     aspect,
     edit,
     pair_link,
@@ -181,7 +191,8 @@ enum class AppOption : uint32_t
 
 static const AppArgOption APP_OPTIONS[] = {
     {"--screen", "NAME", 1, "open a MENU > DEBUG preview at start (first-start, home, pair, pair-typing, devices...)"},
-    {"--landscape", nullptr, 0, "start with the window on its side"},
+    {"--landscape", nullptr, 0, "start with the window on its side (the default on a computer)"},
+    {"--portrait", nullptr, 0, "start with the window upright, phone-shaped"},
     {"--aspect", "W:H", 1, "the stream's shape for REMOTE PLAY's previews (4:3, 8:7, 2:3 for the DS...)"},
     {"--edit", nullptr, 0, "with --screen on GAMEPAD or REMOTE PLAY: open EDIT LAYOUT"},
     {"--pair-link", "LINK", 1, "open PAIR for a piccoletto://pair link (Android passes it)"},
@@ -213,6 +224,7 @@ static int parse_options(int argc, char** argv, AppOptions* options)
         {
             case AppOption::screen:    options->screen = found.values[0]; break;
             case AppOption::landscape: options->landscape = true; break;
+            case AppOption::portrait:  options->landscape = false; break;
             case AppOption::aspect:    options->aspect = found.values[0]; break;
             case AppOption::edit:      options->edit = true; break;
             case AppOption::pair_link: options->pair_link = found.values[0]; break;
