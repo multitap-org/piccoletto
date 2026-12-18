@@ -1,0 +1,55 @@
+# The dev channel's daily build (Andrés, 2026-12-18: "dev una vez al día").
+# Each night it runs release.yml on dev, which publishes the rolling `dev`
+# prerelease (releases.get-piccolo.app/piccoletto/dev/), but only if dev moved
+# since the `dev` tag, the commit of the last dev build. A push to dev starts
+# no CI of its own.
+#
+# GitHub runs a schedule only from the default branch, so the nightly run
+# starts once this file is on main. Until then, and any time, a dev build can
+# be started by hand: this workflow's "Run workflow" (it checks dev the same
+# way), or release.yml's on dev (it builds whatever dev holds).
+name: Dev daily
+
+on:
+  schedule:
+    - cron: '0 8 * * *'   # 03:00 in Colombia
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Build even if dev hasn't moved since the last dev build
+        type: boolean
+        default: false
+
+concurrency:
+  group: dev-daily
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    name: Build dev if it moved
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Compare dev with the last dev build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          FORCE: ${{ inputs.force || false }}
+        run: |
+          head=$(gh api "repos/$REPO/commits/dev" --jq .sha)
+          built=$(gh api "repos/$REPO/git/refs/tags/dev" --jq .object.sha 2>/dev/null || true)
+          echo "dev $head, last dev build ${built:-none}"
+          if [ "$head" = "$built" ] && [ "$FORCE" != true ]; then
+            echo "dev hasn't moved: no build today"
+            exit 0
+          fi
+          running=$(gh run list --repo "$REPO" --workflow release.yml --branch dev \
+            --json status --jq '[.[] | select(.status != "completed")] | length')
+          if [ "$running" != 0 ] && [ "$FORCE" != true ]; then
+            echo "a dev build is already running"
+            exit 0
+          fi
+          gh workflow run release.yml --repo "$REPO" --ref dev
+          echo "started release.yml on dev"

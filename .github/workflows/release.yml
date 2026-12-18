@@ -22,12 +22,14 @@
 # files replace those of one rolling prerelease, tag `snapshot`, with a
 # snapshot.cfg instead of manifest.cfg (same format, tag=snapshot, plus
 # commit). publish-apps.sh signs each one with the snapshot key, serves it as
-# latest and keeps the last one of each day. Every push to dev does the same
-# with a rolling prerelease tag `dev` and a dev.cfg (tag=dev, the same
-# snapshot version): served at releases.get-piccolo.app/piccoletto/dev/,
-# newest only, where the links point until there's a release (Andrés,
-# 2026-12-18). A manual run on another branch builds the same way and
-# publishes nothing.
+# latest and keeps the last one of each day. dev does the same once a day
+# (Andrés, 2026-12-18: "dev una vez al día"), with a rolling prerelease tag
+# `dev` and a dev.cfg (tag=dev, the same snapshot version): served at
+# releases.get-piccolo.app/piccoletto/dev/, newest only, where the links
+# point until there's a release. A push to dev starts nothing (CI only on the
+# way to main): dev-daily.yml runs this workflow on dev each night if dev
+# moved since the `dev` tag, and a manual run on dev publishes the same way.
+# A manual run on another branch builds and publishes nothing.
 #
 # Refuses to release without the Android release key in the secrets (never a
 # debug APK in a release) or when the tag doesn't match
@@ -37,7 +39,7 @@ name: Release
 
 on:
   push:
-    branches: [main, dev]
+    branches: [main]
     tags: ['v*']
   workflow_dispatch:
 
@@ -87,7 +89,9 @@ jobs:
             # main's builds are the snapshot channel, dev's the dev channel.
             channel=snapshot
             [ "${{ github.ref }}" = refs/heads/dev ] && channel=dev
-            if [ "${{ github.event_name }}" = push ] && { [ "${{ github.ref }}" = refs/heads/main ] || [ "${{ github.ref }}" = refs/heads/dev ]; }; then
+            # A push to main, or a manual (or dev-daily.yml's) run on dev.
+            if { [ "${{ github.event_name }}" = push ] && [ "${{ github.ref }}" = refs/heads/main ]; } ||
+               { [ "${{ github.event_name }}" = workflow_dispatch ] && [ "${{ github.ref }}" = refs/heads/dev ]; }; then
               publish=true
               if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASS" ]; then
                 echo "no Android release key in the secrets: this $channel build is built, not published"
@@ -258,7 +262,7 @@ jobs:
           else
             gh api -X POST "repos/$REPO/git/refs" -f ref="refs/tags/$CHANNEL" -f sha="${{ github.sha }}" > /dev/null
           fi
-          notes="${{ github.ref_name }}'s latest build, ${{ needs.check.outputs.version }} (${{ github.sha }}). Replaced by every push to ${{ github.ref_name }}; releases.get-piccolo.app signs and serves it."
+          notes="${{ github.ref_name }}'s latest build, ${{ needs.check.outputs.version }} (${{ github.sha }}). Replaced by the next build of ${{ github.ref_name }}; releases.get-piccolo.app signs and serves it."
           if ! gh release view "$CHANNEL" --repo "$REPO" > /dev/null 2>&1; then
             gh release create "$CHANNEL" --repo "$REPO" --title "piccoletto $CHANNEL" --notes "$notes" --prerelease --latest=false
           fi
