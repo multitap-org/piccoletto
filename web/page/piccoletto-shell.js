@@ -33,7 +33,7 @@ const piccoletto_shell = {
   text: '',             // its JSON (redrawn only when it changes)
   active: false,        // the app has its web shell on (else ?ui=app: the page steps aside)
   pane_open: false,
-  pane_page: 'hosts',   // root, hosts, pair, browser, remote
+  pane_page: 'settings',   // settings or pair
   tab: 'play',          // the quick menu's
   picked: -1,           // DEVICES: the device picked to move (index in the host's list)
   forget_asked: -1,     // a host whose FORGET was pressed once (pressed again: forgotten)
@@ -65,6 +65,15 @@ function piccoletto_name_field(id, value) {
 }
 
 // THEME's choices, sorted by name, " (HD)" after an HD theme's (as piccolo's THEME).
+// A <select> of `labels`, `picked` chosen (SETTINGS' shader and pacing).
+function piccoletto_list_select(id, labels, picked) {
+  let html = '<select class="field" id="' + id + '">';
+  labels.forEach(function (label, i) {
+    html += '<option value="' + i + '"' + (i === picked ? ' selected' : '') + '>' + piccoletto_esc(label) + '</option>';
+  });
+  return html + '</select>';
+}
+
 function piccoletto_theme_select(id, s) {
   const themes = s.settings.themes.map(function (theme, i) {
     return { index: i, name: (PICCOLETTO_THEME_NAMES[theme.key] || theme.key) + (theme.hd ? ' (HD)' : '') };
@@ -420,9 +429,9 @@ function piccoletto_render_picture(s) {
   }
 }
 
-// --- SETTINGS: FILES' twin ---------------------------------------------------------
-
-const PICCOLETTO_PANE_PATHS = { root: [], hosts: ['Hosts'], pair: ['Pair a device'], browser: ['This browser'], remote: ['Remote play'] };
+// --- SETTINGS and PAIR: the side panel ----------------------------------------------
+// SETTINGS is one page, its settings at once: the hosts, this browser, REMOTE
+// PLAY. PAIR (the strip's button) has the panel to itself.
 
 function piccoletto_render_pane(s) {
   const pane = document.getElementById('pane');
@@ -431,48 +440,30 @@ function piccoletto_render_pane(s) {
     return;
   }
   const page = piccoletto_shell.pane_page;
-  // Typing in a field: don't redraw it under the fingers.
+  // Typing in a field or picking from a list: don't redraw it under the fingers.
   if (document.activeElement !== null && document.activeElement.closest('#pane-list') !== null &&
-      document.activeElement.tagName === 'INPUT') {
+      (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'SELECT')) {
     return;
   }
-  let path = '<button class="plain" data-page="root">Settings</button>';
-  for (const part of PICCOLETTO_PANE_PATHS[page]) {
-    path += '<span>/</span><button class="plain" data-page="' + page + '">' + piccoletto_esc(part) + '</button>';
-  }
-  document.getElementById('pane-path').innerHTML = path;
+  document.getElementById('pane-title').textContent = page === 'pair' ? 'Pair' : 'Settings';
   let rows = '';
   let footer = 'Saved in this browser';
-  if (page === 'root') {
-    rows = '<li class="folder" data-page="hosts"><span class="name">Hosts</span><span class="size">' + s.hosts.length + '</span></li>' +
-           '<li class="folder" data-page="pair"><span class="name">Pair a device</span></li>' +
-           '<li class="folder" data-page="browser"><span class="name">This browser</span></li>' +
-           '<li class="folder" data-page="remote"><span class="name">Remote play</span></li>' +
-           '<li><span class="name">piccoletto</span><span class="size">' + piccoletto_esc(s.version) + '</span></li>';
-  } else if (page === 'hosts') {
-    rows = piccoletto_pane_hosts(s);
-    footer = s.hosts.length + ' paired';
-  } else if (page === 'pair') {
+  if (page === 'pair') {
     rows = piccoletto_pane_pair(s);
     footer = 'The code lives while this stays open';
-  } else if (page === 'browser') {
-    rows = '<li class="block"><span class="hint">This browser\'s name (how piccolo shows it)</span>' +
+  } else {
+    rows = '<li class="head">Hosts</li>' + piccoletto_pane_hosts(s) +
+           '<li class="head">This browser</li>' +
+           '<li class="block"><span class="hint">Name (how piccolo shows it)</span>' +
            '<span style="display:flex;gap:4px">' + piccoletto_name_field('name-field', s.settings.name) +
-           '<span class="actions" style="visibility:visible"><button type="button" data-act="name">Save</button></span></span></li>' +
-           '<li class="block"><span class="hint">Theme</span>' + piccoletto_theme_select('theme-field', s) + '</li>' +
+           '<span class="actions" style="visibility:visible"><button type="button" data-act="name">Save</button></span></span>' +
+           '<span class="hint">Theme</span>' + piccoletto_theme_select('theme-field', s) +
+           '<span class="hint">Remote play shader</span>' + piccoletto_list_select('shader-field', s.settings.shaders, s.settings.shader) +
+           '<span class="hint">Remote play pacing</span>' + piccoletto_list_select('pacing-field', PICCOLETTO_PACING, s.settings.pacing) +
+           '</li>' +
            '<li class="choice' + (s.settings.vibrate ? ' on' : '') + '" data-act="vibrate"><span class="radio"></span><span class="name">Vibrate on press</span>' +
            '<span class="size">Phones</span></li>';
-  } else {
-    rows = '<li class="head">Shader</li>';
-    s.settings.shaders.forEach(function (label, i) {
-      rows += '<li class="choice' + (s.settings.shader === i ? ' on' : '') + '" data-shader="' + i + '"><span class="radio"></span>' +
-              '<span class="name">' + piccoletto_esc(label) + '</span></li>';
-    });
-    rows += '<li class="head">Pacing</li>';
-    PICCOLETTO_PACING.forEach(function (label, i) {
-      rows += '<li class="choice' + (s.settings.pacing === i ? ' on' : '') + '" data-pacing="' + i + '"><span class="radio"></span>' +
-              '<span class="name">' + label + '</span></li>';
-    });
+    footer = 'Saved in this browser · piccoletto ' + s.version;
   }
   const list = document.getElementById('pane-list');
   if (list.dataset.html !== rows) {
@@ -790,7 +781,7 @@ function piccoletto_act(name) {
     case 'home': piccoletto_go('home'); break;
     case 'menu': piccoletto_cmd(PICCOLETTO_CMD.menu, 1); break;
     case 'resume': piccoletto_cmd(PICCOLETTO_CMD.menu, 0); break;
-    case 'settings': piccoletto_cmd(PICCOLETTO_CMD.menu, 0); piccoletto_open_pane('remote'); break;   // beside the game, which goes on
+    case 'settings': piccoletto_cmd(PICCOLETTO_CMD.menu, 0); piccoletto_open_pane('settings'); break;   // beside the game, which goes on
     case 'fullscreen': piccoletto_page_fullscreen(); break;
     case 'headless_on': piccoletto_cmd(PICCOLETTO_CMD.headless, 1); break;
     case 'headless_off': piccoletto_cmd(PICCOLETTO_CMD.headless, 0); break;
@@ -928,6 +919,10 @@ function piccoletto_shell_start() {
   document.addEventListener('change', function (event) {
     if (event.target !== null && event.target.id === 'theme-field') {
       piccoletto_cmd(PICCOLETTO_CMD.set_theme, Number(event.target.value));
+    } else if (event.target !== null && event.target.id === 'shader-field') {
+      piccoletto_cmd(PICCOLETTO_CMD.set_shader, Number(event.target.value));
+    } else if (event.target !== null && event.target.id === 'pacing-field') {
+      piccoletto_cmd(PICCOLETTO_CMD.set_pacing, Number(event.target.value));
     }
   });
   document.addEventListener('click', piccoletto_click);
@@ -961,11 +956,9 @@ function piccoletto_shell_start() {
     if (piccoletto_shell.pane_open) {
       piccoletto_close_pane();
     } else {
-      piccoletto_open_pane('hosts');
+      piccoletto_open_pane('settings');
     }
   });
-  document.getElementById('pane-hosts').addEventListener('click', function () { piccoletto_open_pane('hosts'); });
-  document.getElementById('pane-pair').addEventListener('click', function () { piccoletto_open_pane('pair'); });
   document.getElementById('pane-close').addEventListener('click', piccoletto_close_pane);
   document.getElementById('menu-open').addEventListener('click', function () { piccoletto_cmd(PICCOLETTO_CMD.menu, 1); });
   document.getElementById('fullscreen').addEventListener('click', function () {
