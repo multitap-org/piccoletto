@@ -21,15 +21,12 @@ struct AppStream
     double               logged_at = 0.0;
     double         sampled = 0.0;     // when they were taken
     PadLink        rates = {};        // the last second's fps, rate, losses
-    // TUNING (Andrés, 2026-12-16, Q7): the picture rolls in when the host
-    // moves us to another console.
+    // CONNECTING when the host moves us to another console.
     uint32_t       console_changes = 0;   // hosts' count already played
-    bool           tuning = false;
-    uint64_t       tuning_start_ms = 0;
-    // CONNECTING held (Andrés, 2026-12-17): the host silent for a second,
-    // over GAMEPAD and REMOTE PLAY with its countdown (held_connecting.h).
+    // CONNECTING on entering a mode, RECONNECTING while the host is silent,
+    // over GAMEPAD and REMOTE PLAY (held_connecting.h).
     HeldConnecting held = {};
-    // TUNING out of a mode (leave_mode), then HOME.
+    // Noise out of a mode (leave_mode), then HOME.
     bool           leaving = false;
     uint64_t       leaving_start_ms = 0;
 };

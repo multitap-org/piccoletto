@@ -28,7 +28,7 @@
 #include "net_stream.h"
 #include "picture_settings.h"
 #include "shader_library.h"   // ShaderLibrary
-#include "screen_effect_params.h"
+#include "vhs_params.h"
 #include "video_output.h"
 #include "video_texture.h"
 
@@ -57,7 +57,11 @@ struct StreamView
     uint32_t             profile_applied = PICTURE_COLOR_PROFILE_COUNT;   // stage 0's profile numbers (COUNT: none set)
     const ShaderLibrary* library = nullptr;  // nullptr / not loaded: no shaders on Vulkan (OpenGL ES needs none)
     bool                 drawn = false;      // this frame drew the picture (record it)
-    ScreenEffectParams   effect = {};        // this frame's screen effect (TUNING when the console changes)
+    float                shown_x = 0.0f;     // where, retro pixels (the VHS look's words go over it)
+    float                shown_y = 0.0f;
+    float                shown_width = 0.0f;
+    float                shown_height = 0.0f;
+    VhsParams            vhs = {};           // this frame's VHS look (held_connecting.h), under the preset
 };
 
 // The shader stages: `preset_path` the preset to run (a .slangp or .glpreset

@@ -21,6 +21,9 @@ static const char* const LANGUAGE_KEYS[] = {"auto", "en", "es"};
 static_assert(sizeof(LANGUAGE_KEYS) / sizeof(LANGUAGE_KEYS[0]) == static_cast<size_t>(AppLanguage::count),
               "a key for every language");
 static const char* const PACING_KEYS[] = {"latency", "balanced", "smooth"};
+// (piccolo's keys.)
+static const char* const STATISTICS_KEYS[STATISTICS_COUNT] = {"off", "fps", "detailed", "timing"};
+static const char* const STATISTICS_POSITION_KEYS[STATISTICS_POSITION_COUNT] = {"top_left", "top_right", "bottom_left", "bottom_right"};
 
 const char* app_language_key(AppLanguage language)
 {
@@ -157,30 +160,6 @@ static void write_percent(SettingsFile* file, const char* key, int32_t value)
     settings_file_set(file, "", key, text);
 }
 
-// A share 0..1 at `key`, kept as thousandths (an integer: no locale's decimal point), if there and valid.
-static void read_share(const SettingsFile* file, const char* key, float* out)
-{
-    const char* text = settings_file_get(file, "", key);
-    if (text == nullptr)
-    {
-        return;
-    }
-    char* end = nullptr;
-    long value = std::strtol(text, &end, 10);
-    if (end != text && value >= 0 && value <= 1000)
-    {
-        *out = static_cast<float>(value) / 1000.0f;
-    }
-}
-
-static void write_share(SettingsFile* file, const char* key, float value)
-{
-    float clamped = value > 0.0f ? (value < 1.0f ? value : 1.0f) : 0.0f;
-    char text[16];
-    std::snprintf(text, sizeof(text), "%ld", std::lround(clamped * 1000.0f));
-    settings_file_set(file, "", key, text);
-}
-
 static const char* shader_key(bool gl)
 {
     return gl ? "remote_play_shader_gl" : "remote_play_shader";
@@ -254,12 +233,22 @@ void piccoletto_settings_load(PiccolettoSettings* settings, const SettingsFile* 
     {
         std::snprintf(settings->beacon, sizeof(settings->beacon), "%s", beacon);
     }
-    const char* stream_stats = settings_file_get(file, "", "remote_play_stats");
-    settings->stream_stats = stream_stats != nullptr && std::strcmp(stream_stats, "true") == 0;
-    read_share(file, "remote_play_hud_portrait_x", &settings->hud_portrait_x);
-    read_share(file, "remote_play_hud_portrait_y", &settings->hud_portrait_y);
-    read_share(file, "remote_play_hud_landscape_x", &settings->hud_landscape_x);
-    read_share(file, "remote_play_hud_landscape_y", &settings->hud_landscape_y);
+    // (Before 2026-12-18: remote_play_stats, the panel with both sides' numbers.)
+    const char* old_stats = settings_file_get(file, "", "remote_play_stats");
+    bool panel = old_stats != nullptr && std::strcmp(old_stats, "true") == 0;
+    piccoletto_settings_set_statistics(
+        settings, static_cast<uint32_t>(find_key(settings_file_get(file, "", "remote_play_statistics"), STATISTICS_KEYS,
+                                                 static_cast<int32_t>(STATISTICS_COUNT),
+                                                 static_cast<int32_t>(panel ? STATISTICS_TIMING : STATISTICS_OFF))));
+    if (settings->statistics == STATISTICS_OFF)
+    {
+        uint32_t level = static_cast<uint32_t>(find_key(settings_file_get(file, "", "remote_play_statistics_shown"), STATISTICS_KEYS,
+                                                        static_cast<int32_t>(STATISTICS_COUNT), static_cast<int32_t>(STATISTICS_DETAILED)));
+        settings->statistics_shown = level != STATISTICS_OFF ? level : STATISTICS_DETAILED;
+    }
+    settings->statistics_position = static_cast<uint32_t>(
+        find_key(settings_file_get(file, "", "remote_play_statistics_position"), STATISTICS_POSITION_KEYS,
+                 static_cast<int32_t>(STATISTICS_POSITION_COUNT), 0));
     settings->pacing = static_cast<StreamPacing>(
         find_key(settings_file_get(file, "", "remote_play_pacing"), PACING_KEYS, static_cast<int32_t>(StreamPacing::count), 1));
     // One key per GPU path: a device that changes path keeps the other's choice.
@@ -294,17 +283,19 @@ void piccoletto_settings_save(const PiccolettoSettings* settings, SettingsFile* 
     write_percent(file, "touch_pad_background_opacity", settings->pad_background);
     settings_file_set(file, "", "touch_pad_look_set", settings->pad_look_set ? "true" : "false");
     settings_file_set(file, "", "net_beacon", settings->beacon);
-    const char* const OLD_KEYS[] = {"theme", "vibrate", "overlay_opacity"};   // (before 2026-11-30)
+    const char* const OLD_KEYS[] = {"theme", "vibrate", "overlay_opacity",   // (before 2026-11-30)
+                                    "remote_play_stats", "remote_play_hud_portrait_x", "remote_play_hud_portrait_y",
+                                    "remote_play_hud_landscape_x", "remote_play_hud_landscape_y"};   // (before 2026-12-18)
     for (size_t i = 0; i < sizeof(OLD_KEYS) / sizeof(OLD_KEYS[0]); i++)
     {
         settings_file_remove(file, "", OLD_KEYS[i]);
     }
     settings_file_set(file, "", "remote_play_pacing", PACING_KEYS[static_cast<int32_t>(settings->pacing)]);
-    settings_file_set(file, "", "remote_play_stats", settings->stream_stats ? "true" : "false");
-    write_share(file, "remote_play_hud_portrait_x", settings->hud_portrait_x);
-    write_share(file, "remote_play_hud_portrait_y", settings->hud_portrait_y);
-    write_share(file, "remote_play_hud_landscape_x", settings->hud_landscape_x);
-    write_share(file, "remote_play_hud_landscape_y", settings->hud_landscape_y);
+    settings_file_set(file, "", "remote_play_statistics", STATISTICS_KEYS[settings->statistics < STATISTICS_COUNT ? settings->statistics : 0]);
+    settings_file_set(file, "", "remote_play_statistics_shown",
+                      STATISTICS_KEYS[settings->statistics_shown < STATISTICS_COUNT ? settings->statistics_shown : 0]);
+    settings_file_set(file, "", "remote_play_statistics_position",
+                      STATISTICS_POSITION_KEYS[settings->statistics_position < STATISTICS_POSITION_COUNT ? settings->statistics_position : 0]);
     settings_file_set(file, "", shader_key(settings->shader_gl), shader_preset(settings->shader_gl, settings->shader)->key);
     settings_file_set(file, "", "remote_play_scaling", PICTURE_SCALING_KEYS[settings->scaling < PICTURE_SCALING_COUNT ? settings->scaling : 0]);
     char offscreen[16];
@@ -324,4 +315,18 @@ StreamPacingPlan stream_pacing_plan(StreamPacing pacing, uint32_t usual_in_fligh
     plan.start_late = pacing == StreamPacing::latency;
     plan.host_delay = pacing == StreamPacing::smooth;
     return plan;
+}
+
+void piccoletto_settings_set_statistics(PiccolettoSettings* settings, uint32_t statistics)
+{
+    settings->statistics = statistics < STATISTICS_COUNT ? statistics : STATISTICS_OFF;
+    if (settings->statistics != STATISTICS_OFF)
+    {
+        settings->statistics_shown = settings->statistics;
+    }
+}
+
+void piccoletto_settings_toggle_statistics(PiccolettoSettings* settings)
+{
+    piccoletto_settings_set_statistics(settings, settings->statistics == STATISTICS_OFF ? settings->statistics_shown : STATISTICS_OFF);
 }

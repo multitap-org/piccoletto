@@ -15,7 +15,6 @@
 #include "piccoletto_settings.h"
 #include "net_timing.h"
 #include "piccoletto_text.h"
-#include "screen_effect_signal.h"
 #include "shader_presets.h"
 #include "stream_view.h"
 
@@ -64,7 +63,7 @@ static void apply_pacing(App* app)
 // --- The stream each frame --------------------------------------------------
 
 // How long the modes' connection has heard nothing from the host (0 =
-// heard, or no mode). DEBUG's CONNECTING held fakes it: a silence that
+// heard, or no mode). DEBUG's RECONNECTING fakes it: a silence that
 // starts over when its countdown ends.
 static uint32_t modes_silent_ms(App* app, uint64_t now_ms)
 {
@@ -87,7 +86,7 @@ static bool modes_connected(App* app)
     {
         return false;
     }
-    return app->testing_silent_since != 0 || hosts_pad_link(&app->hosts).state == LinkShown::ready;
+    return app->testing_silent_since != 0 || app->testing_intro || hosts_pad_link(&app->hosts).state == LinkShown::ready;
 }
 
 // Every 5 s in REMOTE PLAY, the log says what arrived (Andrés, 2026-12-17:
@@ -126,32 +125,36 @@ static void log_stream_rates(App* app, const NetClientStreamStats* stats, double
 }
 
 // REMOTE PLAY: the newest picture uploaded; the stream's shape, or why
-// there's no picture. GAMEPAD and REMOTE PLAY: CONNECTING held while the
-// host is silent.
+// there's no picture. GAMEPAD and REMOTE PLAY: CONNECTING, and RECONNECTING
+// while the host is silent.
 void update_stream(App* app)
 {
     RemoteStream* stream = &app->stream.shape;
     stream->view = &app->stream.view;
     stream->shell = &app->shell;
     apply_pacing(app);
-    held_connecting_update(&app->stream.held, modes_silent_ms(app, SDL_GetTicks()), modes_connected(app), SDL_GetTicks());
-    // TUNING out of the mode (leave_mode), over whatever else plays; HOME at its end.
-    app->stream.held.tuning = false;
-    if (app->stream.leaving)
+    uint64_t now_ms = SDL_GetTicks();
+    HeldConnecting* held = &app->stream.held;
+    // Out of the mode (leave_mode), over whatever else plays; HOME at its end.
+    if (app->stream.leaving && now_ms - app->stream.leaving_start_ms >= HELD_LEAVING_MS)
     {
-        ScreenEffectParams tuning;
-        if (screen_effect_tuning_at(SDL_GetTicks() - app->stream.leaving_start_ms, &tuning))
-        {
-            app->stream.held.params = tuning;
-            app->stream.held.caption = ScreenEffectCaption{};
-            app->stream.held.tuning = true;
-        }
-        else
-        {
-            go_to(app, Screen::home);
-            return;
-        }
+        go_to(app, Screen::home);
+        *held = HeldConnecting{};
+        return;
     }
+    if (app->stream.leaving && !held->leaving)
+    {
+        held_connecting_leave(held, now_ms);
+    }
+    else if (!app->stream.leaving && held->leaving)
+    {
+        *held = HeldConnecting{};   // something else took the screen meanwhile
+    }
+    if (app->testing_intro && !held_connecting_shown(held))
+    {
+        held_connecting_again(held, now_ms);   // DEBUG's preview: again and again
+    }
+    held_connecting_update(held, modes_silent_ms(app, now_ms), hosts_pad_link(&app->hosts).ping_ms, modes_connected(app), now_ms);
     if (app->screen != Screen::remote_play)
     {
         if (app->shaders.check.state == ShaderCheckState::asking)
@@ -198,30 +201,13 @@ void update_stream(App* app)
     stream_view_set_picture(view, picture_scaling(app->settings.scaling), app->settings.max_offscreen,
                             picture_filter(app->settings.filter));
     stream_view_update(view, &app->hosts, &app->shell);
-    // Another console on the host (a PORT MANAGER move): TUNING.
-    uint64_t now_ms = SDL_GetTicks();
+    // Another console on the host (a PORT MANAGER move).
     if (app->hosts.stream.console_changes != app->stream.console_changes)
     {
         app->stream.console_changes = app->hosts.stream.console_changes;
-        app->stream.tuning = true;
-        app->stream.tuning_start_ms = now_ms;
+        held_connecting_again(held, now_ms);
     }
-    view->effect = ScreenEffectParams{};
-    if (app->stream.tuning)
-    {
-        app->stream.tuning = screen_effect_tuning_at(now_ms - app->stream.tuning_start_ms, &view->effect);
-    }
-    if (held_connecting_shown(&app->stream.held))
-    {
-        // CONNECTING held on the picture (its caption is drawn over it, app_ui.cpp).
-        const ScreenEffectParams* held = &app->stream.held.params;
-        view->effect.noise = held->noise > view->effect.noise ? held->noise : view->effect.noise;
-        view->effect.seed = held->seed;
-        view->effect.roll = held->roll;   // (the entrance's CONNECTING rolls the picture)
-        view->effect.tracking_y = held->tracking_y;
-        view->effect.tracking_height = held->tracking_height;
-        view->effect.tracking_fill = held->tracking_fill;
-    }
+    view->vhs = held->params;   // (the words are drawn over it, app_ui.cpp)
     measure_shader_check(app, view->has_picture);
     // The last second's rates, for the status line.
     double now = static_cast<double>(SDL_GetTicks()) / 1000.0;

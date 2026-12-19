@@ -70,7 +70,7 @@ static NavRequest draw_pad(const TouchUi* ui, const PadFrame* frame, PadLayout* 
 }
 
 NavRequest remote_play_screen_draw(const TouchUi* ui, const Localization* strings, bool show_touch, const RemoteStream* stream,
-                                  PadLayouts* layouts, PadEditor* editor, RemoteHud* hud)
+                                  PadLayouts* layouts, PadEditor* editor, const RemoteHud* hud)
 {
     const RetroUiPalette* palette = &ui->palette;
     float width = touch_ui_width(ui);
@@ -109,14 +109,12 @@ NavRequest remote_play_screen_draw(const TouchUi* ui, const Localization* string
             touch_ui_rect(ui, 0.0f, 0.0f, width, height, touch_pad_background_color(palette, layout->look));
         }
     }
-    // Picture < HUD card < pad: the card is moved before the pad plays (a
-    // finger on a pad part stays the pad's) and drawn under it.
+    // Picture < HUD card < pad.
     draw_picture(ui, strings, stream, px, py, pw, ph);
     NavRequest squares = NavRequest::none;
     if (!editor->active)
     {
-        bool over = !placement.below && show_touch;
-        remote_hud_draw_card(hud, ui, px, py, pw, ph, over ? &placement.frame : nullptr, over ? layout : nullptr);
+        remote_hud_draw_card(hud, ui, px, py, pw, ph);
         squares = remote_hud_draw_squares(hud, ui);
     }
     NavRequest pad = draw_pad(ui, &placement.frame, layout, editor, show_touch);

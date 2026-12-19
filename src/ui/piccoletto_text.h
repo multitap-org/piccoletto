@@ -36,6 +36,8 @@ const char* piccoletto_shader_label(const Localization* strings, bool gl, int32_
 // frontends-common's picture_settings.h lists ("?" past the list), and MAX
 // OFFSCREEN's percent ("5%", "5.5%") into `out`.
 const char* piccoletto_scaling_label(const Localization* strings, uint32_t index);
+const char* piccoletto_statistics_label(const Localization* strings, uint32_t index);            // STATISTICS_*
+const char* piccoletto_statistics_position_label(const Localization* strings, uint32_t index);   // its corner
 const char* piccoletto_filter_label(const Localization* strings, uint32_t index);
 const char* piccoletto_color_profile_label(const Localization* strings, uint32_t index);
 void piccoletto_offscreen_label(double percent, char* out, size_t size);

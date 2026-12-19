@@ -2,6 +2,8 @@
 
 #include "piccoletto_text.h"
 
+#include "piccoletto_settings.h"
+
 #include <cstdio>
 #include <string>
 
@@ -70,6 +72,21 @@ static const Str COLOR_PROFILE_NAMES[] = {
 };
 static_assert(sizeof(COLOR_PROFILE_NAMES) / sizeof(COLOR_PROFILE_NAMES[0]) == PICTURE_COLOR_PROFILE_COUNT,
               "a name for every color profile");
+
+static const Str STATISTICS_NAMES[STATISTICS_COUNT] = {Str::value_off, Str::statistics_fps, Str::statistics_detailed,
+                                                       Str::statistics_timing};
+static const Str STATISTICS_POSITION_NAMES[STATISTICS_POSITION_COUNT] = {Str::position_top_left, Str::position_top_right,
+                                                                         Str::position_bottom_left, Str::position_bottom_right};
+
+const char* piccoletto_statistics_label(const Localization* strings, uint32_t index)
+{
+    return index < STATISTICS_COUNT ? piccoletto_text(strings, STATISTICS_NAMES[index]) : "?";
+}
+
+const char* piccoletto_statistics_position_label(const Localization* strings, uint32_t index)
+{
+    return index < STATISTICS_POSITION_COUNT ? piccoletto_text(strings, STATISTICS_POSITION_NAMES[index]) : "?";
+}
 
 const char* piccoletto_scaling_label(const Localization* strings, uint32_t index)
 {

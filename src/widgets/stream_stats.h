@@ -1,22 +1,11 @@
 #pragma once
 
-// REMOTE PLAY's STATS (Andrés, 2026-12-17: one look tells whether the host or
-// the network is the limit): a small see-through panel at the top, centered, with
-// both sides' last second. This device: the whole frames that arrived, the
-// decoding time, the round trip, frames lost on the way and frames dropped
-// before they were shown. The host (its stream_stats; an older piccolo sends
-// none): the game's own rate there, the frames it sent us, its coding time
-// and the frames it had and didn't send. Then which side holds it back.
-// Toggled by the quick menu's STATISTICS (kept in the settings);
-// MENU > DEBUG > REMOTE PLAY: STATISTICS shows it with example numbers.
+// Which side holds REMOTE PLAY's stream back (Andrés, 2026-12-17: one look
+// tells whether the host or the network is the limit), from both sides' last
+// second. STATISTICS at TIMING says it (remote_hud.h), and so does the web page.
 
-#include <cstdint>
-
-#include "localization.h"
 #include "pad_link.h"
-#include "touch_ui.h"
 
-// Which side holds the stream back, from the numbers.
 enum class StreamLimit
 {
     unknown,    // not enough to tell (no host numbers yet)
@@ -27,6 +16,3 @@ enum class StreamLimit
 
 // `game_fps`: the rate the game should run at (the stream's info; 60 when unknown).
 StreamLimit stream_stats_limit(const PadLink* link, double game_fps);
-
-// Draws the panel at the top, centered, under `top` (retro pixels).
-void stream_stats_draw(const TouchUi* ui, const Localization* strings, const PadLink* link, double game_fps, float top);

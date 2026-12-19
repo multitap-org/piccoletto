@@ -699,38 +699,6 @@ msgctxt "hud_gaps"
 msgid "GAPS %u"
 msgstr "HUECOS %u"
 
-msgctxt "stats_title"
-msgid "STATISTICS"
-msgstr "ESTADÍSTICAS"
-
-msgctxt "stats_here"
-msgid "HERE %u FPS · DECODE %s MS · PING %u MS · LOST %u · DROPPED %u"
-msgstr "AQUÍ %u FPS · DECODIFICAR %s MS · PING %u MS · PERDIDOS %u · DESCARTADOS %u"
-
-msgctxt "stats_host"
-msgid "HOST GAME %s FPS · SENT %s · CODE %s MS · SKIPPED %u"
-msgstr "HOST JUEGO %s FPS · ENVIADOS %s · CODIFICAR %s MS · SALTADOS %u"
-
-msgctxt "stats_host_unknown"
-msgid "HOST: NO NUMBERS (AN OLDER PICCOLO)"
-msgstr "HOST: SIN DATOS (UN PICCOLO ANTERIOR)"
-
-msgctxt "stats_limit_unknown"
-msgid "WAITING FOR THE HOST'S NUMBERS…"
-msgstr "ESPERANDO LOS DATOS DEL HOST…"
-
-msgctxt "stats_limit_none"
-msgid "THE GAME ARRIVES AT FULL SPEED"
-msgstr "EL JUEGO LLEGA A VELOCIDAD COMPLETA"
-
-msgctxt "stats_limit_host"
-msgid "SLOW: THE HOST (ITS GAME RUNS BELOW SPEED)"
-msgstr "LENTO: EL HOST (SU JUEGO VA POR DEBAJO DE LA VELOCIDAD)"
-
-msgctxt "stats_limit_network"
-msgid "SLOW: THE NETWORK (FRAMES DON'T ARRIVE IN TIME)"
-msgstr "LENTO: LA RED (LOS CUADROS NO LLEGAN A TIEMPO)"
-
 msgctxt "pause_menu"
 msgid "MENU"
 msgstr "MENÚ"
@@ -902,3 +870,103 @@ msgstr "MANTENER"
 msgctxt "shader_slow_revert_n"
 msgid "REVERT (%d)"
 msgstr "REVERTIR (%d)"
+
+msgctxt "stats_here"
+msgid "DECODE %s MS · DROPPED %u"
+msgstr "DECODIFICAR %s MS · PERDIDOS %u"
+
+msgctxt "stats_host"
+msgid "HOST %s FPS · SENT %s"
+msgstr "HOST %s FPS · ENVIADOS %s"
+
+msgctxt "stats_host_work"
+msgid "CODE %s MS · SKIPPED %u"
+msgstr "CODIFICAR %s MS · SALTADOS %u"
+
+msgctxt "stats_host_unknown"
+msgid "AN OLDER PICCOLO, NO NUMBERS"
+msgstr "UN PICCOLO ANTERIOR, SIN DATOS"
+
+msgctxt "stats_limit_unknown"
+msgid "WAITING FOR THE HOST"
+msgstr "ESPERANDO AL HOST"
+
+msgctxt "stats_limit_none"
+msgid "THE GAME IS AT FULL SPEED"
+msgstr "EL JUEGO VA A TODA VELOCIDAD"
+
+msgctxt "stats_limit_host"
+msgid "THE HOST IS SLOW"
+msgstr "EL HOST VA LENTO"
+
+msgctxt "stats_limit_network"
+msgid "THE NETWORK IS SLOW"
+msgstr "LA RED VA LENTA"
+
+msgctxt "vhs_play"
+msgid "PLAY"
+msgstr "PLAY"
+
+msgctxt "vhs_pause"
+msgid "PAUSE"
+msgstr "PAUSA"
+
+msgctxt "vhs_connecting"
+msgid "CONNECTING"
+msgstr "CONECTANDO"
+
+msgctxt "vhs_reconnecting"
+msgid "RECONNECTING"
+msgstr "RECONECTANDO"
+
+msgctxt "vhs_weak_signal"
+msgid "SIGNAL [WEAK]"
+msgstr "SEÑAL [DÉBIL]"
+
+msgctxt "vhs_ping"
+msgid "PING"
+msgstr "PING"
+
+msgctxt "settings_statistics"
+msgid "REMOTE PLAY STATISTICS"
+msgstr "ESTADÍSTICAS DE REMOTE PLAY"
+
+msgctxt "settings_statistics_help"
+msgid "A CARD OVER THE GAME WITH NUMBERS TO JUDGE THE CONNECTION. FPS SHOWS THE FRAMES THAT ARRIVE. DETAILED ADDS THE PORT, THE PING, WHAT GETS LOST AND THE BITRATE. TIMING ADDS HOW BOTH SIDES KEEP UP AND WHICH ONE IS SLOW. THE SIGNAL BARS OVER THE GAME SHOW AND HIDE IT TOO."
+msgstr "UNA TARJETA SOBRE EL JUEGO CON NÚMEROS PARA JUZGAR LA CONEXIÓN. FPS MUESTRA LOS CUADROS QUE LLEGAN. DETALLADO AGREGA EL PUERTO, EL PING, LO QUE SE PIERDE Y LA TASA DE BITS. TIEMPOS AGREGA CÓMO VAN LOS DOS LADOS Y CUÁL VA LENTO. LAS BARRAS DE SEÑAL SOBRE EL JUEGO TAMBIÉN LA MUESTRAN Y LA OCULTAN."
+
+msgctxt "settings_statistics_position"
+msgid "STATISTICS POSITION"
+msgstr "POSICIÓN DE LAS ESTADÍSTICAS"
+
+msgctxt "statistics_fps"
+msgid "FPS"
+msgstr "FPS"
+
+msgctxt "statistics_detailed"
+msgid "DETAILED"
+msgstr "DETALLADO"
+
+msgctxt "statistics_timing"
+msgid "TIMING"
+msgstr "TIEMPOS"
+
+msgctxt "position_top_left"
+msgid "TOP LEFT"
+msgstr "ARRIBA A LA IZQUIERDA"
+
+msgctxt "position_top_right"
+msgid "TOP RIGHT"
+msgstr "ARRIBA A LA DERECHA"
+
+msgctxt "position_bottom_left"
+msgid "BOTTOM LEFT"
+msgstr "ABAJO A LA IZQUIERDA"
+
+msgctxt "position_bottom_right"
+msgid "BOTTOM RIGHT"
+msgstr "ABAJO A LA DERECHA"
+
+msgctxt "hud_fps"
+msgid "%u FPS"
+msgstr "%u FPS"

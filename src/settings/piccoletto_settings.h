@@ -33,6 +33,14 @@ enum class StreamPacing
     count,
 };
 
+// STATISTICS: how much the HUD card says, as piccolo's.
+constexpr uint32_t STATISTICS_OFF = 0;
+constexpr uint32_t STATISTICS_FPS = 1;
+constexpr uint32_t STATISTICS_DETAILED = 2;   // who this phone is, the ping, the loss, the bitrate
+constexpr uint32_t STATISTICS_TIMING = 3;     // and both sides' last second (stream_stats.h)
+constexpr uint32_t STATISTICS_COUNT = 4;
+constexpr uint32_t STATISTICS_POSITION_COUNT = 4;
+
 struct PiccolettoSettings
 {
     char          phone_name[PHONE_NAME_SIZE] = "MY PHONE";   // how piccolo shows this phone
@@ -57,14 +65,11 @@ struct PiccolettoSettings
     int32_t       pad_background  = 100;
     bool          pad_look_set    = false;
     StreamPacing  pacing          = StreamPacing::balanced;   // REMOTE PLAY's latency against smoothness
-    bool          stream_stats    = false;                    // REMOTE PLAY's STATISTICS panel (both sides' numbers)
-    // Where REMOTE PLAY's HUD card was left, one place per orientation
-    // (retroui's StatsHudSpot: its share of the picture's room, 0..1 each
-    // way; 0, 0 is the top left corner, the default).
-    float         hud_portrait_x  = 0.0f;
-    float         hud_portrait_y  = 0.0f;
-    float         hud_landscape_x = 0.0f;
-    float         hud_landscape_y = 0.0f;
+    // REMOTE PLAY's HUD card (remote_hud.h), piccolo's STATISTICS and its
+    // POSITION: STATISTICS_* below, and the corner (retroui's StatsHudCorner).
+    uint32_t      statistics          = 0;
+    uint32_t      statistics_shown    = 2;   // the level the HUD square brings back (not OFF)
+    uint32_t      statistics_position = 0;
     char          beacon[BEACON_NAME_SIZE] = "";               // BEACON SERVER: "" = the default (piccolo's net_beacon)
     // REMOTE PLAY's picture: piccolo's SCALING, INTEGER (AUTO): MAX OFFSCREEN,
     // FILTER and COLOR PROFILE (indices into frontends-common's
@@ -82,6 +87,11 @@ struct PiccolettoSettings
     // first_start_done) counts as done: existing installs never see it.
     bool          first_start_done = false;
 };
+
+// STATISTICS changed: OFF keeps the level for the HUD square and the quick menu.
+void piccoletto_settings_set_statistics(PiccolettoSettings* settings, uint32_t statistics);
+// OFF, or the last level again.
+void piccoletto_settings_toggle_statistics(PiccolettoSettings* settings);
 
 // What a screen changed while it was drawn: `next` is the settings with it
 // (the app starts it as a copy and sets it after the frame).

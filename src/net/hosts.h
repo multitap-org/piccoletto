@@ -255,7 +255,7 @@ struct HostsStream
     uint32_t               pause_causes = 0;         // NET_PAUSE_* (net_settings.h): USER is the toggle
     // The console we stream (stream_console: a link cable console, GBA 2),
     // once the host named it; `console_changes` counts its changes of
-    // number (the app plays TUNING on each).
+    // number (the app plays CONNECTING on each).
     bool                   console_known = false;
     NetStreamConsole       console;
     uint32_t               console_changes = 0;

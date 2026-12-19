@@ -46,6 +46,7 @@ struct App
     bool           testing_removed = false; // --screen remote_play-removed: a guest's card when the host KICKs it
     bool           testing_stats = false;   // --screen remote_play-stats: STATISTICS with example numbers
     HudPreview     testing_hud = HudPreview::none;   // --screen remote_play-hud-good / -worse / -bad: the HUD card's examples
+    bool           testing_intro = false;   // --screen gamepad-intro / remote_play-intro: CONNECTING, again and again
     WebShell       web;               // the browser: the page has the controls (web_shell.h)
     AppLinks       links;             // piccoletto:// links: one copy takes them (app_links.h, as piccolo's)
     // The screens' words in LANGUAGE (piccoletto_text.h, as piccolo's App's

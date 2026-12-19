@@ -1,57 +1,64 @@
 #pragma once
 
-// CONNECTING held over GAMEPAD and REMOTE PLAY (Andrés, 2026-12-17): when
-// nothing has come from the host for NET_SESSION_SILENT_MS the session isn't
-// dropped; it holds up to NET_SESSION_HOLD_MS (multitap-net's net_timing.h)
-// and keeps trying. Meanwhile the screen shows CONNECTING (frontends-common's
-// screen_effect_signal.h: the noise and the VHS tracking bar, held, its fill
-// running down) with the seconds left on its caption ("CONNECTING… 54").
-// When the host answers again the bar goes down and off and the mode simply
-// goes on; at the end of the hold the connection closes as any other does.
+// CONNECTING and RECONNECTING over GAMEPAD and REMOTE PLAY, with the VHS look
+// of frontends-common's vhs_effect.h (Andrés, 2026-12-18; piccolo-agents
+// docs/mockups/vhs-tracking).
 //
-// REMOTE PLAY: the effect plays on the picture (the screen effect pass of its
-// VideoOutput); GAMEPAD has no picture, so the same knobs are drawn over the
-// pad with plain rectangles (noise as scattered dots, the bar, its fill).
-// Either way the caption is drawn here.
+//   CONNECTING    on entering a mode, and when the host moves us to another
+//                 console: 5 s of a tape looking for its signal.
+//   RECONNECTING  nothing has come from the host for NET_SESSION_SILENT_MS:
+//                 the session isn't dropped, it holds up to
+//                 NET_SESSION_HOLD_MS (multitap-net's net_timing.h) and keeps
+//                 trying (Andrés, 2026-12-17). It says the real time since the
+//                 host's last word as its PING, and the seconds left. When the
+//                 host answers it shows the new ping and goes, and the mode
+//                 simply goes on; at the end of the hold the connection closes
+//                 as any other does.
 //
-// Also on entering a mode (Andrés, 2026-12-18: "cuando recien te conectas
-// tambien sale el connecting por unos segundos, puro eye candy"): piccolo's
-// CONNECTING (screen_effect_connecting_at, SCREEN_EFFECT_CONNECTING_MS) plays
-// once over the first picture or the pad.
+// Leaving a mode, the picture is lost in the same noise, without words.
+//
+// REMOTE PLAY: the effect plays on the picture (its VideoOutput's VHS pass,
+// under the shader preset); GAMEPAD has no picture, so noise is drawn over the
+// pad with plain rectangles. The words (retroui's vhs_osd.h) are drawn here.
 
 #include <cstdint>
 
-#include "screen_effect_signal.h"
+#include "vhs_effect.h"
+#include "vhs_osd.h"
 
 struct Localization;
+struct StreamView;
 struct TouchUi;
+
+constexpr uint64_t HELD_LEAVING_MS = 1000;
 
 struct HeldConnecting
 {
-    bool     held = false;         // shown now (the session is silent)
-    bool     connected = false;    // in a mode with the connection ready, last frame
-    bool     intro = false;        // the entrance's CONNECTING playing
-    bool     tuning = false;       // TUNING out of the mode (app_stream.cpp sets it after the update)
-    uint64_t intro_start_ms = 0;
-    bool     releasing = false;    // the host answered: the bar goes
-    uint64_t release_start_ms = 0;
-    float    release_fill = 0.0f;  // the bar's fill when it was let go (its last held frame's)
-    uint32_t seconds_left = 0;     // the caption's countdown
-    ScreenEffectParams  params = {};    // this frame's knobs
-    ScreenEffectCaption caption = {};
+    bool        connected = false;   // in a mode with the connection ready, last frame
+    bool        leaving = false;     // the mode is being left: no words
+    VhsEffect   vhs = {};
+    VhsParams   params = {};         // this frame's knobs
+    VhsOsdFacts facts = {};
 };
 
 // Each frame, from how long the session has been silent (PadLink's
-// silent_ms; 0 = it's heard) and whether it's still there (`connected`: in
-// a mode, the connection ready). A hold that ends without it (closed at
-// NET_SESSION_HOLD_MS, or the mode left) just stops: CONNECTING's release
-// is only for a session heard again.
-void held_connecting_update(HeldConnecting* held, uint32_t silent_ms, bool connected, uint64_t now_ms);
+// silent_ms; 0 = it's heard), its `ping_ms` and whether it's still there
+// (`connected`: in a mode, the connection ready). A hold that ends without it
+// (closed at NET_SESSION_HOLD_MS, or the mode left) just stops.
+void held_connecting_update(HeldConnecting* held, uint32_t silent_ms, uint32_t ping_ms, bool connected, uint64_t now_ms);
 
-// Whether anything shows this frame (held, or its end playing).
+// CONNECTING again: the host moved us to another console. Nothing while RECONNECTING shows.
+void held_connecting_again(HeldConnecting* held, uint64_t now_ms);
+
+// The mode is left: the noise alone, for HELD_LEAVING_MS.
+void held_connecting_leave(HeldConnecting* held, uint64_t now_ms);
+
+// Whether anything shows this frame.
 bool held_connecting_shown(const HeldConnecting* held);
 
-// Over the whole screen, after the mode's screen was drawn. `picture`: the
-// knobs already play on a picture (REMOTE PLAY's), only the caption is drawn;
-// else (GAMEPAD) the noise and the bar are drawn too.
-void held_connecting_draw(const HeldConnecting* held, const TouchUi* ui, const Localization* strings, bool picture);
+// After the mode's screen was drawn. `picture`: the effect already plays on
+// it, only the words are drawn, over it; nullptr (GAMEPAD): the noise too,
+// over the whole screen. `squares`: REMOTE PLAY's two at the top right are
+// there, the words go under them.
+void held_connecting_draw(const HeldConnecting* held, const TouchUi* ui, const Localization* strings, const StreamView* picture,
+                          bool squares);

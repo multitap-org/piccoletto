@@ -130,26 +130,31 @@ int main()
         check(bad.pad_fill == 20 && !bad.pad_look_set, "opacities: out of 0..100 is ignored");
     }
 
-    // REMOTE PLAY's HUD card: one place per orientation, kept as thousandths.
+    // STATISTICS: its level and corner, the level the HUD square brings back,
+    // and the panel from before it.
     {
         PiccolettoSettings set;
-        set.hud_portrait_x = 1.0f;
-        set.hud_portrait_y = 0.25f;
-        set.hud_landscape_x = 0.5f;
-        set.hud_landscape_y = 1.0f;
+        check(set.statistics == STATISTICS_OFF, "statistics: off at first");
+        piccoletto_settings_toggle_statistics(&set);
+        check(set.statistics == STATISTICS_DETAILED, "statistics: the square brings DETAILED the first time");
+        piccoletto_settings_set_statistics(&set, STATISTICS_TIMING);
+        piccoletto_settings_toggle_statistics(&set);
+        check(set.statistics == STATISTICS_OFF, "statistics: the square hides it");
+        set.statistics_position = 3;
         SettingsFile file;
+        settings_file_set(&file, "", "remote_play_hud_portrait_x", "250");
         piccoletto_settings_save(&set, &file);
-        const char* saved = settings_file_get(&file, "", "remote_play_hud_portrait_y");
-        check(saved != nullptr && std::strcmp(saved, "250") == 0, "hud: saved as thousandths");
+        check(settings_file_get(&file, "", "remote_play_hud_portrait_x") == nullptr, "statistics: the dragged places are gone");
         PiccolettoSettings read;
         piccoletto_settings_load(&read, &file);
-        check(read.hud_portrait_x == 1.0f && read.hud_portrait_y == 0.25f && read.hud_landscape_x == 0.5f &&
-                  read.hud_landscape_y == 1.0f,
-              "hud: both orientations read back");
-        settings_file_set(&file, "", "remote_play_hud_landscape_x", "2000");
-        PiccolettoSettings bad;
-        piccoletto_settings_load(&bad, &file);
-        check(bad.hud_landscape_x == 0.0f, "hud: out of 0..1000 is ignored");
+        check(read.statistics == STATISTICS_OFF && read.statistics_position == 3, "statistics: read back");
+        piccoletto_settings_toggle_statistics(&read);
+        check(read.statistics == STATISTICS_TIMING, "statistics: the last level again, after a restart too");
+        SettingsFile old;
+        settings_file_set(&old, "", "remote_play_stats", "true");
+        PiccolettoSettings upgraded;
+        piccoletto_settings_load(&upgraded, &old);
+        check(upgraded.statistics == STATISTICS_TIMING, "statistics: the old panel is TIMING");
     }
 
     // FIRST START: shown once, while piccoletto.cfg has no first_start_done.

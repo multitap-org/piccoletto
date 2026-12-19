@@ -238,6 +238,31 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
     }
     y += CONTROL + ROW_GAP;
 
+    // The HUD card: piccolo's STATISTICS, and its POSITION while there is one.
+    y = label(ui, x, y, piccoletto_text(strings, Str::settings_statistics));
+    int32_t statistics = touch_ui_stepper(ui, "##statistics", piccoletto_statistics_label(strings, settings->statistics), x, y,
+                                          column, CONTROL, TouchStep::list);
+    if (statistics != 0)
+    {
+        piccoletto_settings_set_statistics(&change->next, setting_list_step(settings->statistics, statistics, STATISTICS_COUNT));
+        change->changed = true;
+    }
+    y += CONTROL;
+    y = setting_hint(ui, x, y, column, piccoletto_text(strings, Str::settings_statistics_help)) + ROW_GAP;
+    if (settings->statistics != STATISTICS_OFF)
+    {
+        y = label(ui, x, y, piccoletto_text(strings, Str::settings_statistics_position));
+        int32_t corner = touch_ui_stepper(ui, "##statistics_position",
+                                          piccoletto_statistics_position_label(strings, settings->statistics_position), x, y, column,
+                                          CONTROL, TouchStep::list);
+        if (corner != 0)
+        {
+            change->next.statistics_position = setting_list_step(settings->statistics_position, corner, STATISTICS_POSITION_COUNT);
+            change->changed = true;
+        }
+        y += CONTROL + ROW_GAP;
+    }
+
     // The picture: piccolo's SCALING, MAX OFFSCREEN, FILTER and COLOR PROFILE
     // (frontends-common's picture_settings.h), lists with ◀ / ▶, the percent
     // with - / +. Applied by REMOTE PLAY's picture (stream_view.h).

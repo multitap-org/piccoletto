@@ -1,28 +1,26 @@
-// CONNECTING held over the modes (held_connecting.h).
+// CONNECTING and RECONNECTING over the modes (held_connecting.h).
 
 #include "held_connecting.h"
-
-#include <cstdio>
 
 #include "net_timing.h"
 #include "piccoletto_text.h"
 #include "retro_ui.h"   // retro_ui_color_with_alpha
+#include "stats_hud.h"
+#include "stream_view.h"
 #include "touch_ui.h"
 
-// GAMEPAD's drawn noise: this many dots at full noise (CONNECTING's 0.4),
-// each this big (retro pixels).
+// GAMEPAD's drawn noise: this many dots, each this big (retro pixels).
 constexpr uint32_t NOISE_DOTS = 700;
 constexpr float    NOISE_DOT = 2.0f;
-constexpr float    NOISE_FULL = 0.4f;
-constexpr float    DIM = 0.45f;          // the pad dimmed behind it, at full noise
+constexpr float    DIM = 0.45f;          // the pad dimmed behind it
+constexpr float    BEAM_HEIGHT = 0.12f;  // of the screen
+constexpr float    BEAM_ALPHA = 0.3f;
 constexpr uint32_t WHITE = 0xFFFFFFFFu;
 constexpr uint32_t BLACK = 0xFF000000u;
 
-void held_connecting_update(HeldConnecting* held, uint32_t silent_ms, bool connected, uint64_t now_ms)
+void held_connecting_update(HeldConnecting* held, uint32_t silent_ms, uint32_t ping_ms, bool connected, uint64_t now_ms)
 {
-    held->params = ScreenEffectParams{};
-    held->caption = ScreenEffectCaption{};
-    if (!connected)
+    if (!connected && !held->leaving)
     {
         *held = HeldConnecting{};
         return;
@@ -30,43 +28,45 @@ void held_connecting_update(HeldConnecting* held, uint32_t silent_ms, bool conne
     if (!held->connected)
     {
         held->connected = true;
-        held->intro = true;
-        held->intro_start_ms = now_ms;
+        vhs_effect_start(&held->vhs, VhsMode::connecting, now_ms);
     }
-    if (silent_ms >= NET_SESSION_SILENT_MS)
+    bool silent = silent_ms >= NET_SESSION_SILENT_MS && !held->leaving;
+    vhs_effect_hold(&held->vhs, VhsMode::reconnecting, silent, now_ms);
+    if (silent)
     {
-        held->intro = false;   // the hold takes over
-        held->held = true;
-        held->releasing = false;
-        uint64_t shown_ms = silent_ms - NET_SESSION_SILENT_MS;
-        screen_effect_connecting_held_at(shown_ms, NET_SESSION_HOLD_MS - NET_SESSION_SILENT_MS, &held->params,
-                                         &held->caption);
-        held->seconds_left = screen_effect_seconds_left(silent_ms, NET_SESSION_HOLD_MS);
-        held->release_fill = held->params.tracking_fill;   // (where the bar is if it's let go now)
-        return;
+        // The marker runs down to the left with the time that is left.
+        uint32_t hold_ms = NET_SESSION_HOLD_MS - NET_SESSION_SILENT_MS;
+        float gone = static_cast<float>(silent_ms - NET_SESSION_SILENT_MS) / static_cast<float>(hold_ms);
+        held->vhs.marker = gone < 1.0f ? 1.0f - gone : 0.0f;
+        held->facts.ping_ms = silent_ms;
+        held->facts.seconds_left = vhs_seconds_left(silent_ms, NET_SESSION_HOLD_MS);
     }
-    if (held->held)
+    else if (held->vhs.mode == VhsMode::reconnecting)
     {
-        // Heard again: the bar goes as CONNECTING's own does.
-        held->held = false;
-        held->releasing = true;
-        held->release_start_ms = now_ms;
+        held->facts.ping_ms = ping_ms;   // heard again: what it measures now, while the words go
+        held->facts.seconds_left = 0;
     }
-    if (held->releasing)
+    vhs_effect_update(&held->vhs, now_ms, &held->params);
+}
+
+void held_connecting_again(HeldConnecting* held, uint64_t now_ms)
+{
+    if (held->connected && !held->leaving && held->vhs.mode != VhsMode::reconnecting)
     {
-        held->releasing = screen_effect_connecting_release_at(now_ms - held->release_start_ms, held->release_fill,
-                                                              &held->params, &held->caption);
-        return;
+        vhs_effect_start(&held->vhs, VhsMode::connecting, now_ms);
     }
-    if (held->intro)
-    {
-        held->intro = screen_effect_connecting_at(now_ms - held->intro_start_ms, &held->params, &held->caption);
-    }
+}
+
+void held_connecting_leave(HeldConnecting* held, uint64_t now_ms)
+{
+    held->leaving = true;
+    held->connected = true;
+    vhs_effect_start(&held->vhs, VhsMode::connecting, now_ms);
 }
 
 bool held_connecting_shown(const HeldConnecting* held)
 {
-    return held->held || held->releasing || held->intro || held->tuning;
+    return held->vhs.mode != VhsMode::none;
 }
 
 // A small pseudo-random sequence for the dots (the same pattern for a seed).
@@ -76,10 +76,9 @@ static uint32_t next_random(uint32_t* state)
     return *state >> 8;
 }
 
-static void draw_noise_and_bar(const ScreenEffectParams* params, const TouchUi* ui, float width, float height)
+static void draw_noise(const VhsParams* params, const TouchUi* ui, float width, float height)
 {
-    float level = params->noise / NOISE_FULL;
-    level = level > 1.0f ? 1.0f : level;
+    float level = params->level;
     touch_ui_rect(ui, 0.0f, 0.0f, width, height, retro_ui_color_with_alpha(BLACK, DIM * level));
     uint32_t state = static_cast<uint32_t>(params->seed) * 2654435761u + 1u;
     uint32_t dots = static_cast<uint32_t>(static_cast<float>(NOISE_DOTS) * level);
@@ -90,46 +89,65 @@ static void draw_noise_and_bar(const ScreenEffectParams* params, const TouchUi* 
         float alpha = 0.3f + 0.5f * static_cast<float>(next_random(&state) % 100u) / 100.0f;
         touch_ui_rect(ui, x, y, NOISE_DOT, NOISE_DOT, retro_ui_color_with_alpha(WHITE, alpha * level));
     }
-    if (params->tracking_height <= 0.0f)
+    // The bright band going down.
+    float bottom = params->beam_y * height;
+    float top = bottom - BEAM_HEIGHT * height;
+    top = top > 0.0f ? top : 0.0f;
+    bottom = bottom < height ? bottom : height;
+    if (bottom > top)
     {
-        return;
+        touch_ui_rect(ui, 0.0f, top, width, bottom - top, retro_ui_color_with_alpha(WHITE, BEAM_ALPHA * params->beam_white * level));
     }
-    float bar_height = params->tracking_height * height;
-    float bar_y = params->tracking_y * height - bar_height * 0.5f;
-    touch_ui_rect(ui, 0.0f, bar_y, width, bar_height, retro_ui_color_with_alpha(BLACK, 0.7f));
-    touch_ui_rect(ui, 0.0f, bar_y, width * params->tracking_fill, bar_height, retro_ui_color_with_alpha(WHITE, 0.25f));
 }
 
-void held_connecting_draw(const HeldConnecting* held, const TouchUi* ui, const Localization* strings, bool picture)
+void held_connecting_draw(const HeldConnecting* held, const TouchUi* ui, const Localization* strings, const StreamView* picture,
+                          bool squares)
 {
     if (!held_connecting_shown(held))
     {
         return;
     }
-    float width = touch_ui_width(ui);
-    float height = touch_ui_height(ui);
-    if (!picture)
+    StatsHudRect place;
+    place.width = touch_ui_width(ui);
+    place.height = touch_ui_height(ui);
+    if (picture == nullptr)
     {
-        draw_noise_and_bar(&held->params, ui, width, height);
-    }
-    if (held->caption.alpha <= 0.0f)
-    {
-        return;
-    }
-    // CONNECTING… and the seconds left, on the bar (it leaves with it).
-    char text[96];
-    if (held->held)
-    {
-        std::snprintf(text, sizeof(text), "%s %u", piccoletto_text(strings, Str::stream_connecting),
-                      static_cast<unsigned>(held->seconds_left));
+        draw_noise(&held->params, ui, place.width, place.height);
     }
     else
     {
-        std::snprintf(text, sizeof(text), "%s", piccoletto_text(strings, Str::stream_connecting));
+        place.x = picture->shown_x;
+        place.y = picture->shown_y;
+        place.width = picture->shown_width;
+        place.height = picture->shown_height;
     }
-    float text_width = touch_ui_text_width(ui, text, TouchText::big);
-    float text_height = touch_ui_text_height(ui, TouchText::big);
-    float x = (width - text_width) * 0.5f;
-    float y = held->caption.y * height - text_height * 0.5f;
-    touch_ui_text(ui, x, y, text, retro_ui_color_with_alpha(WHITE, held->caption.alpha), TouchText::big);
+    if (held->leaving)
+    {
+        return;
+    }
+    if (picture != nullptr && squares)
+    {
+        StatsHudRect taken = stats_hud_squares_rect(ui);
+        float under = taken.y + taken.height;
+        if (place.x + place.width > taken.x && place.y < under)
+        {
+            place.height -= under - place.y;
+            place.y = under;
+        }
+    }
+    VhsOsdWords words;
+    words.play = piccoletto_text(strings, Str::vhs_play);
+    words.pause = piccoletto_text(strings, Str::vhs_pause);
+    words.connecting = piccoletto_text(strings, Str::vhs_connecting);
+    words.reconnecting = piccoletto_text(strings, Str::vhs_reconnecting);
+    words.weak_signal = piccoletto_text(strings, Str::vhs_weak_signal);
+    words.ping = piccoletto_text(strings, Str::vhs_ping);
+    VhsOsd osd;
+    float scale = static_cast<float>(ui->scale);
+    osd.x = place.x * scale;
+    osd.y = place.y * scale;
+    osd.width = place.width * scale;
+    osd.height = place.height * scale;
+    vhs_osd_fill(&osd, &held->vhs, &words, &held->facts);
+    vhs_osd_draw(&osd, ui->font);
 }

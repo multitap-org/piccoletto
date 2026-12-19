@@ -108,6 +108,18 @@ pacing_balanced = BALANCED
 pacing_smooth = SMOOTH
 settings_shader = REMOTE PLAY SHADER
 shader_none = NONE
+# REMOTE PLAY's HUD card: piccolo's STATISTICS and POSITION
+settings_statistics = REMOTE PLAY STATISTICS
+settings_statistics_help = A CARD OVER THE GAME WITH NUMBERS TO JUDGE THE CONNECTION. FPS SHOWS THE FRAMES THAT ARRIVE. DETAILED ADDS THE PORT, THE PING, WHAT GETS LOST AND THE BITRATE. TIMING ADDS HOW BOTH SIDES KEEP UP AND WHICH ONE IS SLOW. THE SIGNAL BARS OVER THE GAME SHOW AND HIDE IT TOO.
+settings_statistics_position = STATISTICS POSITION
+statistics_fps = FPS
+statistics_detailed = DETAILED
+statistics_timing = TIMING
+position_top_left = TOP LEFT
+position_top_right = TOP RIGHT
+position_bottom_left = BOTTOM LEFT
+position_bottom_right = BOTTOM RIGHT
+hud_fps = %u FPS
 # REMOTE PLAY's picture: piccolo's SCALING, MAX OFFSCREEN, FILTER and COLOR PROFILE, in piccolo's words
 settings_scaling = REMOTE PLAY SCALING
 settings_scaling_help = INTEGER SIZES KEEP EVERY PIXEL THE SAME SIZE. INTEGER (AUTO): ONE SIZE UP IF IT GOES PAST THE WINDOW BY AT MOST THE % BELOW.
@@ -218,15 +230,23 @@ hud_rate = %u FPS · %s MBPS
 hud_lost = LOST %u
 hud_gaps = GAPS %u
 
-# REMOTE PLAY's STATISTICS (stream_stats.h): this device's last second, the host's, and which holds it back
-stats_title = STATISTICS
-stats_here = HERE %u FPS · DECODE %s MS · PING %u MS · LOST %u · DROPPED %u
-stats_host = HOST GAME %s FPS · SENT %s · CODE %s MS · SKIPPED %u
-stats_host_unknown = HOST: NO NUMBERS (AN OLDER PICCOLO)
-stats_limit_unknown = WAITING FOR THE HOST'S NUMBERS…
-stats_limit_none = THE GAME ARRIVES AT FULL SPEED
-stats_limit_host = SLOW: THE HOST (ITS GAME RUNS BELOW SPEED)
-stats_limit_network = SLOW: THE NETWORK (FRAMES DON'T ARRIVE IN TIME)
+# STATISTICS at TIMING (remote_hud.h): this device's last second, the host's, and which holds it back
+stats_here = DECODE %s MS · DROPPED %u
+stats_host = HOST %s FPS · SENT %s
+stats_host_work = CODE %s MS · SKIPPED %u
+stats_host_unknown = AN OLDER PICCOLO, NO NUMBERS
+stats_limit_unknown = WAITING FOR THE HOST
+stats_limit_none = THE GAME IS AT FULL SPEED
+stats_limit_host = THE HOST IS SLOW
+stats_limit_network = THE NETWORK IS SLOW
+
+# The VHS look's words (held_connecting.h), piccolo's
+vhs_play = PLAY
+vhs_pause = PAUSE
+vhs_connecting = CONNECTING
+vhs_reconnecting = RECONNECTING
+vhs_weak_signal = SIGNAL [WEAK]
+vhs_ping = PING
 
 # The pause strip over the pads
 pause_menu = MENU

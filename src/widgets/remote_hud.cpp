@@ -5,7 +5,9 @@
 #include <cstdio>
 #include <cstring>
 
+#include "piccoletto_settings.h"
 #include "piccoletto_text.h"
+#include "stream_stats.h"
 
 // `text` after what `out` holds, cut to its size (on a UTF-8 character's start).
 static void append(char* out, size_t size, const char* text)
@@ -39,11 +41,53 @@ static StatsHudLevel link_level(const PadLink* link)
     return stats_hud_level(&signal);
 }
 
-void remote_hud_fill(StatsHudCard* card, const Localization* strings, const PadLink* link, int32_t port, HudRole role,
-                     const char* console)
+// TIMING's lines: this device's decoding, the host's last second, and which
+// side is slow.
+static void fill_timing(StatsHudCard* card, const Localization* strings, const PadLink* link, double game_fps)
+{
+    char number[2][16] = {};
+    std::snprintf(number[0], sizeof(number[0]), "%.2f", link->decode_us / 1000.0);
+    std::snprintf(card->more[0], sizeof(card->more[0]), piccoletto_text(strings, Str::stats_here), number[0],
+                  static_cast<unsigned>(link->not_shown));
+    if (!link->host_known)
+    {
+        std::snprintf(card->more[1], sizeof(card->more[1]), "%s", piccoletto_text(strings, Str::stats_host_unknown));
+        return;
+    }
+    std::snprintf(number[0], sizeof(number[0]), "%.1f", link->host_game_fps_100 / 100.0);
+    std::snprintf(number[1], sizeof(number[1]), "%.1f", link->host_sent_fps_100 / 100.0);
+    std::snprintf(card->more[1], sizeof(card->more[1]), piccoletto_text(strings, Str::stats_host), number[0], number[1]);
+    std::snprintf(number[0], sizeof(number[0]), "%.2f", link->host_code_us / 1000.0);
+    std::snprintf(card->more[2], sizeof(card->more[2]), piccoletto_text(strings, Str::stats_host_work), number[0],
+                  static_cast<unsigned>(link->host_skipped));
+    Str limit = Str::stats_limit_unknown;
+    switch (stream_stats_limit(link, game_fps))
+    {
+        case StreamLimit::unknown: break;
+        case StreamLimit::none:    limit = Str::stats_limit_none; card->more_tone = StatsHudTone::good; break;
+        case StreamLimit::host:    limit = Str::stats_limit_host; card->more_tone = StatsHudTone::worse; break;
+        case StreamLimit::network: limit = Str::stats_limit_network; card->more_tone = StatsHudTone::worse; break;
+    }
+    std::snprintf(card->more[3], sizeof(card->more[3]), "%s", piccoletto_text(strings, limit));
+}
+
+void remote_hud_fill(StatsHudCard* card, uint32_t statistics, const Localization* strings, const PadLink* link, int32_t port,
+                     HudRole role, const char* console, double game_fps)
 {
     *card = StatsHudCard{};
     card->level = link_level(link);
+    if (statistics == STATISTICS_FPS)
+    {
+        if (link->state == LinkShown::ready && link->streaming)
+        {
+            std::snprintf(card->ping, sizeof(card->ping), piccoletto_text(strings, Str::hud_fps), static_cast<unsigned>(link->fps));
+        }
+        else
+        {
+            std::snprintf(card->ping, sizeof(card->ping), "\xE2\x80\xA6");
+        }
+        return;
+    }
     bool on_port = role != HudRole::watching && port >= 1 && port <= static_cast<int32_t>(STATS_HUD_PORTS);
     card->port_lit = on_port ? port - 1 : -1;
     if (role == HudRole::watching)
@@ -106,15 +150,16 @@ void remote_hud_fill(StatsHudCard* card, const Localization* strings, const PadL
         append(card->extra, sizeof(card->extra), " · ");
     }
     append(card->extra, sizeof(card->extra), gaps);
+    if (statistics == STATISTICS_TIMING)
+    {
+        fill_timing(card, strings, link, game_fps);
+    }
 }
 
-void remote_hud_draw_card(RemoteHud* hud, const TouchUi* ui, float x, float y, float width, float height, const PadFrame* frame,
-                          const PadLayout* layout)
+void remote_hud_draw_card(const RemoteHud* hud, const TouchUi* ui, float x, float y, float width, float height)
 {
-    hud->dropped = false;
-    if (!hud->shown)
+    if (hud->statistics == STATISTICS_OFF)
     {
-        hud->drag = StatsHudDrag{};
         return;
     }
     StatsHudRect picture;
@@ -122,23 +167,17 @@ void remote_hud_draw_card(RemoteHud* hud, const TouchUi* ui, float x, float y, f
     picture.y = y;
     picture.width = width;
     picture.height = height;
+    StatsHudRect squares = stats_hud_squares_rect(ui);
     StatsHudRect card;
     stats_hud_card_size(ui, &hud->card, &card.width, &card.height);
-    stats_hud_place(&hud->spot, &picture, card.width, card.height, &card.x, &card.y);
-    // Moved first (before the pad plays: a finger it takes isn't the pad's),
-    // then drawn where it is now.
-    StatsHudRect squares = stats_hud_squares_rect(ui);
-    StatsHudMove move = stats_hud_drag(&hud->drag, ui->fingers, static_cast<float>(ui->scale), &card, &picture, frame, layout,
-                                       &squares, &hud->spot);
-    hud->dropped = move == StatsHudMove::dropped;
-    stats_hud_place(&hud->spot, &picture, card.width, card.height, &card.x, &card.y);
+    stats_hud_place(hud->corner, &picture, &squares, card.width, card.height, &card.x, &card.y);
     stats_hud_card_draw(ui, &hud->card, card.x, card.y);
 }
 
 NavRequest remote_hud_draw_squares(const RemoteHud* hud, const TouchUi* ui)
 {
     NavRequest action = NavRequest::none;
-    if (stats_hud_square(ui, "##hud_square", &hud->card.level, hud->shown))
+    if (stats_hud_square(ui, "##hud_square", &hud->card.level, hud->statistics != STATISTICS_OFF))
     {
         action = NavRequest::hud;
     }

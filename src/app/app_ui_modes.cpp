@@ -150,7 +150,7 @@ static void connect_for(App* app, Screen screen)
 // follows the new one, then the new one starts.
 void go_to(App* app, Screen screen)
 {
-    app->stream.leaving = false;   // (a TUNING out of a mode gives way)
+    app->stream.leaving = false;   // (the noise out of a mode gives way)
     if (screen != app->screen)
     {
         switch (app->screen)
@@ -323,10 +323,11 @@ void handle_action(App* app, NavRequest action)
             close_menu(app);
             break;
         case NavRequest::hud:
-            app->screens.hud.shown = !app->screens.hud.shown;   // (not saved: the picture starts clean)
+            piccoletto_settings_toggle_statistics(&app->settings);
+            save_settings(app);
             break;
         case NavRequest::stats:
-            app->settings.stream_stats = !app->settings.stream_stats;
+            piccoletto_settings_toggle_statistics(&app->settings);
             save_settings(app);
             close_menu(app);
             break;
@@ -468,8 +469,8 @@ void open_link(App* app, const char* link)
 }
 
 // Leaving a mode (Andrés, 2026-12-18: "y cuando te desconectas el otro"):
-// CONNECTING comes in (held_connecting.h), TUNING goes out, the picture (or
-// the pad) rolling away for SCREEN_EFFECT_TUNING_MS before HOME.
+// CONNECTING comes in (held_connecting.h); going out, the picture (or the
+// pad) is lost in noise for HELD_LEAVING_MS before HOME.
 void leave_mode(App* app)
 {
     bool mode = app->screen == Screen::gamepad || app->screen == Screen::remote_play;

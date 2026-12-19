@@ -36,7 +36,6 @@
 #include "remote_play_screen.h"
 #include "retropad.h"
 #include "settings_screen.h"
-#include "stream_stats.h"
 #include "shader_check_view.h"
 #include "shader_presets.h"
 #include "side_panel.h"   // SIDE_PANEL_GUIDE: the guide line's height
@@ -387,6 +386,10 @@ static void draw_web_screen(App* app)
             ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(0.0f, 0.0f), ImGui::GetIO().DisplaySize, IM_COL32_BLACK);
         }
         remote_play_screen_draw_picture(&app->ui, &app->stream.shape);
+        if (app->stream.view.drawn)
+        {
+            held_connecting_draw(&app->stream.held, &app->ui, &app->strings, &app->stream.view, false);
+        }
     }
     touch_ui_end_screen();
 }
@@ -434,8 +437,7 @@ static float first_start_guide(App* app, bool draw)
 // --- REMOTE PLAY -----------------------------------------------------------
 
 // REMOTE PLAY with its HUD: the card's words from this frame's link, its
-// place from the settings (one per orientation); when a finger lets it go
-// somewhere new, that place is saved.
+// level and corner from the settings.
 static NavRequest draw_remote_play(App* app, const PadLink* link, bool show_touch)
 {
     RemoteHud* hud = &app->screens.hud;
@@ -457,25 +459,25 @@ static NavRequest draw_remote_play(App* app, const PadLink* link, bool show_touc
     // The console we stream when it's a link cable's (PORT 1 · GBA 2).
     const NetStreamConsole* console = &app->hosts.stream.console;
     const char* console_name = app->hosts.stream.console_known ? console->short_name.c_str() : nullptr;
-    remote_hud_fill(&hud->card, &app->strings, &shown, port, role, console_name);
-    bool landscape = touch_ui_width(&app->ui) > touch_ui_height(&app->ui);
-    float* spot_x = landscape ? &app->settings.hud_landscape_x : &app->settings.hud_portrait_x;
-    float* spot_y = landscape ? &app->settings.hud_landscape_y : &app->settings.hud_portrait_y;
-    hud->spot.x = *spot_x;
-    hud->spot.y = *spot_y;
-    NavRequest action = remote_play_screen_draw(&app->ui, &app->strings, show_touch, &app->stream.shape,
-                                                &app->screens.touch_pad.layouts, &app->screens.touch_pad.editor, hud);
-    // While a finger moves it the place follows; saved once it is let go.
-    if (hud->drag.moving || hud->dropped)
+    hud->corner = static_cast<StatsHudCorner>(app->settings.statistics_position);
+    // The previews show their level; the VHS look's words have the corners to themselves.
+    hud->statistics = app->settings.statistics;
+    if (app->testing_hud != HudPreview::none)
     {
-        *spot_x = hud->spot.x;
-        *spot_y = hud->spot.y;
+        hud->statistics = STATISTICS_DETAILED;
     }
-    if (hud->dropped)
+    else if (app->testing_stats)
     {
-        save_settings(app);
+        hud->statistics = STATISTICS_TIMING;
     }
-    return action;
+    if (held_connecting_shown(&app->stream.held))
+    {
+        hud->statistics = STATISTICS_OFF;
+    }
+    double game_fps = app->stream.view.has_picture ? app->stream.view.info.fps : 0.0;
+    remote_hud_fill(&hud->card, hud->statistics, &app->strings, &shown, port, role, console_name, game_fps);
+    return remote_play_screen_draw(&app->ui, &app->strings, show_touch, &app->stream.shape, &app->screens.touch_pad.layouts,
+                                   &app->screens.touch_pad.editor, hud);
 }
 
 // What one frame's screens asked for: collected while drawing, done after it
@@ -640,17 +642,11 @@ void draw_screen(App* app)
     }
     if ((app->screen == Screen::gamepad || app->screen == Screen::remote_play) && !app->screens.touch_pad.editor.active)
     {
-        // CONNECTING held: on REMOTE PLAY's picture the effect plays there
-        // (only its caption here); over GAMEPAD's pad all of it.
-        bool picture = app->screen == Screen::remote_play && app->stream.view.has_picture;
-        held_connecting_draw(&app->stream.held, &app->ui, &app->strings, picture);
+        // CONNECTING, RECONNECTING: on REMOTE PLAY's picture the effect plays
+        // there (only its words here); over GAMEPAD's pad all of it.
+        bool picture = app->screen == Screen::remote_play && app->stream.view.drawn;
+        held_connecting_draw(&app->stream.held, &app->ui, &app->strings, picture ? &app->stream.view : nullptr, true);
         draw_pause_banner(app);
-        if (app->screen == Screen::remote_play && (app->settings.stream_stats || app->testing_stats))
-        {
-            // STATISTICS (the quick menu's): both sides' last second.
-            double game_fps = app->stream.view.has_picture ? app->stream.view.info.fps : 0.0;
-            stream_stats_draw(&app->ui, &app->strings, &link, game_fps, 0.0f);
-        }
     }
     draw_trust_strip(app);
     if (app->screen == Screen::remote_play)
@@ -760,7 +756,7 @@ void draw_screen(App* app)
         input.touch_toggle = app->screen == Screen::remote_play && gamepad_connected && !watch_only(app);
         input.touch_shown = show_touch;
         input.stats = app->screen == Screen::remote_play;
-        input.stats_shown = app->settings.stream_stats;
+        input.stats_shown = app->settings.statistics != STATISTICS_OFF;
         if (app->screen == Screen::remote_play && hosts_streaming(&app->hosts) && hosts_headless_offered(&app->hosts))
         {
             if (!app->hosts.stream.headless_on)

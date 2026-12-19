@@ -35,12 +35,14 @@ static const DebugPreview PREVIEWS[] = {
     {"gamepad", "GAMEPAD"},
     {"devices", "GAMEPAD: DEVICES"},
     {"gamepad-menu", "GAMEPAD: QUICK MENU"},
-    {"gamepad-connecting", "GAMEPAD: CONNECTING (HOST SILENT, COUNTDOWN)"},
+    {"gamepad-intro", "GAMEPAD: CONNECTING"},
+    {"gamepad-connecting", "GAMEPAD: RECONNECTING (HOST SILENT, COUNTDOWN)"},
     {"remote_play", "REMOTE PLAY"},
     {"remote_play-watching", "REMOTE PLAY: WATCHING"},
     {"remote_play-removed", "REMOTE PLAY: A GUEST REMOVED BY THE HOST"},
     {"remote_play-menu", "REMOTE PLAY: QUICK MENU"},
-    {"remote_play-connecting", "REMOTE PLAY: CONNECTING (HOST SILENT, COUNTDOWN)"},
+    {"remote_play-intro", "REMOTE PLAY: CONNECTING"},
+    {"remote_play-connecting", "REMOTE PLAY: RECONNECTING (HOST SILENT, COUNTDOWN)"},
     {"remote_play-headless", "REMOTE PLAY: GO HEADLESS CARD"},
     {"remote_play-console", "REMOTE PLAY: A LINK CONSOLE (GBA 2, ▶ GBA 3 IN THE QUICK MENU)"},
     {"remote_play-stats", "REMOTE PLAY: STATISTICS (A SLOW HOST)"},
@@ -70,14 +72,11 @@ void debug_preview_clear(App* app)
     app->testing_watch = false;
     app->testing_removed = false;
     app->testing_stats = false;
-    if (app->testing_hud != HudPreview::none)
-    {
-        app->screens.hud.shown = false;   // (the preview showed the card)
-    }
     app->testing_hud = HudPreview::none;
     app->testing_headless_card = false;
     app->testing_reconnecting = false;
     app->testing_silent_since = 0;
+    app->testing_intro = false;
     app->screens.headless_card_since = 0;
     if (app->hosts.link.status != LinkStatus::ready)
     {
@@ -139,7 +138,6 @@ bool debug_preview_setup(App* app, const char* name, Screen* screen, PreviewOver
         // STATISTICS with example numbers: a host whose game runs at 33 (no host needed).
         app->testing = true;
         app->testing_stats = true;
-        app->settings.stream_stats = true;
         *screen = Screen::remote_play;
         return true;
     }
@@ -152,7 +150,6 @@ bool debug_preview_setup(App* app, const char* name, Screen* screen, PreviewOver
             // The HUD card shown over REMOTE PLAY with one level's numbers (no host needed).
             app->testing = true;
             app->testing_hud = HUD_PREVIEWS[i];
-            app->screens.hud.shown = true;
             *screen = Screen::remote_play;
             return true;
         }
@@ -193,9 +190,17 @@ bool debug_preview_setup(App* app, const char* name, Screen* screen, PreviewOver
         *screen = std::strcmp(name, "gamepad-menu") == 0 ? Screen::gamepad : Screen::remote_play;
         return true;
     }
+    if (std::strcmp(name, "gamepad-intro") == 0 || std::strcmp(name, "remote_play-intro") == 0)
+    {
+        // CONNECTING, over and over (no host needed; app_stream.cpp starts it again).
+        app->testing = true;
+        app->testing_intro = true;
+        *screen = std::strcmp(name, "gamepad-intro") == 0 ? Screen::gamepad : Screen::remote_play;
+        return true;
+    }
     if (std::strcmp(name, "gamepad-connecting") == 0 || std::strcmp(name, "remote_play-connecting") == 0)
     {
-        // The host silent: CONNECTING held with its countdown, over and
+        // The host silent: RECONNECTING with its countdown, over and
         // over (no host needed; app_stream.cpp fakes the silence).
         app->testing = true;
         uint64_t now_ms = SDL_GetTicks();

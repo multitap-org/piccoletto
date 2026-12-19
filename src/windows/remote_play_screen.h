@@ -38,7 +38,7 @@ struct RemoteStream
 // connected); EDIT LAYOUT still shows them. `hud`: the squares at the top
 // right and the HUD card (remote_hud.h; hidden while editing).
 NavRequest remote_play_screen_draw(const TouchUi* ui, const Localization* strings, bool show_touch, const RemoteStream* stream,
-                                  PadLayouts* layouts, PadEditor* editor, RemoteHud* hud);
+                                  PadLayouts* layouts, PadEditor* editor, const RemoteHud* hud);
 
 // Only the picture, as big as its shape allows in the whole screen (the
 // browser, where the page draws the controls: web_shell.h). Nothing while
