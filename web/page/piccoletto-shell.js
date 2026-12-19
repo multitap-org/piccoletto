@@ -440,8 +440,8 @@ function piccoletto_render_picture(s) {
 // The HUD's square is one of the game's icons (multitap-sidebar.js): signal
 // bars, next to the quick menu's ☰. It always shows how the connection
 // is; a tap on it shows or hides the card (the port, the ping, the picture's
-// rate). The card is dragged anywhere on the picture and goes into a corner
-// when dropped near one; its place is kept per orientation. Mockup: piccolo-agents
+// rate). The card is dragged anywhere on the page and goes into a corner
+// when dropped near one, under the touch pad's buttons; its place is kept per orientation. Mockup: piccolo-agents
 // docs/mockups/piccoletto-hud (Andrés, 2026-12-18).
 
 // The connection's bars, 4..1, and 0 while it isn't ready.
@@ -541,24 +541,28 @@ function piccoletto_hud_orientation() {
   return window.matchMedia('(orientation: portrait)').matches ? 'portrait' : 'landscape';
 }
 
-// The room the card can move in: the stage less the margins and the card.
+// The room the card can move in: the page less the margins, the card and the
+// sidebar where it is beside the picture (over it, it covers the card too).
 function piccoletto_hud_room() {
-  const stage = document.getElementById('stage');
+  const main = document.getElementById('main');
+  const sidebar = document.getElementById('sidebar');
   const card = document.getElementById('hud');
+  const beside = getComputedStyle(sidebar).position === 'absolute' ? 0 : sidebar.offsetWidth;
   return {
-    width: Math.max(0, stage.clientWidth - card.offsetWidth - 2 * PICCOLETTO_HUD_MARGIN),
-    height: Math.max(0, stage.clientHeight - card.offsetHeight - 2 * PICCOLETTO_HUD_MARGIN),
+    width: Math.max(0, main.clientWidth - beside - card.offsetWidth - 2 * PICCOLETTO_HUD_MARGIN),
+    height: Math.max(0, main.clientHeight - card.offsetHeight - 2 * PICCOLETTO_HUD_MARGIN),
   };
 }
 
 // The place is kept as a share (0..1) of the room across and down, so it
-// stays on the picture when the window changes size. Top left by default.
+// stays on the page when the window changes size. By default it is at the
+// picture's top left (the page's would be under a sideways pad's buttons).
 function piccoletto_hud_place() {
   const card = document.getElementById('hud');
   if (card.hidden) {
     return;
   }
-  let place = { x: 0, y: 0 };
+  let place = null;
   try {
     const text = localStorage.getItem(PICCOLETTO_HUD_PLACE_KEY + piccoletto_hud_orientation());
     if (text !== null) {
@@ -571,6 +575,12 @@ function piccoletto_hud_place() {
     // The default.
   }
   const room = piccoletto_hud_room();
+  if (place === null) {
+    const stage = document.getElementById('stage');
+    card.style.left = (PICCOLETTO_HUD_MARGIN + Math.min(room.width, stage.offsetLeft)) + 'px';
+    card.style.top = (PICCOLETTO_HUD_MARGIN + Math.min(room.height, stage.offsetTop)) + 'px';
+    return;
+  }
   card.style.left = (PICCOLETTO_HUD_MARGIN + place.x * room.width) + 'px';
   card.style.top = (PICCOLETTO_HUD_MARGIN + place.y * room.height) + 'px';
 }
@@ -600,16 +610,16 @@ function piccoletto_hud_down(event) {
   event.preventDefault();
 }
 
-// The card follows the finger, kept inside the picture.
+// The card follows the finger, kept inside the page.
 function piccoletto_hud_move(event) {
   const drag = piccoletto_shell.hud_drag;
   if (drag === null || drag.id !== event.pointerId) {
     return;
   }
-  const stage = document.getElementById('stage').getBoundingClientRect();
+  const main = document.getElementById('main').getBoundingClientRect();
   const room = piccoletto_hud_room();
-  const x = Math.min(room.width, Math.max(0, event.clientX - drag.dx - stage.left - PICCOLETTO_HUD_MARGIN));
-  const y = Math.min(room.height, Math.max(0, event.clientY - drag.dy - stage.top - PICCOLETTO_HUD_MARGIN));
+  const x = Math.min(room.width, Math.max(0, event.clientX - drag.dx - main.left - PICCOLETTO_HUD_MARGIN));
+  const y = Math.min(room.height, Math.max(0, event.clientY - drag.dy - main.top - PICCOLETTO_HUD_MARGIN));
   const card = document.getElementById('hud');
   card.style.left = (PICCOLETTO_HUD_MARGIN + x) + 'px';
   card.style.top = (PICCOLETTO_HUD_MARGIN + y) + 'px';
@@ -657,13 +667,14 @@ function piccoletto_hud_start() {
   card.addEventListener('pointerup', piccoletto_hud_up);
   card.addEventListener('pointercancel', piccoletto_hud_up);
   card.addEventListener('contextmenu', function (event) { event.preventDefault(); });
-  // The picture changes size (the pad, rotating, full screen) or the card's
+  // The page or the picture changes size (the pad, the sidebar, rotating, full screen) or the card's
   // text does: the card keeps its share of the room.
   const observer = new ResizeObserver(function () {
     if (piccoletto_shell.hud_drag === null) {
       piccoletto_hud_place();
     }
   });
+  observer.observe(document.getElementById('main'));
   observer.observe(document.getElementById('stage'));
   observer.observe(card);
 }

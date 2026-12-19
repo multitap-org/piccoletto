@@ -89,8 +89,8 @@
 
   /* Over the picture: the game's icons (multitap-sidebar.css; the HUD's
      signal bars are one), the HUD card, why there's no picture. Layers: the
-     picture, the card, the icons, the sidebar, the quick menu (the touch pad
-     never shares room with the picture on this page). */
+     picture, the card, the icons and the touch pad's buttons, the sidebar, the
+     quick menu. */
   #hud-open.lit { background: var(--accent); border-color: var(--accent); }
   /* Signal bars: four rising bars. In the square they are white while all is
      well, then amber, then red with fewer lit (the square is the basic
@@ -103,7 +103,7 @@
   #hud-open .sig.good i.on { background: currentColor; }
   .below #hud-open .sig i:not(.on) { background: var(--grid); }
   #hud-open.lit .sig i.on { background: var(--on-accent); }
-  /* The HUD card: dragged anywhere on the picture, snapped lightly near a corner. */
+  /* The HUD card: dragged anywhere on the page, snapped lightly near a corner. */
   #hud { position: absolute; left: 8px; top: 8px; z-index: 3; display: flex; flex-direction: column; gap: 4px; padding: 7px 10px;
          background: rgba(16, 24, 40, 0.92); border: 2px solid var(--edge); box-shadow: 3px 3px 0 var(--shadow); color: #FFFFFF;
          font-size: 13px; line-height: 1.25; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap;
@@ -180,6 +180,9 @@
   /* The touch pad (multitap-pad.css), here: its color, and GAMEPAD's card on
      all the room above it. */
   body.has-pad .pad { background: var(--band); }
+  /* Its buttons are over the HUD card and keep playing; the gaps inside the
+     face buttons and the d-pad are theirs too. */
+  .pad .face, .pad .dpad, .pad .pad-button { z-index: 4; }
   .pad-button { box-shadow: 3px 3px 0 var(--shadow); }
   .pad-button.held { box-shadow: 1px 1px 0 var(--shadow); }
   @media (orientation: portrait) {
@@ -210,11 +213,11 @@
       <div id="cover"></div>
       <div id="why" hidden></div>
       <div id="stats" hidden></div>
-      <div id="hud" hidden></div>
       <div id="game-icons" hidden><button id="hud-open" class="ms-icon" type="button" title="Show or hide the connection's details" hidden></button></div>
     </div>
     <div class="pad" id="pad-right"></div>
     <div class="pad" id="pad-meta"></div>
+    <div id="hud" hidden></div>
     <aside id="sidebar" class="closed" aria-label="Pair and settings"></aside>
     <div class="ms-shade"></div>
     <div id="qm" hidden></div>
