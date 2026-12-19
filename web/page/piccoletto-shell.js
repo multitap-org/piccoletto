@@ -65,12 +65,6 @@ const piccoletto_shell = {
   hud_shown: false,     // the HUD card is up (its square tapped; remembered)
 };
 
-function piccoletto_esc(text) {
-  return String(text).replace(/[&<>"']/g, function (c) {
-    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' }[c];
-  });
-}
-
 // A device's name as typed: at most `max` characters (the app's
 // NET_DEVICE_NAME_TYPED_MAX, the state's settings.name_max), counted as
 // characters, not UTF-16 units (maxlength counts those). Every name field.
@@ -83,7 +77,7 @@ function piccoletto_name_limit(field, max) {
 
 // A name field, as every card and panel has it.
 function piccoletto_name_field(id, value) {
-  return '<input class="field" id="' + id + '" autocomplete="off" value="' + piccoletto_esc(value) + '">';
+  return '<input class="field" id="' + id + '" autocomplete="off" value="' + multitap_sidebar_escape(value) + '">';
 }
 
 // THEME's choices, sorted by name, " (HD)" after an HD theme's (as piccolo's THEME).
@@ -91,9 +85,14 @@ function piccoletto_name_field(id, value) {
 function piccoletto_list_select(id, labels, picked) {
   let html = '<select class="field" id="' + id + '">';
   labels.forEach(function (label, i) {
-    html += '<option value="' + i + '"' + (i === picked ? ' selected' : '') + '>' + piccoletto_esc(label) + '</option>';
+    html += '<option value="' + i + '"' + (i === picked ? ' selected' : '') + '>' + multitap_sidebar_escape(label) + '</option>';
   });
   return html + '</select>';
+}
+
+// A setting's row: its name and its field.
+function piccoletto_setting(id, label, field) {
+  return '<li class="setting"><label for="' + id + '">' + label + '</label>' + field + '</li>';
 }
 
 function piccoletto_theme_select(id, s) {
@@ -104,7 +103,7 @@ function piccoletto_theme_select(id, s) {
   let html = '<select class="field" id="' + id + '">';
   for (const theme of themes) {
     html += '<option value="' + theme.index + '"' + (theme.index === s.settings.theme ? ' selected' : '') + '>' +
-            piccoletto_esc(theme.name) + '</option>';
+            multitap_sidebar_escape(theme.name) + '</option>';
   }
   return html + '</select>';
 }
@@ -300,8 +299,8 @@ function piccoletto_render_stats(s) {
                               ' · code ' + (l.host_code_us / 1000).toFixed(2) + ' ms · skipped ' + l.host_skipped
                             : 'The host sends no numbers because it runs an older piccolo.';
   const limit = PICCOLETTO_LIMITS[l.limit] !== undefined ? PICCOLETTO_LIMITS[l.limit] : '';
-  const html = '<b>Statistics</b><br>' + piccoletto_esc(here) + '<br>' + piccoletto_esc(host) + '<br><span class="limit ' +
-               piccoletto_esc(l.limit) + '">' + piccoletto_esc(limit) + '</span>';
+  const html = '<b>Statistics</b><br>' + multitap_sidebar_escape(here) + '<br>' + multitap_sidebar_escape(host) + '<br><span class="limit ' +
+               multitap_sidebar_escape(l.limit) + '">' + multitap_sidebar_escape(limit) + '</span>';
   if (box.innerHTML !== html) {
     box.innerHTML = html;
   }
@@ -327,11 +326,11 @@ function piccoletto_render_cover(s) {
     html = piccoletto_first_start_card(s);
   } else if (s.screen === 'gamepad') {
     const port = s.link.port;
-    html = '<div class="card"><span class="kicker">Gamepad</span><h2>' + piccoletto_esc(s.link.host) + '</h2>' +
+    html = '<div class="card"><span class="kicker">Gamepad</span><h2>' + multitap_sidebar_escape(s.link.host) + '</h2>' +
            '<div class="facts"><span>' + piccoletto_port_lights(port) + '</span><span>' +
            (s.link.state === 'ready' ? (port >= 0 ? 'Port ' + (port + 1) : 'No port yet: press START') + ' · ' + s.link.ping_ms + ' ms'
                                      : 'Connecting…') + '</span></div>' +
-           '<small>This browser is a pad for the game on ' + piccoletto_esc(s.link.host) +
+           '<small>This browser is a pad for the game on ' + multitap_sidebar_escape(s.link.host) +
            '\'s own screen. The keyboard and any gamepad play; on a touch screen, the pad below.</small>' +
            '<div class="row"><button class="btn wide" data-act="menu">Quick menu</button></div></div>';
   } else if (s.screen !== 'remote_play') {
@@ -355,15 +354,15 @@ function piccoletto_home_card(s) {
            'and on the piccolo open PAIR and choose ENTER A CODE. Or enter a code the piccolo generates.</small>' +
            '<div class="row"><button class="btn primary wide" data-act="pair">Pair</button></div></div>';
   }
-  let html = '<div class="card"><span class="kicker">Your host</span><h2>' + piccoletto_esc(host.name) + '</h2>' +
+  let html = '<div class="card"><span class="kicker">Your host</span><h2>' + multitap_sidebar_escape(host.name) + '</h2>' +
              '<div class="facts"><span><span class="lamp' + (host.online || host.internet ? ' on' : '') + '"></span>' +
-             piccoletto_host_where(host) + '</span><span>' + piccoletto_esc(host.kind) + '</span>';
+             piccoletto_host_where(host) + '</span><span>' + multitap_sidebar_escape(host.kind) + '</span>';
   if (host.down_kbps > 0) {
     html += '<span>' + Math.round(host.down_kbps / 1000) + ' Mbit/s down</span>';
   }
   html += '</div>';
   if (s.link.state === 'failed' && s.link.refusal !== '') {
-    html += '<span class="bad">' + piccoletto_esc(s.link.refusal) + '</span>';
+    html += '<span class="bad">' + multitap_sidebar_escape(s.link.refusal) + '</span>';
   }
   html += '<div class="row">';
   if (host.remote_play) {
@@ -399,7 +398,7 @@ function piccoletto_join_card(s) {
   if (s.guest.full) {
     html += '<span class="bad">The session is full. A seat frees up when someone leaves.</span>';
   } else if (s.link.state === 'failed' && s.link.refusal !== '') {
-    html += '<span class="bad">' + piccoletto_esc(s.link.refusal) + '</span>';
+    html += '<span class="bad">' + multitap_sidebar_escape(s.link.refusal) + '</span>';
   }
   html += '<div class="row"><button class="btn primary wide" data-act="join">Join</button></div></div>';
   return html;
@@ -415,10 +414,10 @@ function piccoletto_render_picture(s) {
       reason = 'Joining ' + piccoletto_wait_lights();
     } else if (s.guest.on && s.link.state === 'failed') {
       // KICK at the host: Removed and why; OK goes home, as the session's end.
-      reason = (s.guest.kicked ? '<b>Removed</b><br>' : '') + piccoletto_esc(s.link.refusal || 'Couldn\'t join') +
+      reason = (s.guest.kicked ? '<b>Removed</b><br>' : '') + multitap_sidebar_escape(s.link.refusal || 'Couldn\'t join') +
                '<br><br><button class="btn" data-act="home">OK</button>';
     } else {
-      reason = piccoletto_esc(s.link.status || '');
+      reason = multitap_sidebar_escape(s.link.status || '');
     }
   }
   why.hidden = reason === '';
@@ -483,9 +482,9 @@ function piccoletto_render_hud(s) {
   const tone = bars > 0 ? piccoletto_hud_tone(bars) : '';
   multitap_hud_show({
     bars: bars, shown: piccoletto_shell.hud_shown,
-    html: '<span class="who"><span class="leds">' + piccoletto_hud_leds(port) + '</span>' + piccoletto_esc(piccoletto_hud_who(s)) + '</span>' +
-          '<span class="ln ' + tone + '">' + multitap_hud_bars(bars) + piccoletto_esc(ping) + '</span>' +
-          '<span class="ln">' + piccoletto_esc(rate) + '</span>',
+    html: '<span class="who"><span class="leds">' + piccoletto_hud_leds(port) + '</span>' + multitap_sidebar_escape(piccoletto_hud_who(s)) + '</span>' +
+          '<span class="ln ' + tone + '">' + multitap_hud_bars(bars) + multitap_sidebar_escape(ping) + '</span>' +
+          '<span class="ln">' + multitap_sidebar_escape(rate) + '</span>',
   });
 }
 
@@ -544,10 +543,10 @@ function piccoletto_render_pane(s) {
     return;
   }
   let rows = s.guest.on ? '' : piccoletto_pane_hosts(s);
-  rows += '<li class="head">Local</li><li class="settings">' +
-          '<label for="name-field">Name</label>' + piccoletto_name_field('name-field', s.settings.name) +
-          '<label for="theme-field">Theme</label>' + piccoletto_theme_select('theme-field', s) +
-          '<label for="vibrate-field">Vibration</label>' + piccoletto_list_select('vibrate-field', ['Off', 'On'], s.settings.vibrate ? 1 : 0) + '</li>';
+  rows += '<li class="head">Local</li>' +
+          piccoletto_setting('name-field', 'Name', piccoletto_name_field('name-field', s.settings.name)) +
+          piccoletto_setting('theme-field', 'Theme', piccoletto_theme_select('theme-field', s)) +
+          piccoletto_setting('vibrate-field', 'Vibration', piccoletto_list_select('vibrate-field', ['Off', 'On'], s.settings.vibrate ? 1 : 0));
   if (s.screen === 'remote_play') {
     rows += piccoletto_pane_picture(s);
   }
@@ -558,16 +557,16 @@ function piccoletto_render_pane(s) {
 // REMOTE PLAY's picture, only while it plays (Andrés, 2026-12-18).
 function piccoletto_pane_picture(s) {
   const row = function (id, label, labels, picked) {
-    return '<label for="' + id + '">' + label + '</label>' + piccoletto_list_select(id, labels, picked);
+    return piccoletto_setting(id, label, piccoletto_list_select(id, labels, picked));
   };
-  return '<li class="head">Picture</li><li class="settings">' +
+  return '<li class="head">Picture</li>' +
          row('scaling-field', 'Scaling', PICCOLETTO_SCALING, s.settings.scaling) +
          (s.settings.scaling === PICCOLETTO_SCALING_AUTO
            ? row('offscreen-field', 'Max offscreen', PICCOLETTO_OFFSCREEN, Math.round(s.settings.max_offscreen * 2)) : '') +
          row('filter-field', 'Filter', PICCOLETTO_FILTER, s.settings.filter) +
          row('profile-field', 'Color profile', PICCOLETTO_COLOR_PROFILE, s.settings.color_profile) +
          row('shader-field', 'Shader', s.settings.shaders, s.settings.shader) +
-         row('pacing-field', 'Pacing', PICCOLETTO_PACING, s.settings.pacing) + '</li>';
+         row('pacing-field', 'Pacing', PICCOLETTO_PACING, s.settings.pacing);
 }
 
 // Each host with its FORGET; one that can be reached, with its modes below.
@@ -580,7 +579,7 @@ function piccoletto_pane_hosts(s) {
     const reachable = host.online || host.internet;
     const where = host.measuring ? 'Measuring…' : (host.online ? '' : piccoletto_host_where(host));
     rows += '<li class="wrap" data-select="' + i + '"><span class="lamp' + (reachable ? ' on' : '') + '"></span>' +
-            '<span class="name">' + piccoletto_esc(host.name) + '</span><span class="size">' + where + '</span>' +
+            '<span class="name">' + multitap_sidebar_escape(host.name) + '</span><span class="size">' + where + '</span>' +
             '<button type="button" class="small" data-forget="' + i + '">' + (piccoletto_shell.forget_asked === i ? 'Sure?' : 'Forget') + '</button>';
     if (reachable && (host.remote_play || host.gamepad)) {
       rows += '<span class="pair">' +
@@ -598,10 +597,10 @@ function piccoletto_code_text(code) {
 
 // A paired device and what it lets this browser use (both modes' last step).
 function piccoletto_pair_done(p) {
-  return '<li class="head">Paired</li><li><span class="lamp on"></span><span class="name">' + piccoletto_esc(p.done_name) +
-         '</span><span class="size">' + piccoletto_esc(p.done_kind) + '</span></li>' +
-         '<li class="head">Permissions granted on ' + piccoletto_esc(p.done_name) + '</li>' +
-         '<li class="block"><span class="name" style="white-space:normal">' + piccoletto_esc(p.done_granted) + '</span>' +
+  return '<li class="head">Paired</li><li><span class="lamp on"></span><span class="name">' + multitap_sidebar_escape(p.done_name) +
+         '</span><span class="size">' + multitap_sidebar_escape(p.done_kind) + '</span></li>' +
+         '<li class="head">Permissions granted on ' + multitap_sidebar_escape(p.done_name) + '</li>' +
+         '<li class="block"><span class="name" style="white-space:normal">' + multitap_sidebar_escape(p.done_granted) + '</span>' +
          '<button class="btn primary" data-act="pair_done">Done</button></li>';
 }
 
@@ -621,7 +620,7 @@ function piccoletto_pane_pair(s) {
              (busy_code ? ' disabled' : '') + '>Enter a code</button>' +
              '<button class="btn wide' + (p.mode === 'code' ? ' primary' : '') + '" data-act="pair_mode_code"' +
              (busy_device ? ' disabled' : '') + '>Generate a code</button></span></li>';
-  const error = (p.error !== '' ? '<li class="block"><span class="hint bad">' + piccoletto_esc(p.error) + '</span></li>' : '') +
+  const error = (p.error !== '' ? '<li class="block"><span class="hint bad">' + multitap_sidebar_escape(p.error) + '</span></li>' : '') +
     (p.paired_unreadable ? '<li class="block"><span class="hint bad">Paired list unreadable: pairings aren\'t saved.</span></li>' : '');
   if (p.mode === 'device') {
     if (p.step === 'done') {
@@ -630,13 +629,13 @@ function piccoletto_pane_pair(s) {
     if (p.step === 'list' && p.found.length > 0) {
       rows += '<li class="head">Discover devices</li>';
       p.found.forEach(function (found, i) {
-        rows += '<li><span class="lamp on"></span><span class="name">' + piccoletto_esc(found.name) + '</span>' +
-                '<span class="size">' + piccoletto_esc(found.kind) + '</span>' +
+        rows += '<li><span class="lamp on"></span><span class="name">' + multitap_sidebar_escape(found.name) + '</span>' +
+                '<span class="size">' + multitap_sidebar_escape(found.kind) + '</span>' +
                 '<button type="button" class="small go" data-pairlan="' + i + '"' + (found.paired ? ' disabled' : '') + '>Pair</button></li>';
       });
     }
     const who = p.host !== '' ? p.host : 'the other device';
-    rows += (p.step === 'typing' && !p.internet ? '<li class="head">Type the code shown on ' + piccoletto_esc(who) + '</li>' : '') +
+    rows += (p.step === 'typing' && !p.internet ? '<li class="head">Type the code shown on ' + multitap_sidebar_escape(who) + '</li>' : '') +
             '<li class="block"><span style="display:flex;gap:4px"><input class="field" id="pair-code" inputmode="numeric" maxlength="9" ' +
             'autocomplete="off" placeholder="9 digits"' + (p.checking ? ' disabled' : '') + '>' +
             '<button type="button" class="small go" data-act="pair_enter"' +
@@ -649,7 +648,7 @@ function piccoletto_pane_pair(s) {
     }
     rows += '</li>';
     if (p.step === 'typing' && (!p.code_ready || p.checking)) {
-      rows += '<li>' + piccoletto_wait_lights() + '<span class="name">Waiting for ' + piccoletto_esc(who) + '</span></li>';
+      rows += '<li>' + piccoletto_wait_lights() + '<span class="name">Waiting for ' + multitap_sidebar_escape(who) + '</span></li>';
     }
     rows += error;
     if (p.step === 'typing') {
@@ -667,7 +666,7 @@ function piccoletto_pane_pair(s) {
     return rows + '<li>' + piccoletto_wait_lights() + '<span class="name">Making a code</span></li>';
   }
   return rows + '<li class="block"><span class="bigcode">' +
-         piccoletto_esc(piccoletto_code_text(p.code)) + '</span>' +
+         multitap_sidebar_escape(piccoletto_code_text(p.code)) + '</span>' +
          '<span class="hint">Type this code on the other device: open PAIR there and choose ENTER A CODE. It works across the internet.</span>' +
          '<span style="display:flex;gap:6px"><button class="btn wide" data-act="copy">Copy</button>' +
          (navigator.share ? '<button class="btn wide" data-act="share">Send…</button>' : '') + '</span></li>' +
@@ -697,8 +696,8 @@ function piccoletto_follow_menu(s) {
   }
 }
 
-// The sidebar's first page during a game: the host's name, SETTINGS on top
-// (the next page of the stack) and the tabs.
+// The sidebar's first page during a game: the host's name, the tabs and, under
+// them, SETTINGS (the next page of the stack).
 function piccoletto_show_menu(s) {
   const tabs = [{ id: 'play', label: 'Play' }];
   if (s.screen === 'remote_play') {
@@ -713,15 +712,19 @@ function piccoletto_show_menu(s) {
   if (!tabs.some(function (tab) { return tab.id === piccoletto_shell.tab; })) {
     piccoletto_shell.tab = 'play';
   }
-  multitap_sidebar_show({ title: s.link.host !== '' ? s.link.host : 'Quick menu', back: false, action: { label: 'Settings', act: 'settings' },
-                          tabs: tabs, tab: piccoletto_shell.tab, html: piccoletto_menu_body(s),
-                          footer: (s.screen === 'remote_play' ? 'Remote play' : 'Gamepad') +
-                                  (s.link.state === 'ready' ? ' · ' + s.link.ping_ms + ' ms' : '') });
+  multitap_sidebar_show({
+    title: s.link.host !== '' ? s.link.host : 'Quick menu',
+    sub: (s.screen === 'remote_play' ? 'Remote play' : 'Gamepad') + (s.link.state === 'ready' ? ' · ' + s.link.ping_ms + ' ms' : ''),
+    back: false, action: null, side: true, tabs: tabs, tab: piccoletto_shell.tab,
+    links: [{ label: 'Settings', act: 'settings' }, { label: 'Close', act: 'resume' }],
+    clear: piccoletto_shell.tab === 'picture',   // the picture in view while it changes
+    html: piccoletto_menu_body(s), footer: '',
+  });
 }
 
 function piccoletto_menu_body(s) {
   const tab = piccoletto_shell.tab;
-  const host = piccoletto_esc(s.link.host);
+  const host = multitap_sidebar_escape(s.link.host);
   if (tab === 'picture') {
     return piccoletto_pane_picture(s);   // the same rows as in SETTINGS
   }
@@ -732,7 +735,7 @@ function piccoletto_menu_body(s) {
   if (tab === 'host') {
     const kbps = s.link.kbps > 0 ? (s.link.kbps / 1000).toFixed(1) + ' Mbit/s' : '-';
     return '<li><span class="lamp' + (s.link.state === 'ready' ? ' on' : '') + '"></span><span class="name">' +
-           piccoletto_esc(s.link.state) + '</span></li><li class="block"><dl class="stats"><dt>Ping</dt><dd>' + s.link.ping_ms + ' ms</dd>' +
+           multitap_sidebar_escape(s.link.state) + '</span></li><li class="block"><dl class="stats"><dt>Ping</dt><dd>' + s.link.ping_ms + ' ms</dd>' +
            '<dt>Loss</dt><dd>' + (s.link.loss * 100).toFixed(1) + '%</dd>' +
            (s.screen === 'remote_play' ? '<dt>Picture</dt><dd>' + s.link.fps + ' fps · ' + kbps + '</dd><dt>Lost frames</dt><dd>' + s.link.lost + '</dd>' +
                                          '<dt>Audio gaps</dt><dd>' + s.link.audio_gaps + '</dd>' : '') +
@@ -769,7 +772,7 @@ function piccoletto_menu_body(s) {
 // DEVICES: retroui's ports board, as the page draws it.
 function piccoletto_ports(s) {
   if (!s.devices.known) {
-    return '<span class="hint">Asking ' + piccoletto_esc(s.link.host) + '…</span>';
+    return '<span class="hint">Asking ' + multitap_sidebar_escape(s.link.host) + '…</span>';
   }
   let ports = 4;
   for (const device of s.devices.list) {
@@ -787,7 +790,7 @@ function piccoletto_ports(s) {
       const here = port < 0 ? device.ports === 0 : (device.ports & (1 << port)) !== 0;
       if (here) {
         devs += '<button type="button" class="dev' + (device.owner === 'yours' ? ' yours' : '') + (picked === i ? ' picked' : '') +
-                '" data-device="' + i + '">' + piccoletto_esc(device.name) + (device.owner === 'yours' ? ' (you)' : '') + '</button>';
+                '" data-device="' + i + '">' + multitap_sidebar_escape(device.name) + (device.owner === 'yours' ? ' (you)' : '') + '</button>';
       }
     });
     const move = picked >= 0 && picked < s.devices.list.length &&
@@ -812,7 +815,7 @@ function piccoletto_render_sheet(s) {
     return;
   }
   const html = '<div class="card"><span class="kicker">Shader</span><h2>Too slow here</h2>' +
-               '<small>' + piccoletto_esc(s.shader_check.name) + ' runs at ' + s.shader_check.fps.toFixed(0) + ' fps; the screen needs ' +
+               '<small>' + multitap_sidebar_escape(s.shader_check.name) + ' runs at ' + s.shader_check.fps.toFixed(0) + ' fps; the screen needs ' +
                s.shader_check.target.toFixed(0) + '.</small><div class="row"><button class="btn wide" data-act="keep">Keep it</button>' +
                '<button class="btn primary wide" data-act="revert">Go back</button></div></div>';
   if (sheet.dataset.html !== html) {
@@ -1079,13 +1082,7 @@ function piccoletto_shell_start() {
     on_open: function () { piccoletto_open_pane('settings'); },
     on_close: piccoletto_close_pane,
     on_back: piccoletto_back_pane,
-    on_menu: function () {
-      if (multitap_sidebar.open) {
-        piccoletto_close_pane();
-      } else {
-        piccoletto_open_menu();
-      }
-    },
+    on_menu: piccoletto_open_menu,
   });
   piccoletto_hud_start();
   setInterval(piccoletto_poll, PICCOLETTO_POLL_MS);

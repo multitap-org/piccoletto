@@ -19,40 +19,19 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-32.png">
 <link rel="stylesheet" href="../_site/v1/site.css">
+<link rel="stylesheet" href="../multitap-page.css">
 <link rel="stylesheet" href="../multitap-sidebar.css">
 <link rel="stylesheet" href="../multitap-pad.css">
 <link rel="stylesheet" href="../multitap-hud.css">
 <style>
-  /* The look is piccolo's websites' (../_site/v1/site.css: tokens, fonts) and
-     piccolo's page (core.html): the strip, the pad. The sidebar and the icon
-     buttons are multitap-sidebar.css. */
-  html, body { height: 100%; overflow: hidden; }
-  body { font-size: 13px; line-height: 1.4; touch-action: manipulation; }
-  button { font: inherit; color: inherit; }
+  /* The look is piccolo's websites' (../_site/v1/site.css: tokens, fonts). What
+     piccolo's page has too is in the shared sheets: the strip, the stage and the
+     overlay (multitap-page.css), the sidebar, the quick menu and the icons
+     (multitap-sidebar.css), the touch pad, the HUD. This is only piccoletto's. */
+  button { color: inherit; }
   button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  #app { display: flex; flex-direction: column; height: 100dvh; }
-
-  /* The strip (piccolo's core.html). */
-  #strip { flex: none; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 8px; background: var(--band);
-           border-bottom: 2px solid var(--shadow); }
-  #strip a.home { display: flex; align-items: center; gap: 8px; color: var(--text); text-decoration: none;
-                  font: 600 17px/1 var(--font-heading); white-space: nowrap; }
-  #strip a.home img { width: 22px; height: 22px; }
-  #strip a.home small { font: 400 13px/1 var(--font-text); color: var(--muted); }
-  /* DEV and piccoletto's commit (piccolo's web/package.sh fills it in), as piccolo's pages. */
-  #strip .channel { padding: 1px 6px; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 11px; letter-spacing: 0.08em;
-                    white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  #strip .space { flex: 1; }
-  #strip .narrow { display: none; }
-  /* While a mode is played the strip steps aside (as piccolo's while a game runs). */
-  body.playing #strip { display: none; }
-
-  #main { flex: 1; min-height: 0; display: flex; position: relative; }
   /* One colour from the picture down to the pad: the room between them has the pad's background. */
   body.has-pad #main { background: var(--band); }
-  #stage { position: relative; flex: 1; min-width: 0; min-height: 0; background: #000; display: flex; align-items: center;
-           justify-content: center; }
-  canvas { display: block; width: 100%; height: 100%; outline: none; flex: none; }
   .lamp { display: inline-block; width: 8px; height: 8px; flex: none; background: var(--grid); border: 1px solid var(--shadow); }
   .lamp.on { background: var(--good); }
 
@@ -95,16 +74,7 @@
 
   .bigcode { font: 700 26px/1.1 var(--font-text); letter-spacing: 0.08em; text-align: center; padding: 8px 0; background: var(--bg);
              border: 2px solid var(--accent); font-variant-numeric: tabular-nums; }
-  /* The quick menu's items, in the sidebar's list. */
-  .ms-list .item { min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--bg); border: 2px solid var(--edge);
-                   box-shadow: 3px 3px 0 var(--shadow); font-weight: 700; letter-spacing: 0.08em; cursor: pointer; text-align: left; font-size: 12px;
-                   text-transform: uppercase; }
-  .ms-list .item .grow { flex: 1; }
-  .ms-list .item small { display: block; font-weight: 400; color: var(--muted); font-size: 10px; letter-spacing: 0.04em; text-transform: none; }
-  .ms-list .item.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-  .ms-list .item.leave, .ms-list .item.on { border-color: var(--accent); }
-  .ms-list .radio { width: 12px; height: 12px; border: 2px solid var(--edge); flex: none; }
-  .ms-list .item.on .radio { background: var(--accent); border-color: var(--accent); }
+  /* The quick menu's Host tab: the connection's numbers. */
   .ms-list .stats { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 11px; font-variant-numeric: tabular-nums; margin: 0 0 4px; }
   .ms-list .stats dt { color: var(--muted); } .ms-list .stats dd { margin: 0; text-align: right; }
   .port { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 2px solid var(--edge); background: var(--bg); min-height: 46px; }
@@ -121,29 +91,15 @@
   /* A preset too slow here: KEEP / REVERT over everything. */
   #sheet { position: absolute; inset: 0; z-index: 7; display: flex; align-items: center; justify-content: center; background: rgba(16, 24, 40, 0.6); padding: 16px; }
 
-  #overlay { position: fixed; inset: 0; z-index: 9; display: flex; align-items: center; justify-content: center;
-             background: var(--bg); text-transform: uppercase; letter-spacing: 1px; text-align: center; padding: 16px; }
-  #overlay.gone { display: none; }
-  #overlay .box { max-width: 36em; }
-  #overlay progress { width: 16em; height: 6px; margin-top: 12px; accent-color: var(--accent); }
-
   /* The touch pad (multitap-pad.css), here: its color, and GAMEPAD's card on
      all the room above it. */
   body.has-pad .pad { background: var(--band); }
-  /* Its buttons are over the HUD card and keep playing; the gaps inside the
-     face buttons and the d-pad are theirs too. */
-  .pad .face, .pad .dpad, .pad .pad-button { z-index: 4; }
   .pad-button { box-shadow: 3px 3px 0 var(--shadow); }
   .pad-button.held { box-shadow: 1px 1px 0 var(--shadow); }
   @media (orientation: portrait) {
     body.has-pad.mode-gamepad #stage { aspect-ratio: auto; max-height: none; grid-row: 1 / 3; }
   }
 
-  /* A phone's strip has room for the short name only. */
-  @media (max-width: 640px) {
-    #strip .wide { display: none; }
-    #strip .narrow { display: inline; }
-  }
   /* ?ui=app: piccoletto's own screens in the canvas, the page steps aside. */
   body.app-ui #strip, body.app-ui #cover, body.app-ui #sidebar, body.app-ui .ms-shade, body.app-ui #hud, body.app-ui #game-icons { display: none !important; }
 </style>
