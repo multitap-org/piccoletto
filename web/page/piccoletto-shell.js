@@ -49,19 +49,14 @@ const PICCOLETTO_COLOR_PROFILE = ['None', 'Game Boy Advance', 'GBA SP (AGS-101)'
   'GBC (Gambatte)', 'Game Boy Micro', 'Nintendo DS', 'DS Lite', 'PSP', 'Switch OLED', 'Palm', 'VisualBoyAdvance', 'NTSC (TV)'];
 // MAX OFFSCREEN: 0% to 50% in steps of 0.5 (the command takes half percents).
 const PICCOLETTO_OFFSCREEN = Array.from({ length: 101 }, function (_, i) { return (i / 2) + '%'; });
-const PICCOLETTO_HELP_SCALING = 'Integer sizes keep every pixel the same size. Integer (auto): one size up if it goes past ' +
-                                'the window by at most the % above.';
-const PICCOLETTO_HELP_FILTER = 'A shader preset replaces the filter.';
-const PICCOLETTO_HELP_COLOR = 'The colors of a real screen, such as a handheld\'s LCD or an NTSC TV. It\'s applied first, so it ' +
-                              'also works with a shader.';
-
 const piccoletto_shell = {
   state: null,          // the app's, last read
   colors: '',           // the theme colors last put on the page (JSON)
   text: '',             // its JSON (redrawn only when it changes)
   active: false,        // the app has its web shell on (else ?ui=app: the page steps aside)
   screen: '',           // the app's, at the last render
-  pane_page: 'settings',   // the sidebar's: settings or pair
+  pane_page: 'settings',   // the sidebar's: menu (the quick menu), settings or pair
+  menu: false,          // the app's quick menu was up at the last render
   tab: 'play',          // the quick menu's
   picked: -1,           // DEVICES: the device picked to move (index in the host's list)
   forget_asked: -1,     // a host whose FORGET was pressed once (pressed again: forgotten)
@@ -274,13 +269,13 @@ function piccoletto_render() {
     piccoletto_shell.pane_page = 'pair';
   }
   piccoletto_shell.screen = s.screen;
+  piccoletto_follow_menu(s);
   piccoletto_apply_colors(s.settings.colors);
   piccoletto_render_cover(s);
   piccoletto_render_picture(s);
   piccoletto_render_hud(s);
   piccoletto_render_stats(s);
   piccoletto_render_pane(s);
-  piccoletto_render_menu(s);
   piccoletto_render_sheet(s);
 }
 
@@ -682,6 +677,7 @@ function piccoletto_hud_start() {
 // --- SETTINGS and PAIR: the sidebar ---------------------------------------------------
 // SETTINGS is one page, its settings at once: the hosts and what is this
 // browser's own (Local), with PAIR on top. PAIR has the sidebar to itself.
+// The quick menu is in the same sidebar: one stack (Andrés, 2026-12-18).
 // During a game the same SETTINGS come from the quick menu ("\u2039" goes back
 // to it), with REMOTE PLAY's picture; a guest has no hosts there.
 
@@ -691,6 +687,10 @@ function piccoletto_playing(s) {
 
 function piccoletto_render_pane(s) {
   if (!multitap_sidebar.open) {
+    return;
+  }
+  if (piccoletto_shell.pane_page === 'menu') {
+    piccoletto_show_menu(s);
     return;
   }
   if (piccoletto_shell.pane_page === 'pair') {
@@ -832,102 +832,70 @@ function piccoletto_pane_pair(s) {
 
 // --- the quick menu ------------------------------------------------------------------
 
-function piccoletto_render_menu(s) {
-  const qm = document.getElementById('qm');
-  const open = s.menu && (s.screen === 'gamepad' || s.screen === 'remote_play');
-  qm.hidden = !open;
-  if (!open) {
-    qm.dataset.html = '';
+// The app opens and closes its quick menu too (Esc, holding START): the
+// sidebar follows each change. Not the value itself, which is one read behind
+// what the page has just asked for.
+function piccoletto_follow_menu(s) {
+  const menu = s.menu && piccoletto_playing(s);
+  if (menu === piccoletto_shell.menu) {
     return;
   }
-  const tabs = [['play', 'Play']];
-  if (s.screen === 'remote_play') {
-    tabs.push(['picture', 'Picture']);
-  }
-  if (!s.guest.on && s.link.full) {
-    tabs.push(['devices', 'Devices']);
-  }
-  if (!s.guest.on) {
-    tabs.push(['host', 'Host']);
-  }
-  if (!tabs.some(function (t) { return t[0] === piccoletto_shell.tab; })) {
-    piccoletto_shell.tab = 'play';
-  }
-  let html = '<div class="dim" data-act="resume"></div><div class="panel"><nav class="tabs" role="tablist">';
-  for (const tab of tabs) {
-    html += '<button type="button" role="tab" aria-selected="' + (tab[0] === piccoletto_shell.tab) + '" data-tab="' + tab[0] + '">' + tab[1] + '</button>';
-  }
-  html += '<span class="space"></span><button type="button" data-act="settings">Settings</button><button type="button" data-act="resume">Close</button></nav><div class="body">' +
-          piccoletto_menu_body(s) + '</div></div>';
-  if (qm.dataset.html !== html) {
-    qm.dataset.html = html;
-    qm.innerHTML = html;
+  piccoletto_shell.menu = menu;
+  if (menu) {
+    piccoletto_shell.pane_page = 'menu';
+    multitap_sidebar_set_open(true);
+    if (piccoletto_shell.tab === 'devices') {
+      piccoletto_cmd(PICCOLETTO_CMD.devices, 1);   // closing the menu stopped the list
+    }
+  } else if (piccoletto_shell.pane_page === 'menu') {
+    multitap_sidebar_set_open(false);
   }
 }
 
-// The Picture tab's SCALING, MAX OFFSCREEN (only for Integer (auto)), FILTER
-// (grey with a shader preset, which replaces it) and COLOR PROFILE (◀ ▶).
-function piccoletto_picture_items(s) {
-  let html = '<div class="label">Scaling</div>';
-  PICCOLETTO_SCALING.forEach(function (label, i) {
-    html += '<button type="button" class="item' + (s.settings.scaling === i ? ' on' : '') + '" data-scaling="' + i + '"><span class="radio"></span>' +
-            '<span class="grow">' + label + '</span></button>';
-  });
-  if (s.settings.scaling === PICCOLETTO_SCALING_AUTO) {
-    html += '<div class="label">Integer (auto): max offscreen</div><div class="seg3"><button type="button" data-offscreen="-1">&minus;</button>' +
-            '<span class="value">' + s.settings.max_offscreen + '%</span><button type="button" data-offscreen="1">+</button></div>';
+// The sidebar's first page during a game: the host's name, SETTINGS on top
+// (the next page of the stack) and the tabs.
+function piccoletto_show_menu(s) {
+  const tabs = [{ id: 'play', label: 'Play' }];
+  if (s.screen === 'remote_play') {
+    tabs.push({ id: 'picture', label: 'Picture' });
   }
-  html += '<div class="help">' + PICCOLETTO_HELP_SCALING + '</div><div class="label">Filter</div>';
-  const replaced = s.settings.shader !== 0;
-  PICCOLETTO_FILTER.forEach(function (label, i) {
-    html += '<button type="button" class="item' + (s.settings.filter === i ? ' on' : '') + (replaced ? ' off' : '') + '" data-filter="' + i + '">' +
-            '<span class="radio"></span><span class="grow">' + label + '</span></button>';
-  });
-  if (replaced) {
-    html += '<div class="help">' + PICCOLETTO_HELP_FILTER + '</div>';
+  if (!s.guest.on && s.link.full) {
+    tabs.push({ id: 'devices', label: 'Devices' });
   }
-  const count = PICCOLETTO_COLOR_PROFILE.length;
-  const profile = s.settings.color_profile;
-  html += '<div class="label">Color profile</div><div class="seg3"><button type="button" data-profile="' + ((profile + count - 1) % count) + '">&#9664;</button>' +
-          '<span class="value">' + (PICCOLETTO_COLOR_PROFILE[profile] || '?') + '</span><button type="button" data-profile="' + ((profile + 1) % count) +
-          '">&#9654;</button></div><div class="help">' + PICCOLETTO_HELP_COLOR + '</div>';
-  return html;
+  if (!s.guest.on) {
+    tabs.push({ id: 'host', label: 'Host' });
+  }
+  if (!tabs.some(function (tab) { return tab.id === piccoletto_shell.tab; })) {
+    piccoletto_shell.tab = 'play';
+  }
+  multitap_sidebar_show({ title: s.link.host !== '' ? s.link.host : 'Quick menu', back: false, action: { label: 'Settings', act: 'settings' },
+                          tabs: tabs, tab: piccoletto_shell.tab, html: piccoletto_menu_body(s),
+                          footer: (s.screen === 'remote_play' ? 'Remote play' : 'Gamepad') +
+                                  (s.link.state === 'ready' ? ' · ' + s.link.ping_ms + ' ms' : '') });
 }
 
 function piccoletto_menu_body(s) {
   const tab = piccoletto_shell.tab;
   const host = piccoletto_esc(s.link.host);
   if (tab === 'picture') {
-    let html = '<h3>Picture</h3><div class="sub">Drawn here, in the browser</div><div class="items">' + piccoletto_picture_items(s) +
-               '<div class="label">Shader</div>';
-    s.settings.shaders.forEach(function (label, i) {
-      html += '<button type="button" class="item' + (s.settings.shader === i ? ' on' : '') + '" data-shader="' + i + '"><span class="radio"></span>' +
-              '<span class="grow">' + piccoletto_esc(label) + '</span></button>';
-    });
-    html += '<div class="label">Pacing</div><div class="seg3">';
-    PICCOLETTO_PACING.forEach(function (label, i) {
-      html += '<button type="button" class="' + (s.settings.pacing === i ? 'on' : '') + '" data-pacing="' + i + '">' + label + '</button>';
-    });
-    return html + '</div></div>';
+    return piccoletto_pane_picture(s);   // the same rows as in SETTINGS
   }
   if (tab === 'devices') {
-    return '<h3>Devices</h3><div class="sub">Who plays on ' + host + '\'s ports · tap a device, then MOVE HERE</div>' +
-           '<div class="items">' + piccoletto_ports(s) + '</div>';
+    return '<li class="block"><span class="hint">Who plays on ' + host + '\'s ports. Tap a device, then Move here.</span>' +
+           piccoletto_ports(s) + '</li>';
   }
   if (tab === 'host') {
     const kbps = s.link.kbps > 0 ? (s.link.kbps / 1000).toFixed(1) + ' Mbit/s' : '-';
-    return '<h3>' + host + '</h3><div class="sub"><span class="lamp' + (s.link.state === 'ready' ? ' on' : '') + '"></span>' +
-           piccoletto_esc(s.link.state) + '</div><dl class="stats"><dt>Ping</dt><dd>' + s.link.ping_ms + ' ms</dd>' +
+    return '<li><span class="lamp' + (s.link.state === 'ready' ? ' on' : '') + '"></span><span class="name">' +
+           piccoletto_esc(s.link.state) + '</span></li><li class="block"><dl class="stats"><dt>Ping</dt><dd>' + s.link.ping_ms + ' ms</dd>' +
            '<dt>Loss</dt><dd>' + (s.link.loss * 100).toFixed(1) + '%</dd>' +
            (s.screen === 'remote_play' ? '<dt>Picture</dt><dd>' + s.link.fps + ' fps · ' + kbps + '</dd><dt>Lost frames</dt><dd>' + s.link.lost + '</dd>' +
                                          '<dt>Audio gaps</dt><dd>' + s.link.audio_gaps + '</dd>' : '') +
            (s.link.delay_ms >= 0 ? '<dt>Host\'s frame delay</dt><dd>' + s.link.delay_ms + ' ms</dd>' : '') +
            '<dt>Port</dt><dd>' + (s.link.port >= 0 ? s.link.port + 1 : '-') + '</dd></dl>' +
-           '<div class="items"><button type="button" class="item" data-act="measure"><span class="grow">Measure the speed again</span></button></div>';
+           '<button type="button" class="item" data-act="measure"><span class="grow">Measure the speed again</span></button></li>';
   }
-  let html = '<h3>' + host + '</h3><div class="sub"><span class="lamp' + (s.link.state === 'ready' ? ' on' : '') + '"></span>' +
-             (s.screen === 'remote_play' ? 'Remote play' : 'Gamepad') + (s.link.state === 'ready' ? ' · ' + s.link.ping_ms + ' ms' : '') + '</div>' +
-             '<div class="items"><button type="button" class="item primary" data-act="resume"><span class="grow">Resume</span></button>';
+  let html = '<li class="block"><button type="button" class="item primary" data-act="resume"><span class="grow">Resume</span></button>';
   if (!s.guest.on) {
     if (s.screen === 'remote_play') {
       html += '<button type="button" class="item" data-act="gamepad"><span class="grow">Switch to gamepad</span></button>';
@@ -949,14 +917,14 @@ function piccoletto_menu_body(s) {
       html += '<button type="button" class="item" data-act="pause"><span class="grow">' + (s.link.paused ? 'Resume the game' : 'Pause the game') + '</span></button>';
     }
   }
-  html += '<button type="button" class="item leave" data-act="home"><span class="grow">Leave</span></button></div>';
+  html += '<button type="button" class="item leave" data-act="home"><span class="grow">Leave</span></button></li>';
   return html;
 }
 
 // DEVICES: retroui's ports board, as the page draws it.
 function piccoletto_ports(s) {
   if (!s.devices.known) {
-    return '<div class="sub">Asking ' + piccoletto_esc(s.link.host) + '…</div>';
+    return '<span class="hint">Asking ' + piccoletto_esc(s.link.host) + '…</span>';
   }
   let ports = 4;
   for (const device of s.devices.list) {
@@ -1029,8 +997,21 @@ function piccoletto_open_pane(page) {
   }
 }
 
+// The quick menu, the first page of the stack during a game.
+function piccoletto_open_menu() {
+  piccoletto_shell.pane_page = 'menu';
+  multitap_sidebar_set_open(true);
+  piccoletto_cmd(PICCOLETTO_CMD.menu, 1);
+  if (piccoletto_shell.state !== null) {
+    piccoletto_render();
+  }
+}
+
 function piccoletto_close_pane() {
   multitap_sidebar_set_open(false);
+  if (piccoletto_shell.pane_page === 'menu') {
+    piccoletto_cmd(PICCOLETTO_CMD.menu, 0);
+  }
   const s = piccoletto_shell.state;
   if (s !== null && s.screen === 'pair') {
     piccoletto_go('home');
@@ -1042,14 +1023,13 @@ function piccoletto_back_pane() {
   if (piccoletto_shell.pane_page === 'pair') {
     piccoletto_open_pane('settings');
   } else {
-    piccoletto_close_pane();
-    piccoletto_cmd(PICCOLETTO_CMD.menu, 1);
+    piccoletto_open_menu();
   }
 }
 
 // A mode starts from the sidebar: one that covers the page gets out of its way.
 function piccoletto_play(screen) {
-  if (multitap_sidebar_is_over()) {
+  if (piccoletto_shell.pane_page === 'menu' || multitap_sidebar_is_over()) {
     piccoletto_close_pane();
   }
   piccoletto_go(screen);
@@ -1076,9 +1056,9 @@ function piccoletto_act(name) {
     case 'remote': piccoletto_play('remote_play'); break;
     case 'gamepad': piccoletto_play('gamepad'); break;
     case 'home': piccoletto_go('home'); break;
-    case 'menu': piccoletto_cmd(PICCOLETTO_CMD.menu, 1); break;
-    case 'resume': piccoletto_cmd(PICCOLETTO_CMD.menu, 0); break;
-    case 'settings': piccoletto_cmd(PICCOLETTO_CMD.menu, 0); piccoletto_open_pane('settings'); break;   // beside the game, which goes on
+    case 'menu': piccoletto_open_menu(); break;
+    case 'resume': piccoletto_close_pane(); break;
+    case 'settings': piccoletto_cmd(PICCOLETTO_CMD.menu, 0); piccoletto_open_pane('settings'); break;   // the game goes on under it
     case 'headless_on': piccoletto_cmd(PICCOLETTO_CMD.headless, 1); break;
     case 'headless_off': piccoletto_cmd(PICCOLETTO_CMD.headless, 0); break;
     case 'pause': piccoletto_cmd(PICCOLETTO_CMD.pause); break;
@@ -1124,9 +1104,8 @@ function piccoletto_act(name) {
 }
 
 function piccoletto_click(event) {
-  const t = event.target.closest('[data-act],[data-tab],[data-shader],[data-pacing],[data-scaling],[data-offscreen],' +
-                                 '[data-filter],[data-profile],[data-select],[data-play],' +
-                                 '[data-pad],[data-forget],[data-pairlan],[data-device],[data-moveto]');
+  const t = event.target.closest('[data-act],[data-tab],[data-select],[data-play],[data-pad],' +
+                                 '[data-forget],[data-pairlan],[data-device],[data-moveto]');
   if (t === null) {
     return;
   }
@@ -1158,19 +1137,6 @@ function piccoletto_click(event) {
     } else if (d.tab !== 'devices' && was === 'devices') {
       piccoletto_cmd(PICCOLETTO_CMD.devices, 0);
     }
-  } else if (d.shader !== undefined) {
-    piccoletto_cmd(PICCOLETTO_CMD.set_shader, Number(d.shader));
-  } else if (d.pacing !== undefined) {
-    piccoletto_cmd(PICCOLETTO_CMD.set_pacing, Number(d.pacing));
-  } else if (d.scaling !== undefined) {
-    piccoletto_cmd(PICCOLETTO_CMD.set_scaling, Number(d.scaling));
-  } else if (d.offscreen !== undefined) {
-    const halves = Math.round(piccoletto_shell.state.settings.max_offscreen * 2) + Number(d.offscreen);
-    piccoletto_cmd(PICCOLETTO_CMD.set_max_offscreen, Math.max(0, Math.min(100, halves)));
-  } else if (d.filter !== undefined) {
-    piccoletto_cmd(PICCOLETTO_CMD.set_filter, Number(d.filter));
-  } else if (d.profile !== undefined) {
-    piccoletto_cmd(PICCOLETTO_CMD.set_color_profile, Number(d.profile));
   } else if (d.device !== undefined) {
     const i = Number(d.device);
     piccoletto_shell.picked = piccoletto_shell.picked === i ? -1 : i;
@@ -1269,7 +1235,13 @@ function piccoletto_shell_start() {
     on_open: function () { piccoletto_open_pane('settings'); },
     on_close: piccoletto_close_pane,
     on_back: piccoletto_back_pane,
-    on_menu: function () { piccoletto_cmd(PICCOLETTO_CMD.menu, 1); },
+    on_menu: function () {
+      if (multitap_sidebar.open) {
+        piccoletto_close_pane();
+      } else {
+        piccoletto_open_menu();
+      }
+    },
   });
   piccoletto_hud_start();
   setInterval(piccoletto_poll, PICCOLETTO_POLL_MS);

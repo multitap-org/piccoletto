@@ -2,7 +2,7 @@
 <!-- piccoletto in the browser: piccolo's companion (the gamepad, remote play,
      devices). The app runs as on a phone; its controls are this page's
      (piccoletto-shell.js, the app's web_shell.h): the strip, the sidebar with
-     PAIR and SETTINGS, the quick menu, the touch pad. The canvas
+     the quick menu, SETTINGS and PAIR, the touch pad. The canvas
      only shows REMOTE PLAY's picture. Mockups: piccolo-agents
      docs/mockups/piccoletto-web and web-sidebar. piccolo's web/package.sh puts this folder in
      the web zip as piccoletto/, next to piccolo's pages; the shared scripts
@@ -89,8 +89,7 @@
 
   /* Over the picture: the game's icons (multitap-sidebar.css; the HUD's
      signal bars are one), the HUD card, why there's no picture. Layers: the
-     picture, the card, the icons and the touch pad's buttons, the sidebar, the
-     quick menu. */
+     picture, the card, the icons and the touch pad's buttons, the sidebar. */
   #hud-open.lit { background: var(--accent); border-color: var(--accent); }
   /* Signal bars: four rising bars. In the square they are white while all is
      well, then amber, then red with fewer lit (the square is the basic
@@ -118,45 +117,18 @@
 
   .bigcode { font: 700 26px/1.1 var(--font-text); letter-spacing: 0.08em; text-align: center; padding: 8px 0; background: var(--bg);
              border: 2px solid var(--accent); font-variant-numeric: tabular-nums; }
-  /* QUICK MENU: a slide-out over the screen, vertical tabs (piccolo's QUICK MENU). */
-  #qm { position: absolute; inset: 0; z-index: 6; }
-  #qm .dim { position: absolute; inset: 0; background: rgba(16, 24, 40, 0.6); }
-  #qm .panel { position: absolute; right: 0; top: 0; bottom: 0; width: min(420px, 94%); display: flex; background: var(--band);
-               border-left: 2px solid var(--shadow); box-shadow: -6px 0 0 var(--shadow); text-transform: uppercase; font-size: 12px; }
-  #qm .tabs { flex: none; width: 84px; display: flex; flex-direction: column; background: var(--bg); border-right: 2px solid var(--shadow); }
-  #qm .tabs button { min-height: 50px; padding: 6px 4px; background: transparent; border: 0; border-bottom: 1px solid var(--shadow);
-                     font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; }
-  #qm .tabs button[aria-selected="true"] { background: var(--band); color: var(--heading-accent); box-shadow: inset 4px 0 0 var(--accent); }
-  #qm .tabs .space { flex: 1; }
-  #qm .tabs .space ~ button { border-top: 1px solid var(--shadow); border-bottom: 0; }
-  #qm .body { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-y: auto; }
-  #qm h3 { margin: 0; padding: 10px 12px 4px; font: 600 18px/1.1 var(--font-heading); text-transform: none; color: var(--text); }
-  #qm .sub { padding: 0 12px 8px; color: var(--muted); font-size: 10px; letter-spacing: 0.08em; display: flex; gap: 6px; align-items: center; }
-  #qm .items { display: flex; flex-direction: column; gap: 8px; padding: 6px 12px 14px; }
-  #qm .item { min-height: 46px; display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--bg); border: 2px solid var(--edge);
-              box-shadow: 3px 3px 0 var(--shadow); font-weight: 700; letter-spacing: 0.08em; cursor: pointer; text-align: left; font-size: 12px;
-              text-transform: uppercase; }
-  #qm .item .grow { flex: 1; }
-  #qm .item small { display: block; font-weight: 400; color: var(--muted); font-size: 10px; letter-spacing: 0.04em; text-transform: none; }
-  #qm .item.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-  #qm .item.primary small { color: var(--on-accent); }
-  #qm .item.leave { border-color: var(--accent); }
-  #qm .item.on { border-color: var(--accent); }
-  #qm .radio { width: 12px; height: 12px; border: 2px solid var(--edge); flex: none; }
-  #qm .item.on .radio { background: var(--accent); border-color: var(--accent); }
-  #qm .seg3 { display: flex; }
-  #qm .seg3 button { flex: 1; min-height: 42px; background: var(--bg); border: 2px solid var(--edge); font-size: 10px; font-weight: 700;
-                     letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; }
-  #qm .seg3 button + button { border-left: 0; }
-  #qm .seg3 button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-  #qm .label { font-size: 10px; letter-spacing: 0.12em; color: var(--muted); padding-top: 4px; }
-  #qm .item.off { color: var(--muted); }
-  #qm .help { font-size: 10px; color: var(--muted); line-height: 1.35; }
-  #qm .seg3 .value { flex: 3; display: flex; align-items: center; justify-content: center; border: 2px solid var(--edge); border-left: 0;
-                     font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
-  #qm .seg3 .value + button { border-left: 0; }
-  #qm .stats { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; padding: 4px 12px 10px; font-size: 11px; font-variant-numeric: tabular-nums; margin: 0; }
-  #qm .stats dt { color: var(--muted); } #qm .stats dd { margin: 0; text-align: right; }
+  /* The quick menu's items, in the sidebar's list. */
+  .ms-list .item { min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--bg); border: 2px solid var(--edge);
+                   box-shadow: 3px 3px 0 var(--shadow); font-weight: 700; letter-spacing: 0.08em; cursor: pointer; text-align: left; font-size: 12px;
+                   text-transform: uppercase; }
+  .ms-list .item .grow { flex: 1; }
+  .ms-list .item small { display: block; font-weight: 400; color: var(--muted); font-size: 10px; letter-spacing: 0.04em; text-transform: none; }
+  .ms-list .item.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .ms-list .item.leave, .ms-list .item.on { border-color: var(--accent); }
+  .ms-list .radio { width: 12px; height: 12px; border: 2px solid var(--edge); flex: none; }
+  .ms-list .item.on .radio { background: var(--accent); border-color: var(--accent); }
+  .ms-list .stats { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 11px; font-variant-numeric: tabular-nums; margin: 0 0 4px; }
+  .ms-list .stats dt { color: var(--muted); } .ms-list .stats dd { margin: 0; text-align: right; }
   .port { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 2px solid var(--edge); background: var(--bg); min-height: 46px; }
   .port .n { width: 26px; height: 26px; flex: none; display: flex; align-items: center; justify-content: center; background: var(--grid); font-weight: 700; }
   .port .devs { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; text-transform: none; }
@@ -220,7 +192,6 @@
     <div id="hud" hidden></div>
     <aside id="sidebar" class="closed" aria-label="Pair and settings"></aside>
     <div class="ms-shade"></div>
-    <div id="qm" hidden></div>
     <div id="sheet" hidden></div>
   </div>
 </div>
