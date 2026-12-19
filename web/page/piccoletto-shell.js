@@ -34,8 +34,6 @@ const PICCOLETTO_HUD_LEVELS = [
   { bars: 3, ping_ms: 100, loss: 0.03, fps_share: 0.85 },
   { bars: 2, ping_ms: 150, loss: 0.08, fps_share: 0.6 },
 ];
-const PICCOLETTO_HUD_MARGIN = 8;     // px between the card and the picture's edge
-const PICCOLETTO_HUD_SNAP = 24;      // px: closer than this to a corner, the card goes into it
 const PICCOLETTO_HUD_SHOWN_KEY = 'piccoletto-hud-shown';
 const PICCOLETTO_HUD_PLACE_KEY = 'piccoletto-hud-place-';   // + portrait or landscape
 const PICCOLETTO_PACING = ['Latency', 'Balanced', 'Smooth'];
@@ -65,7 +63,6 @@ const piccoletto_shell = {
   first_start_later: false,   // opened with a link: the first start card waits for the next plain start
   wait_step: 0,         // the waiting lights' turn
   hud_shown: false,     // the HUD card is up (its square tapped; remembered)
-  hud_drag: null,       // the card's drag: { id, dx, dy } (the finger's offset in the card), null when not dragged
 };
 
 function piccoletto_esc(text) {
@@ -432,12 +429,9 @@ function piccoletto_render_picture(s) {
 }
 
 // --- REMOTE PLAY's HUD ----------------------------------------------------------
-// The HUD's square is one of the game's icons (multitap-sidebar.js): signal
-// bars, next to the quick menu's ☰. It always shows how the connection
-// is; a tap on it shows or hides the card (the port, the ping, the picture's
-// rate). The card is dragged anywhere on the page and goes into a corner
-// when dropped near one, under the touch pad's buttons; its place is kept per orientation. Mockup: piccolo-agents
-// docs/mockups/piccoletto-hud (Andrés, 2026-12-18).
+// The square and the card are frontends-common's multitap-hud.js. The square
+// always shows how the connection is; a tap on it shows or hides the card (the
+// port, the ping, the picture's rate).
 
 // The connection's bars, 4..1, and 0 while it isn't ready.
 function piccoletto_hud_bars(link) {
@@ -460,14 +454,6 @@ function piccoletto_hud_tone(bars) {
   return bars >= 4 ? 'good' : (bars === 3 ? 'warn' : 'bad');
 }
 
-function piccoletto_hud_signal(bars) {
-  let html = '<span class="sig ' + piccoletto_hud_tone(bars) + '">';
-  for (let i = 0; i < 4; i++) {
-    html += '<i class="' + (i < bars ? 'on' : '') + '"></i>';
-  }
-  return html + '</span>';
-}
-
 // The card's first line: who this is on the host.
 function piccoletto_hud_who(s) {
   if (s.guest.on) {
@@ -480,28 +466,12 @@ function piccoletto_hud_who(s) {
 }
 
 function piccoletto_render_hud(s) {
-  const streaming = s.screen === 'remote_play';
-  const square = document.getElementById('hud-open');
-  const card = document.getElementById('hud');
-  square.hidden = !streaming;
-  const shown = streaming && piccoletto_shell.hud_shown;
-  const was_hidden = card.hidden;
-  card.hidden = !shown;
-  if (!streaming) {
-    return;
-  }
-  const bars = piccoletto_hud_bars(s.link);
-  const square_html = piccoletto_hud_signal(bars);
-  if (square.dataset.html !== square_html) {
-    square.dataset.html = square_html;
-    square.innerHTML = square_html;
-  }
-  square.classList.toggle('lit', piccoletto_shell.hud_shown);
-  square.setAttribute('aria-pressed', piccoletto_shell.hud_shown ? 'true' : 'false');
-  if (!shown) {
+  if (s.screen !== 'remote_play') {
+    multitap_hud_show({ bars: null, shown: false, html: '' });
     return;
   }
   const l = s.link;
+  const bars = piccoletto_hud_bars(l);
   const port = s.guest.on ? (s.guest.play ? s.guest.port : -1) : (l.watch_only ? -1 : l.port);
   let ping = '…';
   let rate = '…';
@@ -511,16 +481,12 @@ function piccoletto_render_hud(s) {
     rate = l.fps + ' fps · ' + (l.kbps / 1000).toFixed(1) + ' Mbps';
   }
   const tone = bars > 0 ? piccoletto_hud_tone(bars) : '';
-  const html = '<span class="who"><span class="leds">' + piccoletto_hud_leds(port) + '</span>' + piccoletto_esc(piccoletto_hud_who(s)) + '</span>' +
-               '<span class="ln ' + tone + '">' + piccoletto_hud_signal(bars) + piccoletto_esc(ping) + '</span>' +
-               '<span class="ln">' + piccoletto_esc(rate) + '</span>';
-  if (card.dataset.html !== html) {
-    card.dataset.html = html;
-    card.innerHTML = html;
-  }
-  if (was_hidden) {
-    piccoletto_hud_place();
-  }
+  multitap_hud_show({
+    bars: bars, shown: piccoletto_shell.hud_shown,
+    html: '<span class="who"><span class="leds">' + piccoletto_hud_leds(port) + '</span>' + piccoletto_esc(piccoletto_hud_who(s)) + '</span>' +
+          '<span class="ln ' + tone + '">' + multitap_hud_bars(bars) + piccoletto_esc(ping) + '</span>' +
+          '<span class="ln">' + piccoletto_esc(rate) + '</span>',
+  });
 }
 
 // The four port lights without numbers (the card is small), the port's lit.
@@ -530,54 +496,6 @@ function piccoletto_hud_leds(port) {
     html += '<i class="' + (i === port ? 'on' : '') + '"></i>';
   }
   return html;
-}
-
-function piccoletto_hud_orientation() {
-  return window.matchMedia('(orientation: portrait)').matches ? 'portrait' : 'landscape';
-}
-
-// The room the card can move in: the page less the margins, the card and the
-// sidebar where it is beside the picture (over it, it covers the card too).
-function piccoletto_hud_room() {
-  const main = document.getElementById('main');
-  const sidebar = document.getElementById('sidebar');
-  const card = document.getElementById('hud');
-  const beside = getComputedStyle(sidebar).position === 'absolute' ? 0 : sidebar.offsetWidth;
-  return {
-    width: Math.max(0, main.clientWidth - beside - card.offsetWidth - 2 * PICCOLETTO_HUD_MARGIN),
-    height: Math.max(0, main.clientHeight - card.offsetHeight - 2 * PICCOLETTO_HUD_MARGIN),
-  };
-}
-
-// The place is kept as a share (0..1) of the room across and down, so it
-// stays on the page when the window changes size. By default it is at the
-// picture's top left (the page's would be under a sideways pad's buttons).
-function piccoletto_hud_place() {
-  const card = document.getElementById('hud');
-  if (card.hidden) {
-    return;
-  }
-  let place = null;
-  try {
-    const text = localStorage.getItem(PICCOLETTO_HUD_PLACE_KEY + piccoletto_hud_orientation());
-    if (text !== null) {
-      const saved = JSON.parse(text);
-      if (typeof saved.x === 'number' && typeof saved.y === 'number') {
-        place = { x: Math.min(1, Math.max(0, saved.x)), y: Math.min(1, Math.max(0, saved.y)) };
-      }
-    }
-  } catch (error) {
-    // The default.
-  }
-  const room = piccoletto_hud_room();
-  if (place === null) {
-    const stage = document.getElementById('stage');
-    card.style.left = (PICCOLETTO_HUD_MARGIN + Math.min(room.width, stage.offsetLeft)) + 'px';
-    card.style.top = (PICCOLETTO_HUD_MARGIN + Math.min(room.height, stage.offsetTop)) + 'px';
-    return;
-  }
-  card.style.left = (PICCOLETTO_HUD_MARGIN + place.x * room.width) + 'px';
-  card.style.top = (PICCOLETTO_HUD_MARGIN + place.y * room.height) + 'px';
 }
 
 function piccoletto_hud_toggle() {
@@ -590,63 +508,6 @@ function piccoletto_hud_toggle() {
   if (piccoletto_shell.state !== null) {
     piccoletto_render_hud(piccoletto_shell.state);
   }
-  document.getElementById('canvas').focus();
-}
-
-function piccoletto_hud_down(event) {
-  const card = document.getElementById('hud');
-  if (piccoletto_shell.hud_drag !== null || (event.pointerType === 'mouse' && event.button !== 0)) {
-    return;
-  }
-  const box = card.getBoundingClientRect();
-  piccoletto_shell.hud_drag = { id: event.pointerId, dx: event.clientX - box.left, dy: event.clientY - box.top };
-  card.setPointerCapture(event.pointerId);
-  card.classList.add('dragging');
-  event.preventDefault();
-}
-
-// The card follows the finger, kept inside the page.
-function piccoletto_hud_move(event) {
-  const drag = piccoletto_shell.hud_drag;
-  if (drag === null || drag.id !== event.pointerId) {
-    return;
-  }
-  const main = document.getElementById('main').getBoundingClientRect();
-  const room = piccoletto_hud_room();
-  const x = Math.min(room.width, Math.max(0, event.clientX - drag.dx - main.left - PICCOLETTO_HUD_MARGIN));
-  const y = Math.min(room.height, Math.max(0, event.clientY - drag.dy - main.top - PICCOLETTO_HUD_MARGIN));
-  const card = document.getElementById('hud');
-  card.style.left = (PICCOLETTO_HUD_MARGIN + x) + 'px';
-  card.style.top = (PICCOLETTO_HUD_MARGIN + y) + 'px';
-  event.preventDefault();
-}
-
-// Dropped: into a corner if it is close to one, then kept for this orientation.
-function piccoletto_hud_up(event) {
-  const drag = piccoletto_shell.hud_drag;
-  if (drag === null || drag.id !== event.pointerId) {
-    return;
-  }
-  piccoletto_shell.hud_drag = null;
-  const card = document.getElementById('hud');
-  card.classList.remove('dragging');
-  const room = piccoletto_hud_room();
-  let x = parseFloat(card.style.left) - PICCOLETTO_HUD_MARGIN;
-  let y = parseFloat(card.style.top) - PICCOLETTO_HUD_MARGIN;
-  const near_x = x < PICCOLETTO_HUD_SNAP ? 0 : (room.width - x < PICCOLETTO_HUD_SNAP ? room.width : -1);
-  const near_y = y < PICCOLETTO_HUD_SNAP ? 0 : (room.height - y < PICCOLETTO_HUD_SNAP ? room.height : -1);
-  if (near_x >= 0 && near_y >= 0) {
-    x = near_x;
-    y = near_y;
-  }
-  const place = { x: room.width > 0 ? x / room.width : 0, y: room.height > 0 ? y / room.height : 0 };
-  try {
-    localStorage.setItem(PICCOLETTO_HUD_PLACE_KEY + piccoletto_hud_orientation(), JSON.stringify(place));
-  } catch (error) {
-    // Not remembered.
-  }
-  piccoletto_hud_place();
-  document.getElementById('canvas').focus();
 }
 
 function piccoletto_hud_start() {
@@ -655,23 +516,7 @@ function piccoletto_hud_start() {
   } catch (error) {
     // Hidden.
   }
-  document.getElementById('hud-open').addEventListener('click', piccoletto_hud_toggle);
-  const card = document.getElementById('hud');
-  card.addEventListener('pointerdown', piccoletto_hud_down);
-  card.addEventListener('pointermove', piccoletto_hud_move);
-  card.addEventListener('pointerup', piccoletto_hud_up);
-  card.addEventListener('pointercancel', piccoletto_hud_up);
-  card.addEventListener('contextmenu', function (event) { event.preventDefault(); });
-  // The page or the picture changes size (the pad, the sidebar, rotating, full screen) or the card's
-  // text does: the card keeps its share of the room.
-  const observer = new ResizeObserver(function () {
-    if (piccoletto_shell.hud_drag === null) {
-      piccoletto_hud_place();
-    }
-  });
-  observer.observe(document.getElementById('main'));
-  observer.observe(document.getElementById('stage'));
-  observer.observe(card);
+  multitap_hud_start({ title: 'Show or hide the connection\'s details', storage_key: PICCOLETTO_HUD_PLACE_KEY, on_toggle: piccoletto_hud_toggle });
 }
 
 // --- SETTINGS and PAIR: the sidebar ---------------------------------------------------
@@ -1231,7 +1076,6 @@ function piccoletto_shell_start() {
   }
   multitap_sidebar_start({
     icons: 'strip-icons', game_icons: 'game-icons', stage: 'stage', sidebar: 'sidebar',
-    observe: ['main', 'stage', 'pad-left', 'pad-right', 'pad-meta'],
     on_open: function () { piccoletto_open_pane('settings'); },
     on_close: piccoletto_close_pane,
     on_back: piccoletto_back_pane,

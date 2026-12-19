@@ -21,6 +21,7 @@
 <link rel="stylesheet" href="../_site/v1/site.css">
 <link rel="stylesheet" href="../multitap-sidebar.css">
 <link rel="stylesheet" href="../multitap-pad.css">
+<link rel="stylesheet" href="../multitap-hud.css">
 <style>
   /* The look is piccolo's websites' (../_site/v1/site.css: tokens, fonts) and
      piccolo's page (core.html): the strip, the pad. The sidebar and the icon
@@ -87,31 +88,8 @@
             display: flex; align-items: center; justify-content: center; color: var(--muted); }
   .leds i.on { background: var(--accent); color: var(--on-accent); }
 
-  /* Over the picture: the game's icons (multitap-sidebar.css; the HUD's
-     signal bars are one), the HUD card, why there's no picture. Layers: the
-     picture, the card, the icons and the touch pad's buttons, the sidebar. */
-  #hud-open.lit { background: var(--accent); border-color: var(--accent); }
-  /* Signal bars: four rising bars. In the square they are white while all is
-     well, then amber, then red with fewer lit (the square is the basic
-     indicator); in the card the lit ones are green, amber or red. */
-  .sig { display: inline-flex; align-items: flex-end; gap: 1px; height: 11px; flex: none; }
-  .sig i { width: 3px; background: rgba(224, 230, 240, 0.28); }
-  .sig i:nth-child(1) { height: 30%; } .sig i:nth-child(2) { height: 55%; } .sig i:nth-child(3) { height: 80%; } .sig i:nth-child(4) { height: 100%; }
-  .sig.good i.on { background: #3AD46A; } .sig.warn i.on { background: #F0B840; } .sig.bad i.on { background: #F06060; }
-  #hud-open .sig { height: 14px; } #hud-open .sig i { width: 4px; }
-  #hud-open .sig.good i.on { background: currentColor; }
-  .below #hud-open .sig i:not(.on) { background: var(--grid); }
-  #hud-open.lit .sig i.on { background: var(--on-accent); }
-  /* The HUD card: dragged anywhere on the page, snapped lightly near a corner. */
-  #hud { position: absolute; left: 8px; top: 8px; z-index: 3; display: flex; flex-direction: column; gap: 4px; padding: 7px 10px;
-         background: rgba(16, 24, 40, 0.92); border: 2px solid var(--edge); box-shadow: 3px 3px 0 var(--shadow); color: #FFFFFF;
-         font-size: 13px; line-height: 1.25; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap;
-         touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
-  #hud.dragging { cursor: grabbing; }
-  #hud .who { display: flex; align-items: center; gap: 6px; color: var(--accent); font-weight: 700; font-size: 12px; letter-spacing: 0.08em; }
-  #hud .ln { display: flex; align-items: center; gap: 7px; }
-  #hud .ln.warn { color: #FFD890; }
-  #hud .ln.bad { color: #FFB0A8; }
+  /* Why there's no picture. Layers: the picture, the HUD card (multitap-hud.css), the
+     icons and the touch pad's buttons, the sidebar. */
   #why { position: absolute; z-index: 3; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 6px 12px; background: rgba(16, 24, 40, 0.7);
          color: #E0E6F0; letter-spacing: 0.1em; text-transform: uppercase; font-size: 12px; text-align: center; }
 
@@ -185,7 +163,7 @@
       <div id="cover"></div>
       <div id="why" hidden></div>
       <div id="stats" hidden></div>
-      <div id="game-icons" hidden><button id="hud-open" class="ms-icon" type="button" title="Show or hide the connection's details" hidden></button></div>
+      <div id="game-icons" hidden></div>
     </div>
     <div class="pad" id="pad-right"></div>
     <div class="pad" id="pad-meta"></div>
@@ -200,6 +178,7 @@
 <script src="../multitap-page.js"></script>
 <script src="../multitap-pad.js"></script>
 <script src="../multitap-sidebar.js"></script>
+<script src="../multitap-hud.js"></script>
 <script src="piccoletto-page.js"></script>
 <script src="piccoletto-shell.js"></script>
 <script>
