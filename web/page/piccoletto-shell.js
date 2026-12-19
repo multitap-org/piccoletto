@@ -34,7 +34,6 @@ const PICCOLETTO_HUD_LEVELS = [
   { bars: 3, ping_ms: 100, loss: 0.03, fps_share: 0.85 },
   { bars: 2, ping_ms: 150, loss: 0.08, fps_share: 0.6 },
 ];
-const PICCOLETTO_HUD_SHOWN_KEY = 'piccoletto-hud-shown';
 const PICCOLETTO_HUD_PLACE_KEY = 'piccoletto-hud-place-';   // + portrait or landscape
 const PICCOLETTO_PACING = ['Latency', 'Balanced', 'Smooth'];
 // REMOTE PLAY's picture: piccolo's SCALING, FILTER and COLOR PROFILE in the
@@ -62,7 +61,6 @@ const piccoletto_shell = {
   join_link: '',        // a guest link the page was opened with, until JOIN
   first_start_later: false,   // opened with a link: the first start card waits for the next plain start
   wait_step: 0,         // the waiting lights' turn
-  hud_shown: false,     // the HUD card is up (its square tapped; remembered)
 };
 
 // A device's name as typed: at most `max` characters (the app's
@@ -270,40 +268,8 @@ function piccoletto_render() {
   piccoletto_render_cover(s);
   piccoletto_render_picture(s);
   piccoletto_render_hud(s);
-  piccoletto_render_stats(s);
   piccoletto_render_pane(s);
   piccoletto_render_sheet(s);
-}
-
-// REMOTE PLAY's STATISTICS (the app's stream_stats.h, as the page draws it):
-// both sides' last second over the bottom of the picture, and which side
-// holds the stream back. Turned on and off from the quick menu (Statistics).
-const PICCOLETTO_LIMITS = {
-  '': 'Waiting for the host\'s numbers.',
-  none: 'The game arrives at full speed.',
-  host: 'The host is slow because its game runs below speed.',
-  network: 'The network is slow, so frames arrive late.',
-};
-
-function piccoletto_render_stats(s) {
-  const box = document.getElementById('stats');
-  const shown = s.screen === 'remote_play' && s.settings.stream_stats;
-  box.hidden = !shown;
-  if (!shown) {
-    return;
-  }
-  const l = s.link;
-  const here = 'Here ' + l.fps + ' fps · decode ' + (l.decode_us / 1000).toFixed(2) + ' ms · ping ' + l.ping_ms +
-               ' ms · lost ' + l.lost + ' · dropped ' + l.not_shown;
-  const host = l.host_known ? 'Host game ' + l.host_game_fps.toFixed(1) + ' fps · sent ' + l.host_sent_fps.toFixed(1) +
-                              ' · code ' + (l.host_code_us / 1000).toFixed(2) + ' ms · skipped ' + l.host_skipped
-                            : 'The host sends no numbers because it runs an older piccolo.';
-  const limit = PICCOLETTO_LIMITS[l.limit] !== undefined ? PICCOLETTO_LIMITS[l.limit] : '';
-  const html = '<b>Statistics</b><br>' + multitap_sidebar_escape(here) + '<br>' + multitap_sidebar_escape(host) + '<br><span class="limit ' +
-               multitap_sidebar_escape(l.limit) + '">' + multitap_sidebar_escape(limit) + '</span>';
-  if (box.innerHTML !== html) {
-    box.innerHTML = html;
-  }
 }
 
 // What covers the canvas when nothing streams: HOME's card, GAMEPAD, a guest's card.
@@ -429,8 +395,19 @@ function piccoletto_render_picture(s) {
 
 // --- REMOTE PLAY's HUD ----------------------------------------------------------
 // The square and the card are frontends-common's multitap-hud.js. The square
-// always shows how the connection is; a tap on it shows or hides the card (the
-// port, the ping, the picture's rate).
+// always shows how the connection is; a tap on it turns STATISTICS off, or back
+// to its last level. The card's lines are the app's (remote_hud.cpp), by level.
+const PICCOLETTO_STATISTICS = ['Off', 'FPS', 'Detailed', 'Timing'];   // STATISTICS_* (piccoletto_settings.h)
+const PICCOLETTO_STATISTICS_FPS = 1;
+const PICCOLETTO_STATISTICS_TIMING = 3;
+
+// Which side holds the stream back (stream_stats.h), TIMING's last line.
+const PICCOLETTO_LIMITS = {
+  '': { text: 'Waiting for the host', tone: '' },
+  none: { text: 'The game is at full speed', tone: 'good' },
+  host: { text: 'The host is slow', tone: 'warn' },
+  network: { text: 'The network is slow', tone: 'warn' },
+};
 
 // The connection's bars, 4..1, and 0 while it isn't ready.
 function piccoletto_hud_bars(link) {
@@ -480,12 +457,49 @@ function piccoletto_render_hud(s) {
     rate = l.fps + ' fps · ' + (l.kbps / 1000).toFixed(1) + ' Mbps';
   }
   const tone = bars > 0 ? piccoletto_hud_tone(bars) : '';
+  const level = s.settings.statistics;
+  if (level <= PICCOLETTO_STATISTICS_FPS) {
+    const fps = l.state === 'ready' && l.streaming ? l.fps + ' fps' : '…';
+    multitap_hud_show({ bars: bars, shown: level === PICCOLETTO_STATISTICS_FPS,
+                        html: '<span class="ln ' + tone + '">' + multitap_hud_bars(bars) + fps + '</span>' });
+    return;
+  }
+  const streaming = l.state === 'ready' && l.streaming;
+  const timing = level === PICCOLETTO_STATISTICS_TIMING && streaming;
   multitap_hud_show({
-    bars: bars, shown: piccoletto_shell.hud_shown,
+    bars: bars, shown: true, trouble: timing && (l.limit === 'host' || l.limit === 'network'),
     html: '<span class="who"><span class="leds">' + piccoletto_hud_leds(port) + '</span>' + multitap_sidebar_escape(piccoletto_hud_who(s)) + '</span>' +
           '<span class="ln ' + tone + '">' + multitap_hud_bars(bars) + multitap_sidebar_escape(ping) + '</span>' +
-          '<span class="ln">' + multitap_sidebar_escape(rate) + '</span>',
+          '<span class="ln">' + multitap_sidebar_escape(rate) + '</span>' +
+          (streaming ? piccoletto_hud_losses(l) : '') + (timing ? piccoletto_hud_timing(l) : ''),
   });
+}
+
+// Lost frames and audio gaps: a line only while there are any.
+function piccoletto_hud_losses(link) {
+  const parts = [];
+  if (link.lost > 0) {
+    parts.push('Lost ' + link.lost);
+  }
+  if (link.audio_gaps > 0) {
+    parts.push('Gaps ' + link.audio_gaps);
+  }
+  return parts.length > 0 ? '<span class="ln warn">' + parts.join(' · ') + '</span>' : '';
+}
+
+// TIMING's lines: this browser's decoding, the host's last second, and which side is slow.
+function piccoletto_hud_timing(link) {
+  const line = function (text) {
+    return '<span class="ln">' + text + '</span>';
+  };
+  const here = line('Decode ' + (link.decode_us / 1000).toFixed(2) + ' ms · dropped ' + link.not_shown);
+  if (!link.host_known) {
+    return here + line('An older piccolo, no numbers');
+  }
+  const limit = PICCOLETTO_LIMITS[link.limit] || PICCOLETTO_LIMITS[''];
+  return here + line('Host ' + link.host_game_fps.toFixed(1) + ' fps · sent ' + link.host_sent_fps.toFixed(1)) +
+         line('Code ' + (link.host_code_us / 1000).toFixed(2) + ' ms · skipped ' + link.host_skipped) +
+         '<span class="ln ' + limit.tone + '">' + limit.text + '</span>';
 }
 
 // The four port lights without numbers (the card is small), the port's lit.
@@ -497,25 +511,16 @@ function piccoletto_hud_leds(port) {
   return html;
 }
 
+// STATISTICS off, or its last level again.
 function piccoletto_hud_toggle() {
-  piccoletto_shell.hud_shown = !piccoletto_shell.hud_shown;
-  try {
-    localStorage.setItem(PICCOLETTO_HUD_SHOWN_KEY, piccoletto_shell.hud_shown ? '1' : '0');
-  } catch (error) {
-    // Not remembered.
-  }
-  if (piccoletto_shell.state !== null) {
-    piccoletto_render_hud(piccoletto_shell.state);
+  const s = piccoletto_shell.state;
+  if (s !== null) {
+    piccoletto_cmd(PICCOLETTO_CMD.set_stats, s.settings.statistics > 0 ? 0 : s.settings.statistics_shown);
   }
 }
 
 function piccoletto_hud_start() {
-  try {
-    piccoletto_shell.hud_shown = localStorage.getItem(PICCOLETTO_HUD_SHOWN_KEY) === '1';
-  } catch (error) {
-    // Hidden.
-  }
-  multitap_hud_start({ title: 'Show or hide the connection\'s details', storage_key: PICCOLETTO_HUD_PLACE_KEY, on_toggle: piccoletto_hud_toggle });
+  multitap_hud_start({ title: 'Statistics', storage_key: PICCOLETTO_HUD_PLACE_KEY, on_toggle: piccoletto_hud_toggle });
 }
 
 // --- SETTINGS and PAIR: the sidebar ---------------------------------------------------
@@ -566,7 +571,8 @@ function piccoletto_pane_picture(s) {
          row('filter-field', 'Filter', PICCOLETTO_FILTER, s.settings.filter) +
          row('profile-field', 'Color profile', PICCOLETTO_COLOR_PROFILE, s.settings.color_profile) +
          row('shader-field', 'Shader', s.settings.shaders, s.settings.shader) +
-         row('pacing-field', 'Pacing', PICCOLETTO_PACING, s.settings.pacing);
+         row('pacing-field', 'Pacing', PICCOLETTO_PACING, s.settings.pacing) +
+         row('statistics-field', 'Statistics', PICCOLETTO_STATISTICS, s.settings.statistics);
 }
 
 // Each host with its FORGET; one that can be reached, with its modes below.
@@ -758,8 +764,8 @@ function piccoletto_menu_body(s) {
       }
     }
     if (s.screen === 'remote_play') {
-      html += '<button type="button" class="item' + (s.settings.stream_stats ? ' on' : '') + '" data-act="stats" aria-pressed="' +
-              (s.settings.stream_stats ? 'true' : 'false') + '"><span class="radio"></span><span class="grow">Statistics</span></button>';
+      html += '<button type="button" class="item' + (s.settings.statistics > 0 ? ' on' : '') + '" data-act="stats" aria-pressed="' +
+              (s.settings.statistics > 0 ? 'true' : 'false') + '"><span class="radio"></span><span class="grow">Statistics</span></button>';
     }
     if (s.link.pause_offered) {
       html += '<button type="button" class="item" data-act="pause"><span class="grow">' + (s.link.paused ? 'Resume the game' : 'Pause the game') + '</span></button>';
@@ -927,7 +933,7 @@ function piccoletto_act(name) {
     case 'pair_done': piccoletto_cmd(PICCOLETTO_CMD.pair_done); multitap_sidebar_set_open(false); break;
     case 'copy': piccoletto_copy(piccoletto_code_message()); break;
     case 'share': navigator.share({ text: piccoletto_code_message() }).catch(function () {}); break;
-    case 'stats': piccoletto_cmd(PICCOLETTO_CMD.set_stats, s.settings.stream_stats ? 0 : 1); break;
+    case 'stats': piccoletto_hud_toggle(); break;
     case 'bad_link_ok': piccoletto_cmd(PICCOLETTO_CMD.bad_link_ok); break;
     case 'keep': piccoletto_cmd(PICCOLETTO_CMD.shader_answer, 1); break;
     case 'revert': piccoletto_cmd(PICCOLETTO_CMD.shader_answer, 0); break;
@@ -1010,6 +1016,7 @@ const PICCOLETTO_LISTS = {
   'theme-field': PICCOLETTO_CMD.set_theme, 'vibrate-field': PICCOLETTO_CMD.set_vibrate, 'scaling-field': PICCOLETTO_CMD.set_scaling,
   'offscreen-field': PICCOLETTO_CMD.set_max_offscreen, 'filter-field': PICCOLETTO_CMD.set_filter,
   'profile-field': PICCOLETTO_CMD.set_color_profile, 'shader-field': PICCOLETTO_CMD.set_shader, 'pacing-field': PICCOLETTO_CMD.set_pacing,
+  'statistics-field': PICCOLETTO_CMD.set_stats,
 };
 
 // A setting changed in the sidebar (the name once its field is left, or Enter).

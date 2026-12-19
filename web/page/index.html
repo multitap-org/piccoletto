@@ -40,14 +40,6 @@
   #cover { position: absolute; inset: 0; z-index: 2; background: var(--bg); display: flex; align-items: center; justify-content: center;
            padding: 16px; overflow-y: auto; }
   body.streaming #cover { display: none; }
-  /* STATISTICS sits at the bottom so it never covers the icons or the HUD's usual place. */
-  #stats { position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%); z-index: 3; max-width: calc(100% - 12px);
-           padding: 4px 8px; background: rgba(0, 0, 0, 0.72); color: var(--text); font-size: 12px; line-height: 1.5;
-           white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
-  #stats b { color: var(--link); font-weight: normal; }
-  #stats .limit { color: var(--muted); }
-  #stats .limit.none { color: var(--good); }
-  #stats .limit.host, #stats .limit.network { color: var(--accent); }
   /* No drop shadows, as piccolo's page (Andrés, 2026-12-18): the websites' look has them. */
   h1, h2 { text-shadow: none; }
   .card, .btn, .btn:hover { box-shadow: none; transform: none; }
@@ -120,7 +112,6 @@
       <canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
       <div id="cover"></div>
       <div id="why" hidden></div>
-      <div id="stats" hidden></div>
       <div id="game-icons" hidden></div>
     </div>
     <div class="pad" id="pad-right"></div>

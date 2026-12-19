@@ -247,8 +247,7 @@ void run_web_commands(App* app)
             app->screens.bad_link = false;
             break;
         case WebCommand::set_stats:
-            // (The page's switch: its panel has both sides' numbers.)
-            piccoletto_settings_set_statistics(&app->settings, command.a != 0 ? STATISTICS_TIMING : STATISTICS_OFF);
+            piccoletto_settings_set_statistics(&app->settings, static_cast<uint32_t>(command.a));   // (an unknown level is OFF)
             save_settings(app);
             break;
         case WebCommand::headless:
@@ -484,7 +483,8 @@ void publish_web_state(App* app)
     }
     web_document_close(web, '}');
     web_document_bool(web, "vibrate", settings->vibrate);
-    web_document_bool(web, "stream_stats", settings->statistics != STATISTICS_OFF);
+    web_document_int(web, "statistics", settings->statistics);
+    web_document_int(web, "statistics_shown", settings->statistics_shown);   // the level the HUD's square brings back
     web_document_int(web, "pacing", static_cast<int32_t>(settings->pacing));
     web_document_int(web, "shader", settings->shader);
     // The picture: indices into picture_settings.h's lists (the page has
