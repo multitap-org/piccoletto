@@ -48,7 +48,11 @@
   #stats .limit { color: var(--muted); }
   #stats .limit.none { color: var(--good); }
   #stats .limit.host, #stats .limit.network { color: var(--accent); }
-  .card { background: var(--band); border: 2px solid var(--shadow); box-shadow: 6px 6px 0 var(--shadow); padding: 18px 20px;
+  /* No drop shadows, as piccolo's page (Andrés, 2026-12-18): the websites' look has them. */
+  h1, h2 { text-shadow: none; }
+  .card, .btn, .btn:hover { box-shadow: none; transform: none; }
+  .btn:hover { border-color: var(--accent); }
+  .card { background: var(--band); border: 2px solid var(--shadow); padding: 18px 20px;
           width: min(440px, 100%); display: flex; flex-direction: column; gap: 10px; }
   .card .kicker { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
   .card h2 { margin: 0; font: 600 26px/1.1 var(--font-heading); color: var(--text); overflow-wrap: anywhere; }
@@ -57,7 +61,7 @@
   .card .row { display: flex; gap: 8px; flex-wrap: wrap; }
   .card small { color: var(--muted); font-size: 11px; }
   .card .bad { color: var(--accent); font-size: 12px; }
-  .btn { min-height: 38px; padding: 4px 14px; background: var(--bg); color: var(--text); border: 2px solid var(--edge); box-shadow: 3px 3px 0 var(--shadow);
+  .btn { min-height: 38px; padding: 4px 14px; background: var(--bg); color: var(--text); border: 2px solid var(--edge);
          font-weight: 700; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; }
   .btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
   .btn.wide { flex: 1; }
@@ -94,8 +98,6 @@
   /* The touch pad (multitap-pad.css), here: its color, and GAMEPAD's card on
      all the room above it. */
   body.has-pad .pad { background: var(--band); }
-  .pad-button { box-shadow: 3px 3px 0 var(--shadow); }
-  .pad-button.held { box-shadow: 1px 1px 0 var(--shadow); }
   @media (orientation: portrait) {
     body.has-pad.mode-gamepad #stage { aspect-ratio: auto; max-height: none; grid-row: 1 / 3; }
   }
