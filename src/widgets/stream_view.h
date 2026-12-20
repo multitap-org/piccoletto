@@ -44,6 +44,7 @@ struct StreamView
     uint32_t             height = 0;
     FramePixelFormat     format = FramePixelFormat::rgb565;
     uint32_t             frame = 0;          // the host's loop number
+    uint32_t             input = 0;          // uploaded this frame: our pad's state it ran with (0: none, or not told)
     NetStreamInfo        info;               // what it goes with
     bool                 has_picture = false;   // something was uploaded and can be drawn
     bool                 failed = false;     // the texture couldn't be made (logged once)

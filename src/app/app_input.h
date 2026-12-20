@@ -28,6 +28,7 @@ struct AppInput
     Haptics        haptics    = {};   // VIBRATE ON PRESS
     RealGamepad    gamepad    = {};   // gamepads connected to the phone
     bool           touch_with_gamepad = false;   // REMOTE PLAY: touch controls shown although a gamepad is connected
+    uint64_t       read_ns = 0;       // when this frame's events were read (SDL_GetTicksNS())
     uint32_t       web_pad_last = 0;  // the HTML pad's bits last frame (its QUICK button opens the menu once)
 };
 

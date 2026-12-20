@@ -871,6 +871,18 @@ msgctxt "shader_slow_revert_n"
 msgid "REVERT (%d)"
 msgstr "REVERTIR (%d)"
 
+msgctxt "stats_renderer"
+msgid "RENDERER %s"
+msgstr "RENDERER %s"
+
+msgctxt "stats_latency"
+msgid "TOTAL LATENCY %s MS"
+msgstr "LATENCIA TOTAL %s MS"
+
+msgctxt "stats_last_second"
+msgid "THE LAST SECOND"
+msgstr "EL ÚLTIMO SEGUNDO"
+
 msgctxt "stats_here"
 msgid "DECODE %s MS · DROPPED %u"
 msgstr "DECODIFICAR %s MS · PERDIDOS %u"

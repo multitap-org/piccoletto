@@ -10,7 +10,8 @@
 // any. No host name: the quick menu's header has it.
 //
 // How much it says is SETTINGS' STATISTICS: FPS alone, DETAILED all of that,
-// TIMING both sides' last second too and which one is slow (stream_stats.h).
+// and what draws, TIMING the whole latency with its graph, both sides' last
+// second too and which one is slow (stream_latency.h, stream_stats.h).
 // The HUD square turns it off and back to its last level. It stays in the
 // corner POSITION says, between the picture and the pad: the pad's buttons
 // stay on top and work.
@@ -42,8 +43,9 @@ enum class HudRole
 // The card's lines from the connection. `port`: 1..4, 0 none yet.
 // `console`: the link cable's console streamed ("GBA 2"), after who this
 // phone is; nullptr or "": none. `game_fps`: the game's own rate (0: unknown).
+// `renderer`: what draws here ("VULKAN").
 void remote_hud_fill(StatsHudCard* card, uint32_t statistics, const Localization* strings, const PadLink* link, int32_t port,
-                     HudRole role, const char* console, double game_fps);
+                     HudRole role, const char* console, double game_fps, const char* renderer);
 
 // The card over the picture (x, y, width, height, retro pixels). Nothing at OFF.
 void remote_hud_draw_card(const RemoteHud* hud, const TouchUi* ui, float x, float y, float width, float height);

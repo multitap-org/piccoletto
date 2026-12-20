@@ -231,6 +231,9 @@ hud_lost = LOST %u
 hud_gaps = GAPS %u
 
 # STATISTICS at TIMING (remote_hud.h): this device's last second, the host's, and which holds it back
+stats_renderer = RENDERER %s
+stats_latency = TOTAL LATENCY %s MS
+stats_last_second = THE LAST SECOND
 stats_here = DECODE %s MS · DROPPED %u
 stats_host = HOST %s FPS · SENT %s
 stats_host_work = CODE %s MS · SKIPPED %u

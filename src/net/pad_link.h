@@ -5,6 +5,8 @@
 
 #include <cstdint>
 
+#include "stream_latency.h"   // STREAM_LATENCY_COLUMNS
+
 // What the pads' status shows of the connection to the host.
 enum class LinkShown
 {
@@ -29,6 +31,9 @@ struct PadLink
     // REMOTE PLAY's STATS (stream_stats.h): this side's last second...
     uint32_t  decode_us = 0;    // decoding a frame, on average
     uint32_t  not_shown = 0;    // whole frames dropped before they were shown (the queue was past its depth)
+    // ... the whole latency, from the pad to the picture (stream_latency.h): its middle, 0 = not known, and its graph...
+    float     latency_ms = 0.0f;
+    float     latency_columns[STREAM_LATENCY_COLUMNS] = {};
     // ... and the host's (its stream_stats, a second old at most; host_known false from an older host).
     bool      host_known = false;
     uint32_t  host_game_fps_100 = 0;   // the game's rate there (frames handed to the stream)

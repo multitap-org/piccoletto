@@ -224,5 +224,5 @@ void send_pad(App* app, double now)
         retropad_press(&pad, RetroPadButton::start);
         app->input.start_frames--;
     }
-    hosts_send_pad(&app->hosts, &pad);
+    stream_latency_sent(&app->stream.latency, hosts_send_pad(&app->hosts, &pad), app->input.read_ns);
 }

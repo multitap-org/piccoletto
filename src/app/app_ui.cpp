@@ -475,7 +475,8 @@ static NavRequest draw_remote_play(App* app, const PadLink* link, bool show_touc
         hud->statistics = STATISTICS_OFF;
     }
     double game_fps = app->stream.view.has_picture ? app->stream.view.info.fps : 0.0;
-    remote_hud_fill(&hud->card, hud->statistics, &app->strings, &shown, port, role, console_name, game_fps);
+    remote_hud_fill(&hud->card, hud->statistics, &app->strings, &shown, port, role, console_name, game_fps,
+                    app_renderer_name(app));
     return remote_play_screen_draw(&app->ui, &app->strings, show_touch, &app->stream.shape, &app->screens.touch_pad.layouts,
                                    &app->screens.touch_pad.editor, hud);
 }

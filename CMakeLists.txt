@@ -184,6 +184,7 @@ set(PICCOLETTO_NET_SOURCES
     src/net/speed_test.cpp
     src/net/pairing.cpp
     src/net/remote_stream.cpp
+    src/net/stream_latency.cpp
     src/net/host_ports.cpp
     src/net/guest_link.cpp
     src/net/host_texts.cpp
@@ -403,6 +404,8 @@ if(MULTITAP_BUILD_TESTS AND NOT EMSCRIPTEN)
     # The settings' rules (the name's cut, the default name, the old keys, the
     # pacing's plan): no GUI, no network.
     piccoletto_test(settings)
+    # REMOTE PLAY's measured latency: plain numbers.
+    piccoletto_test(stream_latency)
     # The page's bridge: the command and screen numbers the page's script has
     # against the program's.
     piccoletto_test(web_shell "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/web_shell.h" "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/screens.h"

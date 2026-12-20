@@ -307,6 +307,12 @@ void debug_stream_stats(PadLink* link)
     link->host_skipped = 0;
     link->host_sent_fps_100 = 3305;
     link->host_pending = 2048;
+    // 190 ms, uneven, with a hiccup in the middle.
+    link->latency_ms = 190.0f;
+    for (uint32_t i = 0; i < STATS_HUD_COLUMNS; i++)
+    {
+        link->latency_columns[i] = i >= 34 && i < 38 ? 300.0f : 184.0f + static_cast<float>(i * 7 % 13);
+    }
 }
 
 void debug_hud_link(HudPreview preview, PadLink* link)

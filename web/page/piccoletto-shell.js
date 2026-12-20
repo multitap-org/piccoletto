@@ -471,7 +471,7 @@ function piccoletto_render_hud(s) {
     html: '<span class="who"><span class="leds">' + piccoletto_hud_leds(port) + '</span>' + multitap_sidebar_escape(piccoletto_hud_who(s)) + '</span>' +
           '<span class="ln ' + tone + '">' + multitap_hud_bars(bars) + multitap_sidebar_escape(ping) + '</span>' +
           '<span class="ln">' + multitap_sidebar_escape(rate) + '</span>' +
-          (streaming ? piccoletto_hud_losses(l) : '') + (timing ? piccoletto_hud_timing(l) : ''),
+          (streaming ? piccoletto_hud_losses(l) + '<span class="ln">Renderer ' + multitap_sidebar_escape(l.renderer) + '</span>' : '') + (timing ? piccoletto_hud_timing(l) : ''),
   });
 }
 
@@ -487,12 +487,17 @@ function piccoletto_hud_losses(link) {
   return parts.length > 0 ? '<span class="ln warn">' + parts.join(' · ') + '</span>' : '';
 }
 
-// TIMING's lines: this browser's decoding, the host's last second, and which side is slow.
+// TIMING's lines: the whole latency with its graph (not known from an older
+// piccolo, or only watching), this browser's decoding, the host's last second, and which side is slow.
 function piccoletto_hud_timing(link) {
   const line = function (text) {
     return '<span class="ln">' + text + '</span>';
   };
-  const here = line('Decode ' + (link.decode_us / 1000).toFixed(2) + ' ms · dropped ' + link.not_shown);
+  const latency = link.latency_ms > 0
+    ? line('Total latency ' + link.latency_ms.toFixed(0) + ' ms') +
+      multitap_hud_graph({ columns: link.latency_columns, label: 'The last second', period: link.latency_ms.toFixed(0) + ' ms' })
+    : '';
+  const here = latency + line('Decode ' + (link.decode_us / 1000).toFixed(2) + ' ms · dropped ' + link.not_shown);
   if (!link.host_known) {
     return here + line('An older piccolo, no numbers');
   }

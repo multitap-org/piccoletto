@@ -85,6 +85,7 @@ static bool app_frame(App* app)
     {
         return false;
     }
+    app->input.read_ns = SDL_GetTicksNS();
     handle_events(app);
     // The network first, as piccolo (net_update before begin_frame): a frame
     // skipped (minimized) still reads it.
@@ -131,6 +132,8 @@ static bool app_frame(App* app)
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Fatal rendering error, exiting");
         return false;
     }
+    stream_latency_shown(&app->stream.latency, app->stream.view.input, SDL_GetTicksNS());
+    app->stream.view.input = 0;
     return app->running;
 }
 

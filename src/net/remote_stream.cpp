@@ -82,9 +82,9 @@ void hosts_stream_stop(Hosts* hosts)
 }
 
 bool hosts_take_frame(Hosts* hosts, std::vector<uint8_t>* pixels, uint32_t* width, uint32_t* height,
-                      FramePixelFormat* format, uint32_t* frame, NetStreamInfo* info)
+                      FramePixelFormat* format, uint32_t* frame, NetStreamInfo* info, uint32_t* input)
 {
-    return hosts->ok && net_client_service_take_frame(&hosts->net, pixels, width, height, format, frame, info);
+    return hosts->ok && net_client_service_take_frame(&hosts->net, pixels, width, height, format, frame, info, input);
 }
 
 bool hosts_streaming(const Hosts* hosts)

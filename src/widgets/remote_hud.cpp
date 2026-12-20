@@ -41,24 +41,52 @@ static StatsHudLevel link_level(const PadLink* link)
     return stats_hud_level(&signal);
 }
 
-// TIMING's lines: this device's decoding, the host's last second, and which
-// side is slow.
+// The card's lines past the losses. The limit is the last one: it has a color.
+constexpr uint32_t LINE_RENDERER  = 0;
+constexpr uint32_t LINE_LATENCY   = 1;
+constexpr uint32_t LINE_HERE      = 2;
+constexpr uint32_t LINE_HOST      = 3;
+constexpr uint32_t LINE_HOST_WORK = 4;
+constexpr uint32_t LINE_LIMIT     = STATS_HUD_MORE - 1;
+static_assert(STATS_HUD_COLUMNS == STREAM_LATENCY_COLUMNS, "the graph takes the latency's columns");
+static_assert(LINE_LIMIT == LINE_HOST_WORK + 1, "the limit goes right after the host's work");
+
+// The whole latency and its graph; nothing while it isn't known (an older
+// piccolo, or only watching).
+static void fill_latency(StatsHudCard* card, const Localization* strings, const PadLink* link)
+{
+    if (link->latency_ms <= 0.0f)
+    {
+        return;
+    }
+    char number[16];
+    std::snprintf(number, sizeof(number), "%.0f", static_cast<double>(link->latency_ms));
+    std::snprintf(card->more[LINE_LATENCY], sizeof(card->more[LINE_LATENCY]), piccoletto_text(strings, Str::stats_latency), number);
+    card->graph_label = piccoletto_text(strings, Str::stats_last_second);
+    card->graph_after = LINE_LATENCY + 1;
+    card->graph_usual_ms = link->latency_ms;
+    std::memcpy(card->graph_ms, link->latency_columns, sizeof(card->graph_ms));
+}
+
+// TIMING's lines: the latency, this device's decoding, the host's last second,
+// and which side is slow.
 static void fill_timing(StatsHudCard* card, const Localization* strings, const PadLink* link, double game_fps)
 {
+    fill_latency(card, strings, link);
     char number[2][16] = {};
     std::snprintf(number[0], sizeof(number[0]), "%.2f", link->decode_us / 1000.0);
-    std::snprintf(card->more[0], sizeof(card->more[0]), piccoletto_text(strings, Str::stats_here), number[0],
+    std::snprintf(card->more[LINE_HERE], sizeof(card->more[LINE_HERE]), piccoletto_text(strings, Str::stats_here), number[0],
                   static_cast<unsigned>(link->not_shown));
     if (!link->host_known)
     {
-        std::snprintf(card->more[1], sizeof(card->more[1]), "%s", piccoletto_text(strings, Str::stats_host_unknown));
+        std::snprintf(card->more[LINE_HOST], sizeof(card->more[LINE_HOST]), "%s", piccoletto_text(strings, Str::stats_host_unknown));
         return;
     }
     std::snprintf(number[0], sizeof(number[0]), "%.1f", link->host_game_fps_100 / 100.0);
     std::snprintf(number[1], sizeof(number[1]), "%.1f", link->host_sent_fps_100 / 100.0);
-    std::snprintf(card->more[1], sizeof(card->more[1]), piccoletto_text(strings, Str::stats_host), number[0], number[1]);
+    std::snprintf(card->more[LINE_HOST], sizeof(card->more[LINE_HOST]), piccoletto_text(strings, Str::stats_host), number[0], number[1]);
     std::snprintf(number[0], sizeof(number[0]), "%.2f", link->host_code_us / 1000.0);
-    std::snprintf(card->more[2], sizeof(card->more[2]), piccoletto_text(strings, Str::stats_host_work), number[0],
+    std::snprintf(card->more[LINE_HOST_WORK], sizeof(card->more[LINE_HOST_WORK]), piccoletto_text(strings, Str::stats_host_work), number[0],
                   static_cast<unsigned>(link->host_skipped));
     Str limit = Str::stats_limit_unknown;
     switch (stream_stats_limit(link, game_fps))
@@ -68,11 +96,11 @@ static void fill_timing(StatsHudCard* card, const Localization* strings, const P
         case StreamLimit::host:    limit = Str::stats_limit_host; card->more_tone = StatsHudTone::worse; break;
         case StreamLimit::network: limit = Str::stats_limit_network; card->more_tone = StatsHudTone::worse; break;
     }
-    std::snprintf(card->more[3], sizeof(card->more[3]), "%s", piccoletto_text(strings, limit));
+    std::snprintf(card->more[LINE_LIMIT], sizeof(card->more[LINE_LIMIT]), "%s", piccoletto_text(strings, limit));
 }
 
 void remote_hud_fill(StatsHudCard* card, uint32_t statistics, const Localization* strings, const PadLink* link, int32_t port,
-                     HudRole role, const char* console, double game_fps)
+                     HudRole role, const char* console, double game_fps, const char* renderer)
 {
     *card = StatsHudCard{};
     card->level = link_level(link);
@@ -150,6 +178,7 @@ void remote_hud_fill(StatsHudCard* card, uint32_t statistics, const Localization
         append(card->extra, sizeof(card->extra), " · ");
     }
     append(card->extra, sizeof(card->extra), gaps);
+    std::snprintf(card->more[LINE_RENDERER], sizeof(card->more[LINE_RENDERER]), piccoletto_text(strings, Str::stats_renderer), renderer);
     if (statistics == STATISTICS_TIMING)
     {
         fill_timing(card, strings, link, game_fps);

@@ -29,6 +29,16 @@ double display_hz(App* app)
     return hz > 1.0 ? hz : 60.0;
 }
 
+const char* app_renderer_name(const App* app)
+{
+#if defined(__EMSCRIPTEN__)
+    (void)app;
+    return "WEBGL";
+#else
+    return app->shell.api == GpuApi::vulkan ? "VULKAN" : "OPENGL ES";
+#endif
+}
+
 // --- Pacing -----------------------------------------------------------------
 
 // REMOTE PLAY's pacing (SETTINGS), applied only while it's open: the
@@ -230,6 +240,7 @@ void update_stream(App* app)
         rates->audio_gaps = continued && stats.audio_gaps >= app->stream.last.audio_gaps
                                 ? stats.audio_gaps - app->stream.last.audio_gaps
                                 : 0;
+        rates->latency_ms = stream_latency_middle(&app->stream.latency, SDL_GetTicksNS());
         log_stream_rates(app, &stats, now);
         app->stream.last = stats;
         app->stream.sampled = now;
@@ -280,6 +291,8 @@ PadLink current_link(App* app)
         link.audio_gaps = app->stream.rates.audio_gaps;
         link.decode_us = app->stream.rates.decode_us;
         link.not_shown = app->stream.rates.not_shown;
+        link.latency_ms = app->stream.rates.latency_ms;
+        stream_latency_columns(&app->stream.latency, SDL_GetTicksNS(), link.latency_columns);
         // The host's last second (stream_stats), when it's fresh: 3 s at most.
         const HostsStream* stream = &app->hosts.stream;
         double now = static_cast<double>(SDL_GetTicks()) / 1000.0;

@@ -56,7 +56,9 @@ static bool ensure_texture(StreamView* view, AppShell* shell)
 
 void stream_view_update(StreamView* view, Hosts* hosts, AppShell* shell)
 {
-    if (!hosts_take_frame(hosts, &view->pixels, &view->width, &view->height, &view->format, &view->frame, &view->info))
+    uint32_t input = 0;
+    view->input = 0;
+    if (!hosts_take_frame(hosts, &view->pixels, &view->width, &view->height, &view->format, &view->frame, &view->info, &input))
     {
         return;
     }
@@ -67,6 +69,7 @@ void stream_view_update(StreamView* view, Hosts* hosts, AppShell* shell)
     if (video_texture_upload(&view->texture, shell, view->pixels.data(), view->width, view->height))
     {
         view->has_picture = true;
+        view->input = input;
     }
 }
 

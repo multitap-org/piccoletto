@@ -393,7 +393,8 @@ void hosts_cancel(Hosts* hosts);
 // While connected: this phone's pad (pad 0) as a RetroPad, once a frame
 // (each packet repeats the last few states: a lost one costs nothing).
 struct RetroPad;
-void hosts_send_pad(Hosts* hosts, const RetroPad* pad);
+// Returns the state's number (net_input.h's counter; 0: it didn't go).
+uint32_t hosts_send_pad(Hosts* hosts, const RetroPad* pad);
 
 // The port this phone's pad plays on at the connected host (1..4), 0 when
 // it isn't on one (START joins it) or there's no connection.
@@ -432,7 +433,7 @@ void hosts_stream_start(Hosts* hosts);
 void hosts_stream_stop(Hosts* hosts);
 // The newest picture, if one came since the last call (net_client_service_take_frame).
 bool hosts_take_frame(Hosts* hosts, std::vector<uint8_t>* pixels, uint32_t* width, uint32_t* height,
-                      FramePixelFormat* format, uint32_t* frame, NetStreamInfo* info);
+                      FramePixelFormat* format, uint32_t* frame, NetStreamInfo* info, uint32_t* input = nullptr);
 // What the host should do while this phone streams (stream_tuning: frame
 // delay, run-ahead), sent with the stream and again when it changes. Only in
 // the host's memory: its settings aren't touched.

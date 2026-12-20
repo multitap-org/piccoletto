@@ -386,6 +386,21 @@ void publish_web_state(App* app)
     // side holds the stream back (none, host, network; "" when not known).
     web_document_int(web, "decode_us", link.decode_us);
     web_document_int(web, "not_shown", link.not_shown);
+    web_document_string(web, "renderer", app_renderer_name(app));
+    // The whole latency (stream_latency.h; 0: not known) and its graph, as
+    // multitap_hud_graph takes it.
+    web_document_number(web, "latency_ms", static_cast<double>(link.latency_ms));
+    web_document_open(web, "latency_columns", '[');
+    bool graph = link.latency_ms > 0.0f && app->settings.statistics == STATISTICS_TIMING;
+    for (uint32_t i = 0; graph && i < STATS_HUD_COLUMNS; i++)
+    {
+        StatsHudTone tone = stats_hud_graph_tone(link.latency_columns[i], link.latency_ms);
+        web_document_open(web, nullptr, '{');
+        web_document_int(web, "height", static_cast<int32_t>(100.0f * stats_hud_graph_height(link.latency_columns[i], link.latency_ms) + 0.5f));
+        web_document_int(web, "tone", tone == StatsHudTone::bad ? 2 : (tone == StatsHudTone::worse ? 1 : 0));
+        web_document_close(web, '}');
+    }
+    web_document_close(web, ']');
     web_document_bool(web, "host_known", link.host_known);
     web_document_number(web, "host_game_fps", link.host_game_fps_100 / 100.0);
     web_document_number(web, "host_sent_fps", link.host_sent_fps_100 / 100.0);

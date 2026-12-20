@@ -5,12 +5,12 @@
 
 // --- The pad ----------------------------------------------------------------
 
-static void send_pad_locked(Hosts* hosts, const RetroPad* pad)
+static uint32_t send_pad_locked(Hosts* hosts, const RetroPad* pad)
 {
     if (!hosts->ok || hosts->link.status != LinkStatus::ready ||
         (hosts->link.linked == HOSTS_GUEST && hosts->guest.level != NetGuestLevel::play))
     {
-        return;   // a guest that only watches has no pad there
+        return 0;   // a guest that only watches has no pad there
     }
     NetRetroPadState state;
     state.buttons = pad->buttons;
@@ -21,6 +21,7 @@ static void send_pad_locked(Hosts* hosts, const RetroPad* pad)
     }
     uint8_t packet[NET_INPUT_MAX_PACKET];
     size_t size = net_input_push_retropad(&hosts->ports.pad_sender, 0, &state, packet, sizeof(packet));
+    uint32_t number = size > 0 ? hosts->ports.pad_sender.history[0].frame : 0;
     if (size > 0)
     {
         net_client_send(&hosts->net.client, NetChannel::input, packet, size);
@@ -37,13 +38,15 @@ static void send_pad_locked(Hosts* hosts, const RetroPad* pad)
             }
         }
     }
+    return number;
 }
 
-void hosts_send_pad(Hosts* hosts, const RetroPad* pad)
+uint32_t hosts_send_pad(Hosts* hosts, const RetroPad* pad)
 {
     net_client_service_lock(&hosts->net);
-    send_pad_locked(hosts, pad);
+    uint32_t number = send_pad_locked(hosts, pad);
     net_client_service_unlock(&hosts->net);
+    return number;
 }
 
 int32_t hosts_pad_port(const Hosts* hosts)

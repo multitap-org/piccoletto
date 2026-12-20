@@ -8,6 +8,7 @@
 #include "net_client_service.h"
 #include "pad_link.h"
 #include "remote_play_screen.h"
+#include "stream_latency.h"
 #include "stream_view.h"
 
 struct App;
@@ -20,7 +21,8 @@ struct AppStream
     NetClientStreamStats logged = {};  // the counts at the last "Stream (piccoletto)" log line
     double               logged_at = 0.0;
     double         sampled = 0.0;     // when they were taken
-    PadLink        rates = {};        // the last second's fps, rate, losses
+    PadLink        rates = {};        // the last second's fps, rate, losses, latency
+    StreamLatency  latency = {};      // from the pad to the picture (stream_latency.h)
     // CONNECTING when the host moves us to another console.
     uint32_t       console_changes = 0;   // hosts' count already played
     // CONNECTING on entering a mode, RECONNECTING while the host is silent,
@@ -30,6 +32,9 @@ struct AppStream
     bool           leaving = false;
     uint64_t       leaving_start_ms = 0;
 };
+
+// What draws: VULKAN, OPENGL ES, WEBGL (names: not translated)
+const char* app_renderer_name(const App* app);
 
 // The display
 double display_hz(App* app);
