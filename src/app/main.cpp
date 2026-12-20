@@ -114,10 +114,16 @@ static bool app_frame(App* app)
     draw_screen(app);
     stream_view_record(&app->stream.view, &app->shell);
     send_pad(app, now);
-    if (app->input.fingers.presses > 0 && app->settings.vibrate)
+    // VIBRATE ON PRESS: a buzz for a press, and light ticks while a button of
+    // the touch pad stays held, the d-pad's too (the sticks aren't buttons).
+    uint64_t haptics_ms = SDL_GetTicks();
+    bool pressed = app->input.fingers.presses > 0 && app->settings.vibrate;
+    if (pressed)
     {
         haptics_buzz(&app->input.haptics);
     }
+    haptics_keep(&app->input.haptics, app->input.touch_pad.buttons != 0 && app->settings.vibrate, pressed, haptics_ms);
+    haptics_update(&app->input.haptics, haptics_ms);
     touch_fingers_end_frame(&app->input.fingers);
     if (app->web.active)
     {
