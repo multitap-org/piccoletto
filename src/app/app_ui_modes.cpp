@@ -470,12 +470,12 @@ void open_link(App* app, const char* link)
 }
 
 // Leaving a mode (Andrés, 2026-12-18: "y cuando te desconectas el otro"):
-// CONNECTING comes in (held_connecting.h); going out, the picture (or the
-// pad) is lost in noise for HELD_LEAVING_MS before HOME.
+// REMOTE PLAY comes in with CONNECTING (held_connecting.h); going out, its
+// picture is lost in noise for HELD_LEAVING_MS before HOME. GAMEPAD, with no
+// picture, goes at once.
 void leave_mode(App* app)
 {
-    bool mode = app->screen == Screen::gamepad || app->screen == Screen::remote_play;
-    if (!mode || app->testing)
+    if (app->screen != Screen::remote_play || app->testing)
     {
         go_to(app, Screen::home);
         return;

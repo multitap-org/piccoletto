@@ -662,7 +662,7 @@ void draw_screen(App* app)
     if ((app->screen == Screen::gamepad || app->screen == Screen::remote_play) && !app->screens.touch_pad.editor.active)
     {
         // CONNECTING, RECONNECTING: on REMOTE PLAY's picture the effect plays
-        // there (only its words here); over GAMEPAD's pad all of it.
+        // there (only its words here); over GAMEPAD's pad, RECONNECTING whole.
         bool picture = app->screen == Screen::remote_play && app->stream.view.drawn;
         held_connecting_draw(&app->stream.held, &app->ui, &app->strings, picture ? &app->stream.view : nullptr, true);
         draw_pause_banner(app);

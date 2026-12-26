@@ -4,8 +4,9 @@
 // of frontends-common's vhs_effect.h (Andrés, 2026-12-18; piccolo-agents
 // docs/mockups/vhs-tracking).
 //
-//   CONNECTING    on entering a mode, and when the host moves us to another
-//                 console: 5 s of a tape looking for its signal.
+//   CONNECTING    on entering REMOTE PLAY, and when the host moves us to
+//                 another console: 5 s of a tape looking for its signal. Not
+//                 in GAMEPAD, which has no picture (Andrés, 2026-12-25).
 //   RECONNECTING  nothing has come from the host for NET_SESSION_SILENT_MS:
 //                 the session isn't dropped, it holds up to
 //                 NET_SESSION_HOLD_MS (multitap-net's net_timing.h) and keeps
@@ -15,11 +16,11 @@
 //                 simply goes on; at the end of the hold the connection closes
 //                 as any other does.
 //
-// Leaving a mode, the picture is lost in the same noise, without words.
+// Leaving REMOTE PLAY, the picture is lost in the same noise, without words.
 //
 // REMOTE PLAY: the effect plays on the picture (its VideoOutput's VHS pass,
-// under the shader preset); GAMEPAD has no picture, so noise is drawn over the
-// pad with plain rectangles. The words (retroui's vhs_osd.h) are drawn here.
+// under the shader preset); GAMEPAD has no picture, so RECONNECTING's noise is
+// drawn over the pad with plain rectangles. The words (retroui's vhs_osd.h) are drawn here.
 
 #include <cstdint>
 
@@ -44,8 +45,10 @@ struct HeldConnecting
 // Each frame, from how long the session has been silent (PadLink's
 // silent_ms; 0 = it's heard), its `ping_ms` and whether it's still there
 // (`connected`: in a mode, the connection ready). A hold that ends without it
-// (closed at NET_SESSION_HOLD_MS, or the mode left) just stops.
-void held_connecting_update(HeldConnecting* held, uint32_t silent_ms, uint32_t ping_ms, bool connected, uint64_t now_ms);
+// (closed at NET_SESSION_HOLD_MS, or the mode left) just stops. `picture`: the
+// mode is REMOTE PLAY, entered with CONNECTING.
+void held_connecting_update(HeldConnecting* held, uint32_t silent_ms, uint32_t ping_ms, bool connected, bool picture,
+                            uint64_t now_ms);
 
 // CONNECTING again: the host moved us to another console. Nothing while RECONNECTING shows.
 void held_connecting_again(HeldConnecting* held, uint64_t now_ms);

@@ -18,7 +18,8 @@ constexpr float    BEAM_ALPHA = 0.3f;
 constexpr uint32_t WHITE = 0xFFFFFFFFu;
 constexpr uint32_t BLACK = 0xFF000000u;
 
-void held_connecting_update(HeldConnecting* held, uint32_t silent_ms, uint32_t ping_ms, bool connected, uint64_t now_ms)
+void held_connecting_update(HeldConnecting* held, uint32_t silent_ms, uint32_t ping_ms, bool connected, bool picture,
+                            uint64_t now_ms)
 {
     if (!connected && !held->leaving)
     {
@@ -28,7 +29,10 @@ void held_connecting_update(HeldConnecting* held, uint32_t silent_ms, uint32_t p
     if (!held->connected)
     {
         held->connected = true;
-        vhs_effect_start(&held->vhs, VhsMode::connecting, now_ms);
+        if (picture)
+        {
+            vhs_effect_start(&held->vhs, VhsMode::connecting, now_ms);
+        }
     }
     bool silent = silent_ms >= NET_SESSION_SILENT_MS && !held->leaving;
     vhs_effect_hold(&held->vhs, VhsMode::reconnecting, silent, now_ms);

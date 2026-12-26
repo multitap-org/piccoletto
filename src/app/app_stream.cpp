@@ -135,7 +135,7 @@ static void log_stream_rates(App* app, const NetClientStreamStats* stats, double
 }
 
 // REMOTE PLAY: the newest picture uploaded; the stream's shape, or why
-// there's no picture. GAMEPAD and REMOTE PLAY: CONNECTING, and RECONNECTING
+// there's no picture, and CONNECTING. GAMEPAD and REMOTE PLAY: RECONNECTING
 // while the host is silent.
 void update_stream(App* app)
 {
@@ -164,7 +164,8 @@ void update_stream(App* app)
     {
         held_connecting_again(held, now_ms);   // DEBUG's preview: again and again
     }
-    held_connecting_update(held, modes_silent_ms(app, now_ms), hosts_pad_link(&app->hosts).ping_ms, modes_connected(app), now_ms);
+    held_connecting_update(held, modes_silent_ms(app, now_ms), hosts_pad_link(&app->hosts).ping_ms, modes_connected(app),
+                           app->screen == Screen::remote_play, now_ms);
     if (app->screen != Screen::remote_play)
     {
         if (app->shaders.check.state == ShaderCheckState::asking)
