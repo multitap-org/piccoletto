@@ -59,6 +59,7 @@ enum class WebCommand : int32_t
     set_max_offscreen = 25,   // a: MAX OFFSCREEN in half percents (0..100: 0% to 50%)
     set_filter = 26,          // a: FILTER's index
     set_color_profile = 27,   // a: COLOR PROFILE's index
+    set_user_name = 28,       // text: USERNAME (cut as set_name's; empty: none)
 };
 
 // The page pad's own button past the RetroPad's 16 (frontends-common's web/multitap-pad.js: QUICK;

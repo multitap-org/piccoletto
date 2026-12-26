@@ -255,6 +255,14 @@ msgctxt "settings_device_name_hint"
 msgid "THIS WILL BE SHOWN ON HOST DEVICES"
 msgstr "SE MOSTRARÁ EN LOS DISPOSITIVOS ANFITRIONES"
 
+msgctxt "settings_user_name"
+msgid "USERNAME"
+msgstr "NOMBRE DE USUARIO"
+
+msgctxt "settings_user_name_hint"
+msgid "THE OTHER PLAYERS SEE THIS NAME. EMPTY, THEY SEE THE DEVICE'S"
+msgstr "LOS DEMÁS JUGADORES VEN ESTE NOMBRE. VACÍO, VEN EL DEL DISPOSITIVO"
+
 msgctxt "settings_theme"
 msgid "THEME"
 msgstr "TEMA"

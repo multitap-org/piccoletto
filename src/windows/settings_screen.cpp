@@ -157,6 +157,15 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
     y += CONTROL;
     y = setting_hint(ui, x, y, column, piccoletto_text(strings, Str::settings_device_name_hint)) + ROW_GAP;
 
+    y = label(ui, x, y, piccoletto_text(strings, Str::settings_user_name));
+    if (text_field(ui, "##user_name", "", change->next.user_name, sizeof(change->next.user_name), false,
+                   NET_DEVICE_NAME_TYPED_MAX, x, y, column))
+    {
+        change->changed = true;
+    }
+    y += CONTROL;
+    y = setting_hint(ui, x, y, column, piccoletto_text(strings, Str::settings_user_name_hint)) + ROW_GAP;
+
     y = label(ui, x, y, piccoletto_text(strings, Str::settings_theme));
     // Fourteen themes don't fit a row of buttons: a field that opens a list.
     char theme[96];

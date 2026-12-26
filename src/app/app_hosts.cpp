@@ -173,6 +173,7 @@ void networking_start(App* app)
     device_info(app, &info);
     app->hosts.discovery_port = NET_DISCOVERY_PORT;   // always discoverable while open (Andrés, 2026-12-17)
     hosts_create(&app->hosts, app->files.settings_folder.c_str(), &info);
+    hosts_set_user_name(&app->hosts, app->settings.user_name);
     if (app->screens.home.selected != HOSTS_GUEST)
     {
         app->screens.home.selected = hosts_first_shown(&app->hosts);   // the last one connected

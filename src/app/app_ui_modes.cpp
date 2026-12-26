@@ -58,6 +58,7 @@ static void leave_settings(App* app)
 {
     save_settings(app);
     hosts_set_name(&app->hosts, app->settings.phone_name);
+    hosts_set_user_name(&app->hosts, app->settings.user_name);
     app->screens.settings.theme_list_open = false;
 }
 

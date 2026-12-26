@@ -99,6 +99,7 @@
 #include <SDL3/SDL_atomic.h>
 #include <SDL3/SDL_thread.h>
 
+#include "device_name.h"
 #include "net_beacon.h"
 #include "net_client_service.h"
 #include "net_content.h"
@@ -241,6 +242,7 @@ struct HostsStream
     uint8_t                flags = 0;           // remote play wanted (NET_STREAM_WANT_*): asked for once ready
     NetStreamTuning        tuning;              // how the host should run while we stream (the pacing)
     bool                   tuning_wanted = false;
+    char                   user_name[NET_USER_NAME_SIZE] = {};   // USERNAME, for the host's list of who plays
     NetStreamTuning        tuning_result;       // what the host applies (stream_tuning_result)
     bool                   has_tuning_result = false;
     bool                   game_known = false;  // the host has said whether a game runs (game_state)
@@ -349,6 +351,8 @@ void hosts_update(Hosts* hosts, double now);
 
 // This phone's name, sent to the hosts at every connection.
 void hosts_set_name(Hosts* hosts, const char* phone_name);
+// USERNAME, sent with the stream's start, and now when one runs.
+void hosts_set_user_name(Hosts* hosts, const char* user_name);
 
 // Devices found on the network that offer something this phone uses, in
 // order: the i-th one. PAIR A DEVICE's list: the paired ones too (marked

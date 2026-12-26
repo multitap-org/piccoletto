@@ -104,6 +104,13 @@ void piccoletto_settings_set_name(PiccolettoSettings* settings, const char* name
     settings->phone_name[bytes] = '\0';
 }
 
+void piccoletto_settings_set_user_name(PiccolettoSettings* settings, const char* name)
+{
+    size_t bytes = net_device_name_fit(name, NET_DEVICE_NAME_TYPED_MAX);
+    std::memcpy(settings->user_name, name, bytes);
+    settings->user_name[bytes] = '\0';
+}
+
 void piccoletto_settings_default_name(char* out, size_t size)
 {
     // As piccolo's (frontends-common): "<HOST NAME>" from this device's name
@@ -197,6 +204,8 @@ void piccoletto_settings_load(PiccolettoSettings* settings, const SettingsFile* 
         piccoletto_settings_default_name(first, sizeof(first));
         piccoletto_settings_set_name(settings, first);
     }
+    const char* user = settings_file_get(file, "", "user_name");
+    piccoletto_settings_set_user_name(settings, user != nullptr ? user : "");
     // FIRST START: done, not done yet (a new install, or one opened only by
     // links so far), or a file from before it (it always has a phone_name):
     // an existing install, which never sees it.
@@ -290,6 +299,7 @@ void piccoletto_settings_load(PiccolettoSettings* settings, const SettingsFile* 
 void piccoletto_settings_save(const PiccolettoSettings* settings, SettingsFile* file)
 {
     settings_file_set(file, "", "phone_name", settings->phone_name);
+    settings_file_set(file, "", "user_name", settings->user_name);
     settings_file_set(file, "", "ui_theme", retro_ui_theme_key(settings->theme));
     if (settings->hd_font_set)
     {

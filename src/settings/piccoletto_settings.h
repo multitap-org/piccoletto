@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "device_name.h"
 #include "picture_settings.h"   // SCALING, FILTER, COLOR PROFILE: piccolo's, from frontends-common
 #include "retro_ui.h"
 
@@ -45,6 +46,7 @@ constexpr uint32_t STATISTICS_POSITION_COUNT = 5;
 struct PiccolettoSettings
 {
     char          phone_name[PHONE_NAME_SIZE] = "MY PHONE";   // how piccolo shows this phone
+    char          user_name[NET_USER_NAME_SIZE] = {};         // USERNAME: who plays, for the others ("": the phone's name)
     RetroUiTheme  theme           = RetroUiTheme::blue;
     // HD FONT (piccolo's ui_hd_font): picking a theme sets it to the theme's
     // (piccoletto_theme_pick), then it can be changed by hand. A file without
@@ -112,6 +114,8 @@ struct SettingsChange
 // `name` as this phone's, cut to the field at a character boundary (a
 // multibyte UTF-8 character is never left in half).
 void piccoletto_settings_set_name(PiccolettoSettings* settings, const char* name);
+// USERNAME, cut to the typed names' characters.
+void piccoletto_settings_set_user_name(PiccolettoSettings* settings, const char* name);
 
 // This device's own name, no app suffix (frontends-common's
 // net_device_default_name, at most NET_DEVICE_NAME_TYPED_MAX characters):

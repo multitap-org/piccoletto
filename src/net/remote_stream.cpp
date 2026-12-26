@@ -3,6 +3,9 @@
 
 #include "remote_stream.h"
 
+#include <cstdio>
+#include <cstring>
+
 #include <SDL3/SDL_timer.h>
 
 // --- Tuning -----------------------------------------------------------------
@@ -19,6 +22,36 @@ void remote_stream_send_tuning(Hosts* hosts)
     if (size > 0)
     {
         net_client_send(&hosts->net.client, NetChannel::control, message, size);
+    }
+}
+
+// Under the client's lock, once the stream is asked for.
+void remote_stream_send_user_name(Hosts* hosts)
+{
+    if (hosts->stream.flags == 0 || hosts->link.status != LinkStatus::ready)
+    {
+        return;
+    }
+    uint8_t message[NET_USER_NAME_SIZE + 8];
+    size_t size = net_stream_write_user_name(message, sizeof(message), hosts->stream.user_name);
+    if (size > 0)
+    {
+        net_client_send(&hosts->net.client, NetChannel::control, message, size);
+    }
+}
+
+void hosts_set_user_name(Hosts* hosts, const char* user_name)
+{
+    if (std::strcmp(hosts->stream.user_name, user_name) == 0)
+    {
+        return;
+    }
+    std::snprintf(hosts->stream.user_name, sizeof(hosts->stream.user_name), "%s", user_name);
+    if (hosts->ok)
+    {
+        net_client_service_lock(&hosts->net);
+        remote_stream_send_user_name(hosts);
+        net_client_service_unlock(&hosts->net);
     }
 }
 
@@ -58,6 +91,7 @@ void hosts_stream_start(Hosts* hosts)
         bool asked = net_client_service_set_stream(&hosts->net, hosts->stream.flags);
         hosts->stream.has_tuning_result = false;
         remote_stream_send_tuning(hosts);
+        remote_stream_send_user_name(hosts);
         net_client_service_unlock(&hosts->net);
         SDL_Log("Network: remote play %s", asked ? "asked for" : "NOT asked for (not ready)");
     }
@@ -347,5 +381,6 @@ void remote_stream_link_ready(Hosts* hosts)
         SDL_Log("Network: remote play %s", asked ? "asked for" : "NOT asked for (not ready)");
         hosts->stream.has_tuning_result = false;
         remote_stream_send_tuning(hosts);
+        remote_stream_send_user_name(hosts);
     }
 }

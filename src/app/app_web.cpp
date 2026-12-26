@@ -187,6 +187,11 @@ void run_web_commands(App* app)
             hosts_set_name(hosts, name);
             break;
         }
+        case WebCommand::set_user_name:
+            piccoletto_settings_set_user_name(&app->settings, command.text);
+            save_settings(app);
+            hosts_set_user_name(hosts, app->settings.user_name);
+            break;
         case WebCommand::set_theme:
             if (command.a >= 0 && command.a < static_cast<int32_t>(RetroUiTheme::count))
             {
@@ -456,6 +461,7 @@ void publish_web_state(App* app)
     web_document_open(web, "settings", '{');
     web_document_string(web, "name", settings->phone_name);
     web_document_int(web, "name_max", static_cast<int64_t>(NET_DEVICE_NAME_TYPED_MAX));   // characters, as the app's fields
+    web_document_string(web, "user_name", settings->user_name);
     web_document_bool(web, "first_start", app->screens.first_start_pending);   // the page's first start card
     web_document_bool(web, "bad_link", app->screens.bad_link);   // a guest link that doesn't check out: its card until OK
     web_document_int(web, "theme", static_cast<int32_t>(settings->theme));

@@ -14,6 +14,7 @@ const PICCOLETTO_CMD = {
   set_name: 8, set_shader: 9, set_pacing: 10, set_vibrate: 11, headless: 12, pause: 13, devices: 14,
   move_device: 15, shader_answer: 16, open_link: 17, pair_lan: 18, pair_mode: 19, set_theme: 20, first_start_done: 21,
   set_stats: 22, bad_link_ok: 23, set_scaling: 24, set_max_offscreen: 25, set_filter: 26, set_color_profile: 27,
+  set_user_name: 28,
 };
 const PICCOLETTO_SCREEN = { home: 0, pair: 1, gamepad: 2, remote_play: 3, settings: 4, debug: 5, first_start: 6 };
 // The themes' names in the page's sentence case, by the app's keys (retroui's
@@ -555,6 +556,7 @@ function piccoletto_render_pane(s) {
   let rows = s.guest.on ? '' : piccoletto_pane_hosts(s);
   rows += '<li class="head">Local</li>' +
           piccoletto_setting('name-field', 'Name', piccoletto_name_field('name-field', s.settings.name)) +
+          piccoletto_setting('user-name-field', 'Username', piccoletto_name_field('user-name-field', s.settings.user_name)) +
           piccoletto_setting('theme-field', 'Theme', piccoletto_theme_select('theme-field', s)) +
           piccoletto_setting('vibrate-field', 'Vibration', piccoletto_list_select('vibrate-field', ['Off', 'On'], s.settings.vibrate ? 1 : 0));
   if (s.screen === 'remote_play') {
@@ -1036,7 +1038,9 @@ function piccoletto_change(event) {
   if (target === null) {
     return;
   }
-  if (target.id === 'name-field') {
+  if (target.id === 'user-name-field') {
+    piccoletto_cmd(PICCOLETTO_CMD.set_user_name, 0, 0, target.value.trim());   // (blank: no username)
+  } else if (target.id === 'name-field') {
     piccoletto_send_name('name-field');
     multitap_sidebar_forget();   // (a blank name isn't taken: the field shows the kept one again)
     piccoletto_shell.text = '';
@@ -1064,7 +1068,8 @@ function piccoletto_shell_start() {
   document.addEventListener('input', function (event) {
     const target = event.target;
     const max = piccoletto_shell.state !== null ? piccoletto_shell.state.settings.name_max : 0;
-    if (target !== null && (target.id === 'name-field' || target.id === 'first-name' || target.id === 'join-name')) {
+    if (target !== null && (target.id === 'name-field' || target.id === 'user-name-field' || target.id === 'first-name' ||
+                            target.id === 'join-name')) {
       piccoletto_name_limit(target, max);
     }
   });
@@ -1085,7 +1090,7 @@ function piccoletto_shell_start() {
           }
         }
         // ... and in the name's field, done with it; in the first start card's, START (mockup: Enter is Start).
-        if (type === 'keydown' && event.key === 'Enter' && target.id === 'name-field') {
+        if (type === 'keydown' && event.key === 'Enter' && (target.id === 'name-field' || target.id === 'user-name-field')) {
           target.blur();
         }
         if (type === 'keydown' && event.key === 'Enter' && target.id === 'first-name') {
