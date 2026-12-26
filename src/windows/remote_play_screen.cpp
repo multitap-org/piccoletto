@@ -72,7 +72,6 @@ static NavRequest draw_pad(const TouchUi* ui, const PadFrame* frame, PadLayout* 
 NavRequest remote_play_screen_draw(const TouchUi* ui, const Localization* strings, bool show_touch, const RemoteStream* stream,
                                   PadLayouts* layouts, PadEditor* editor, RemoteHud* hud)
 {
-    const RetroUiPalette* palette = &ui->palette;
     float width = touch_ui_width(ui);
     float height = touch_ui_height(ui);
     // Landscape over the picture; upright under it if it fits, else over a
@@ -84,30 +83,18 @@ NavRequest remote_play_screen_draw(const TouchUi* ui, const Localization* string
     float py = 0.0f;
     float pw = 0.0f;
     float ph = 0.0f;
+    // Around the picture: the pad's background (BACKGROUND OPACITY); black with
+    // no pad on the screen (a gamepad plays: Andrés, 2026-12-25), as the page.
+    touch_ui_rect(ui, 0.0f, 0.0f, width, height, pad_shown ? touch_pad_background_color(&ui->palette, layout->look) : 0xFF000000u);
     if (placement.below)
     {
         pw = width;
         ph = placement.picture_height;
-        if (pad_shown)
-        {
-            // The space the picture leaves empty: the pad's background (BACKGROUND OPACITY).
-            touch_ui_rect(ui, 0.0f, 0.0f, width, height, touch_pad_background_color(palette, layout->look));
-        }
-        else
-        {
-            touch_ui_rect(ui, 0.0f, 0.0f, width, height, palette->button_face);
-            touch_ui_rect(ui, 0.0f, 0.0f, width, ph, palette->panel_dark);
-        }
     }
     else
     {
         // The picture as big as it gets, the pad over it.
         fit_picture(stream->aspect, 0.0f, 0.0f, width, height, &px, &py, &pw, &ph);
-        if (pad_shown)
-        {
-            // Around the picture: the pad's background (BACKGROUND OPACITY).
-            touch_ui_rect(ui, 0.0f, 0.0f, width, height, touch_pad_background_color(palette, layout->look));
-        }
     }
     // Picture < HUD card < pad.
     draw_picture(ui, strings, stream, px, py, pw, ph);
