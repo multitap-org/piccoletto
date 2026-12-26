@@ -12,6 +12,10 @@ void hosts_disconnect(Hosts* hosts);
 
 // Connecting
 bool host_link_busy(const Hosts* hosts);
+// The name the next connection says (under the lock): a guest joins as the
+// player, by USERNAME when there is one (the host's list of guests and its
+// messages say it); pairing and paired devices, always DEVICE NAME.
+void host_link_set_name(Hosts* hosts, bool guest);
 bool host_link_start(Hosts* hosts, int32_t index);
 bool host_link_connect_locked(Hosts* hosts, int32_t index);
 

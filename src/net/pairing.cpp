@@ -29,6 +29,7 @@ static bool client_connect(void* user, NetAddress address)
         return false;
     }
     net_client_service_lock(&hosts->net);
+    host_link_set_name(hosts, false);   // (a guest's session may have left the player's)
     bool started = !host_link_busy(hosts) && net_client_connect(&hosts->net.client, address, true);
     if (started)
     {
@@ -56,6 +57,7 @@ static bool client_pair_beacon(void* user, const char* code)
                                                                                           : NET_BEACON_DEFAULT_SERVER;
     net_client_service_lock(&hosts->net);
     bool blocked = host_link_busy(hosts);
+    host_link_set_name(hosts, false);
     bool started = !blocked && net_client_pair_beacon_named(&hosts->net.client, beacon, code);
     if (started)
     {
