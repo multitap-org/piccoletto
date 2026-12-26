@@ -1391,6 +1391,31 @@ int main(int argc, char** argv)
         known_hosts_removed(hosts, 2);
         check(hosts->link.linked == -1 && hosts->link.status == LinkStatus::idle,
               "forget: a connection to the host that left is closed");
+        // HOME's list by name, whatever its case; the last one connected is
+        // the first shown, else the first by name.
+        std::vector<KnownHost> kept = hosts->known.list;
+        SettingsFile kept_info = hosts->known.info;
+        hosts->known.list.clear();
+        const char* const NAMES[4] = {"tv", "Desk", "attic", "desk"};
+        for (uint8_t i = 0; i < 4; i++)
+        {
+            KnownHost named;
+            std::memset(named.key, i + 1, NET_KEY_SIZE);
+            named.name = NAMES[i];
+            hosts->known.list.push_back(named);
+        }
+        int32_t order[8] = {};
+        check(hosts_by_name(hosts, order, 8) == 4 && order[0] == 2 && order[1] == 1 && order[2] == 3 && order[3] == 0,
+              "by name: attic, Desk, desk, tv");
+        settings_file_remove(&hosts->known.info, "last", "host");
+        check(hosts_first_shown(hosts) == 2, "first shown: none connected yet, the first by name");
+        known_hosts_set_last(hosts, &hosts->known.list[3]);
+        check(hosts_first_shown(hosts) == 3, "first shown: the last one connected");
+        known_hosts_forget_info(hosts, hosts->known.list[3].key);
+        check(hosts_first_shown(hosts) == 2, "first shown: forgotten, the first by name again");
+        hosts->known.list = kept;
+        hosts->known.info = kept_info;
+
         hosts->link.linked = HOSTS_GUEST;
         known_hosts_removed(hosts, 0);
         check(hosts->link.linked == HOSTS_GUEST, "forget: the guest link's host isn't in the list");

@@ -380,6 +380,13 @@ void hosts_clear_guest(Hosts* hosts);
 // `text` is the guest link that is set now (in any of its forms): opening it
 // again changes nothing, opening another one leaves this one.
 bool hosts_guest_is(const Hosts* hosts, const char* text);
+// The paired hosts as the screens list them, by name whatever its case
+// (Andrés, 2026-12-25): their places in hosts->known.list, at most `most`.
+// Returns how many. (The list itself keeps the device file's order.)
+int32_t hosts_by_name(const Hosts* hosts, int32_t* order, int32_t most);
+// The one HOME shows when none was picked: the last one connected (kept in
+// hosts.cfg), else the first by name. 0 with none paired.
+int32_t hosts_first_shown(const Hosts* hosts);
 // The host at `index` (HOSTS_GUEST included), or nullptr.
 const KnownHost* hosts_host(const Hosts* hosts, int32_t index);
 // Connect to a paired host (entering GAMEPAD...) / leave it. The speed test

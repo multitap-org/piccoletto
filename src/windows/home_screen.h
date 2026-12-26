@@ -47,14 +47,16 @@ struct HomeScreen
 };
 
 // Draws HOME between touch_ui_begin_screen / end. Returns what was tapped
-// (for the selected host, home->selected).
+// (for the selected host, home->selected). `order`: the hosts by name
+// (hosts_by_name), the places in `hosts` as they are listed.
 NavRequest home_screen_draw(HomeScreen* home, const TouchUi* ui, const Localization* strings, const HomeHost* hosts,
-                            int32_t host_count, int32_t found_count);
+                            const int32_t* order, int32_t host_count, int32_t found_count);
 
 // The sidebar, in its own overlay window over HOME (touch_ui_begin_overlay),
 // while home->sidebar_open: tapping a host puts it on the card, tapping
 // outside closes it.
-void home_sidebar_draw(HomeScreen* home, const TouchUi* ui, const Localization* strings, const HomeHost* hosts, int32_t host_count);
+void home_sidebar_draw(HomeScreen* home, const TouchUi* ui, const Localization* strings, const HomeHost* hosts, const int32_t* order,
+                       int32_t host_count);
 
 // ☰'s MENU sidebar, in its own overlay window over HOME, while
 // home->menu_open (piccolo's phone HOME, one level): SETTINGS, PAIR A

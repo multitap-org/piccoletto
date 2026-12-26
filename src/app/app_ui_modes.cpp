@@ -109,7 +109,7 @@ static void leave_remote_play(App* app)
     {
         // A guest link is for this visit only: leaving forgets it.
         hosts_clear_guest(&app->hosts);
-        app->screens.home.selected = 0;
+        app->screens.home.selected = hosts_first_shown(&app->hosts);
     }
 }
 

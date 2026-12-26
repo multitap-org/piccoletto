@@ -174,6 +174,7 @@ static void on_ready(Hosts* hosts, const NetClientEvent* event, NetAddress addre
     }
     hosts->link.status = LinkStatus::ready;
     hosts->link.linked = event->device;
+    known_hosts_set_last(hosts, host);
     SDL_Log("Network: connected to %s (may use: %s)", host->name.c_str(), net_caps_name(host->granted).c_str());
 }
 

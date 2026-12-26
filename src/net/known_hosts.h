@@ -11,6 +11,7 @@
 bool known_hosts_same_address(NetAddress a, NetAddress b);
 void known_hosts_write_info(Hosts* hosts, const KnownHost* host);
 void known_hosts_forget_info(Hosts* hosts, const uint8_t* key);
+void known_hosts_set_last(Hosts* hosts, const KnownHost* host);
 void known_hosts_move_reach(Hosts* hosts, const char* trust_path);
 
 // The list

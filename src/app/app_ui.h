@@ -11,6 +11,7 @@
 #include "debug_screen.h"
 #include "first_start_screen.h"
 #include "home_screen.h"
+#include "net_noise.h"   // NET_KEY_SIZE
 #include "net_settings.h"
 #include "ports_widget.h"
 #include "remote_hud.h"
@@ -23,6 +24,8 @@ struct App;
 struct AppScreens
 {
     HomeScreen     home       = {};
+    uint8_t        home_key[NET_KEY_SIZE] = {};   // HOME's host by its key: its place moves when another leaves the list
+    uint32_t       home_generation = 0;           // the list's (hosts.known.generation) `home.selected` is a place in
     SettingsScreen settings = {};
     DebugScreen    debug      = {};
     PortsWidget   ports      = {};   // the ports' tabs over the pads, and DEVICES

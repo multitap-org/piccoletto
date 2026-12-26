@@ -223,8 +223,8 @@ static void draw_tab(HomeScreen* home, const TouchUi* ui, int32_t others, float 
 // Portrait: the hosts bar across the bottom, like a status bar: an arrow,
 // how many other hosts there are, and a light for each. Tapping it opens the
 // sidebar upward.
-static void draw_bar(HomeScreen* home, const TouchUi* ui, const Localization* strings, const HomeHost* hosts, int32_t host_count,
-                     int32_t others, float y, float width)
+static void draw_bar(HomeScreen* home, const TouchUi* ui, const Localization* strings, const HomeHost* hosts, const int32_t* order,
+                     int32_t host_count, int32_t others, float y, float width)
 {
     const RetroUiPalette* palette = &ui->palette;
     bool held = false;
@@ -242,8 +242,9 @@ static void draw_bar(HomeScreen* home, const TouchUi* ui, const Localization* st
                   static_cast<int>(others));
     touch_ui_text(ui, x, text_y, label, palette->text_highlight, TouchText::normal);
     float lamp_x = width - MARGIN - 2.0f - LAMP;
-    for (int32_t i = host_count - 1; i >= 0; i--)
+    for (int32_t row = host_count - 1; row >= 0; row--)
     {
+        int32_t i = order[row];
         if (i == home->selected)
         {
             continue;
@@ -291,14 +292,14 @@ static NavRequest draw_empty(const TouchUi* ui, const Localization* strings, int
 }
 
 NavRequest home_screen_draw(HomeScreen* home, const TouchUi* ui, const Localization* strings, const HomeHost* hosts,
-                            int32_t host_count, int32_t found_count)
+                            const int32_t* order, int32_t host_count, int32_t found_count)
 {
     float width = touch_ui_width(ui);
     float height = touch_ui_height(ui);
     bool landscape = width > height;
     if (home->selected < 0 || home->selected >= host_count)
     {
-        home->selected = 0;
+        home->selected = host_count > 0 ? order[0] : 0;
     }
 
     // Title bar: the name (a logo later) on the left, the icons on the right.
@@ -340,7 +341,7 @@ NavRequest home_screen_draw(HomeScreen* home, const TouchUi* ui, const Localizat
     }
     if (others > 0)
     {
-        draw_bar(home, ui, strings, hosts, host_count, others, height - BAR_HEIGHT, width);
+        draw_bar(home, ui, strings, hosts, order, host_count, others, height - BAR_HEIGHT, width);
     }
     return action;
 }
@@ -368,7 +369,8 @@ static bool draw_sidebar_host(const TouchUi* ui, const Localization* strings, co
     return tapped;
 }
 
-void home_sidebar_draw(HomeScreen* home, const TouchUi* ui, const Localization* strings, const HomeHost* hosts, int32_t host_count)
+void home_sidebar_draw(HomeScreen* home, const TouchUi* ui, const Localization* strings, const HomeHost* hosts, const int32_t* order,
+                       int32_t host_count)
 {
     const RetroUiPalette* palette = &ui->palette;
     float width = touch_ui_width(ui);
@@ -437,8 +439,9 @@ void home_sidebar_draw(HomeScreen* home, const TouchUi* ui, const Localization* 
     float x = side_x + MARGIN;
     float y = landscape ? touch_header_bottom(ui) + 6.0f : side_y + title_height;
     touch_ui_push_clip(ui, side_x, side_y, side_width, side_height);
-    for (int32_t i = 0; i < host_count; i++)
+    for (int32_t row = 0; row < host_count; row++)
     {
+        int32_t i = order[row];
         if (i == home->selected)
         {
             continue;

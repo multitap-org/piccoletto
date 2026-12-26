@@ -8,6 +8,7 @@
 #include "app_ui_modes.h"
 
 #include <cstdio>
+#include <cstring>
 
 #include <SDL3/SDL.h>
 
@@ -125,12 +126,21 @@ int32_t home_hosts(const App* app, HomeHost* out)
 // --- FORGET -----------------------------------------------------------------
 
 // FORGET (SETTINGS, or the page): the host at `index` of hosts.known.list is
-// unpaired on both sides when it can be told; HOME goes back to the first.
+// unpaired on both sides when it can be told; HOME goes back to the last
+// one connected, or the first.
 void forget_host(App* app, int32_t index)
 {
     SDL_Log("FORGET: %s", app->hosts.known.list[static_cast<size_t>(index)].name.c_str());
     hosts_forget(&app->hosts, index);
-    app->screens.home.selected = 0;
+    // Another one on the card (it may stay in the list until its host is told).
+    int32_t order[MAX_SHOWN_HOSTS] = {};
+    int32_t count = hosts_by_name(&app->hosts, order, MAX_SHOWN_HOSTS);
+    int32_t shown = hosts_first_shown(&app->hosts);
+    if (shown == index)
+    {
+        shown = count >= 2 && order[0] == index ? order[1] : order[0];
+    }
+    app->screens.home.selected = shown;
 }
 
 // --- This phone -------------------------------------------------------------
@@ -163,6 +173,10 @@ void networking_start(App* app)
     device_info(app, &info);
     app->hosts.discovery_port = NET_DISCOVERY_PORT;   // always discoverable while open (Andrés, 2026-12-17)
     hosts_create(&app->hosts, app->files.settings_folder.c_str(), &info);
+    if (app->screens.home.selected != HOSTS_GUEST)
+    {
+        app->screens.home.selected = hosts_first_shown(&app->hosts);   // the last one connected
+    }
 }
 
 // --- Following the connection -----------------------------------------------
@@ -172,8 +186,38 @@ void networking_start(App* app)
 // connection drops, or can't be made, back to HOME; the host took REMOTE PLAY
 // away while it plays (the caps event; the host already stopped what it no
 // longer allows): GAMEPAD; SETTINGS taken away: DEVICES closes.
+// HOME's host stays the same one when the list changes (one more, one less);
+// if it was the one that left, the last one connected.
+static void keep_selected(App* app)
+{
+    HomeScreen* home = &app->screens.home;
+    if (home->selected == HOSTS_GUEST)
+    {
+        return;
+    }
+    const HostsKnown* known = &app->hosts.known;
+    if (app->screens.home_generation != known->generation)
+    {
+        app->screens.home_generation = known->generation;
+        home->selected = hosts_first_shown(&app->hosts);
+        for (size_t i = 0; i < known->list.size(); i++)
+        {
+            if (std::memcmp(known->list[i].key, app->screens.home_key, NET_KEY_SIZE) == 0)
+            {
+                home->selected = static_cast<int32_t>(i);
+            }
+        }
+    }
+    const KnownHost* host = hosts_host(&app->hosts, home->selected);
+    if (host != nullptr)
+    {
+        std::memcpy(app->screens.home_key, host->key, NET_KEY_SIZE);
+    }
+}
+
 void hosts_follow(App* app)
 {
+    keep_selected(app);
     bool on_pad_screen = app->screen == Screen::gamepad || app->screen == Screen::remote_play;
     if (on_pad_screen && app->hosts.link.status == LinkStatus::failed && !app->testing && !guest_mode(app))
     {

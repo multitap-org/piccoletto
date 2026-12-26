@@ -258,10 +258,12 @@ static void draw_headless_card(App* app, uint64_t now_ms)
     HudCard card;
     std::snprintf(card.chip, sizeof(card.chip), "%s", piccoletto_text(strings, Str::status_headless));
     std::snprintf(card.title, sizeof(card.title), "%s", piccoletto_text(strings, Str::card_headless_offer));
-    std::snprintf(card.key, sizeof(card.key), "%s", "START");
+    // (With no gamepad, a desktop's START is Enter.)
+    bool enter = !PICCOLETTO_MOBILE && !app->web.active && !real_gamepad_connected(&app->input.gamepad);
+    std::snprintf(card.key, sizeof(card.key), "%s", enter ? "ENTER" : "START");
     std::snprintf(card.after, sizeof(card.after), "%s", piccoletto_text(strings, Str::quick_go_headless));
     card.hold = true;
-    const InputHold* hold = &app->input.start_hold;
+    const InputHold* hold = &app->input.headless_hold;
     if (hold->since_ms != 0 && !hold->fired && now_ms > hold->since_ms)
     {
         float held = static_cast<float>(now_ms - hold->since_ms) / static_cast<float>(INPUT_LONG_PRESS_MS);
@@ -594,6 +596,8 @@ void draw_screen(App* app)
     }
     HomeHost shown[MAX_SHOWN_HOSTS];
     int32_t shown_count = home_hosts(app, shown);
+    int32_t order[MAX_SHOWN_HOSTS] = {};   // the lists' rows: the hosts by name
+    hosts_by_name(&app->hosts, order, shown_count);
     PadLink link = current_link(app);
     follow_devices(app);
     // The ports' tabs follow the host's list before anything is drawn (u12).
@@ -611,7 +615,7 @@ void draw_screen(App* app)
     switch (app->screen)
     {
         case Screen::home:
-            action = home_screen_draw(&app->screens.home, &app->ui, &app->strings, shown, shown_count, hosts_unpaired_count(&app->hosts));
+            action = home_screen_draw(&app->screens.home, &app->ui, &app->strings, shown, order, shown_count, hosts_unpaired_count(&app->hosts));
             break;
         case Screen::pair:
             action = draw_pair(app, &taps.pair, &taps.pair_found);
@@ -637,20 +641,21 @@ void draw_screen(App* app)
         }
         case Screen::settings:
         {
-            // (HOME's list is hosts.known.list in order: row i is known host i.)
+            // (Row i is known host order[i], as HOME lists them.)
             SettingsPairedRow rows[MAX_SHOWN_HOSTS];
             char granted[MAX_SHOWN_HOSTS][CAPS_TEXT_MAX];
             for (int32_t i = 0; i < shown_count; i++)
             {
-                const KnownHost* host = &app->hosts.known.list[static_cast<size_t>(i)];
+                const KnownHost* host = &app->hosts.known.list[static_cast<size_t>(order[i])];
                 pair_caps_text(&app->strings, host->granted, granted[i], sizeof(granted[i]));
-                rows[i].name = shown[i].name;
+                rows[i].name = shown[order[i]].name;
                 rows[i].kind = net_app_kind_label(host->kind);
                 rows[i].granted = granted[i];
                 rows[i].beacon = host->beacon.c_str();
             }
             action = settings_screen_draw(&app->screens.settings, &app->ui, &app->strings, &app->settings, &taps.settings,
                                           PICCOLETTO_VERSION, rows, shown_count, &taps.forget);
+            taps.forget = taps.forget >= 0 && taps.forget < shown_count ? order[taps.forget] : -1;
             break;
         }
     }
@@ -727,7 +732,7 @@ void draw_screen(App* app)
     if (app->screen == Screen::home && app->screens.home.sidebar_open)
     {
         touch_ui_begin_overlay(&app->ui, "##sidebar_window");
-        home_sidebar_draw(&app->screens.home, &app->ui, &app->strings, shown, shown_count);
+        home_sidebar_draw(&app->screens.home, &app->ui, &app->strings, shown, order, shown_count);
         touch_ui_end_screen();
     }
     // ☰'s MENU above HOME (and above the hosts' sidebar). It is opened from

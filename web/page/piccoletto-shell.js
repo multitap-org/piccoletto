@@ -586,7 +586,13 @@ function piccoletto_pane_hosts(s) {
   if (s.hosts.length === 0) {
     rows += '<li><span class="hint">No hosts yet. Pair this browser with a piccolo.</span></li>';
   }
-  s.hosts.forEach(function (host, i) {
+  // By name, as the app's own lists (Andrés, 2026-12-25); `i` stays its place in the state.
+  const by_name = s.hosts.map(function (host, i) { return i; });
+  by_name.sort(function (a, b) {
+    return s.hosts[a].name.localeCompare(s.hosts[b].name, undefined, { sensitivity: 'base' }) || a - b;
+  });
+  by_name.forEach(function (i) {
+    const host = s.hosts[i];
     const reachable = host.online || host.internet;
     const where = host.measuring ? 'Measuring…' : (host.online ? '' : piccoletto_host_where(host));
     rows += '<li class="wrap" data-select="' + i + '"><span class="lamp' + (reachable ? ' on' : '') + '"></span>' +

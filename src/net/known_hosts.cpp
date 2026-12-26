@@ -9,6 +9,9 @@
 
 // --- hosts.cfg --------------------------------------------------------------
 
+// hosts.cfg: the last host connected to (its section's name).
+constexpr const char* LAST_SECTION = "last";
+
 static std::string key_section(const uint8_t* key)
 {
     char hex[2 * NET_KEY_SIZE + 1];
@@ -69,6 +72,19 @@ void known_hosts_write_info(Hosts* hosts, const KnownHost* host)
         std::snprintf(kbps, sizeof(kbps), "%u", static_cast<unsigned>(host->up_kbps));
         settings_file_set(&hosts->known.info, section.c_str(), "up_kbps", kbps);
     }
+    save_info(hosts);
+}
+
+// The last host connected to, for HOME at the next start.
+void known_hosts_set_last(Hosts* hosts, const KnownHost* host)
+{
+    std::string section = key_section(host->key);
+    const char* last = settings_file_get(&hosts->known.info, LAST_SECTION, "host");
+    if (last != nullptr && section == last)
+    {
+        return;
+    }
+    settings_file_set(&hosts->known.info, LAST_SECTION, "host", section.c_str());
     save_info(hosts);
 }
 
@@ -140,6 +156,11 @@ void known_hosts_forget_info(Hosts* hosts, const uint8_t* key)
     {
         settings_file_remove(&hosts->known.info, section.c_str(), KEYS[i]);
     }
+    const char* last = settings_file_get(&hosts->known.info, LAST_SECTION, "host");
+    if (last != nullptr && section == last)
+    {
+        settings_file_remove(&hosts->known.info, LAST_SECTION, "host");
+    }
     save_info(hosts);
 }
 
@@ -152,6 +173,60 @@ bool hosts_over_internet(const Hosts* hosts, const KnownHost* host)
         return host->remote;   // the beacon said so, or the modes' connection went through it
     }
     return hosts->ok && !host->unreachable;   // a browser: until a try finds nobody
+}
+
+static int lower(char c)
+{
+    return c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : static_cast<unsigned char>(c);
+}
+
+// Before 0, the same 0, after: by letters whatever their case (other bytes as they are).
+static int compare_names(const char* a, const char* b)
+{
+    while (*a != '\0' && lower(*a) == lower(*b))
+    {
+        a++;
+        b++;
+    }
+    return lower(*a) - lower(*b);
+}
+
+int32_t hosts_by_name(const Hosts* hosts, int32_t* order, int32_t most)
+{
+    int32_t count = 0;
+    for (size_t i = 0; i < hosts->known.list.size() && count < most; i++)
+    {
+        // An insertion sort: a handful of hosts; the same name keeps the list's order.
+        int32_t at = count;
+        while (at > 0 && compare_names(hosts->known.list[i].name.c_str(),
+                                       hosts->known.list[static_cast<size_t>(order[at - 1])].name.c_str()) < 0)
+        {
+            order[at] = order[at - 1];
+            at--;
+        }
+        order[at] = static_cast<int32_t>(i);
+        count++;
+    }
+    return count;
+}
+
+int32_t hosts_first_shown(const Hosts* hosts)
+{
+    const char* last = settings_file_get(&hosts->known.info, LAST_SECTION, "host");
+    int32_t first = 0;
+    for (size_t i = 0; i < hosts->known.list.size(); i++)
+    {
+        const KnownHost* host = &hosts->known.list[i];
+        if (last != nullptr && key_section(host->key) == last)
+        {
+            return static_cast<int32_t>(i);
+        }
+        if (compare_names(host->name.c_str(), hosts->known.list[static_cast<size_t>(first)].name.c_str()) < 0)
+        {
+            first = static_cast<int32_t>(i);
+        }
+    }
+    return first;
 }
 
 // The known list from the client's trusted hosts (after loading, pairing, forgetting).
