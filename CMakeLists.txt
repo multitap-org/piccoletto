@@ -29,6 +29,12 @@ option(MULTITAP_SYSTEM_SDL3        "Use the system SDL3 instead of deps/SDL" OFF
 option(MULTITAP_WARNINGS_AS_ERRORS "Treat warnings in our own code as errors"    OFF)
 option(MULTITAP_SANITIZE           "Build our own code with ASan + UBSan"         OFF)
 option(MULTITAP_BUILD_TESTS        "Build tests and register CTest tests"         ON)
+option(MULTITAP_DRMINGW           "Windows (MSYS2 UCRT64): a crash leaves a report with its stack, piccoletto-debug.RPT" OFF)
+if(WIN32 AND MULTITAP_DRMINGW)
+    # What the report reads: DWARF line numbers, and the frame pointers to walk
+    # the stack, in the libraries too.
+    add_compile_options(-g -fno-omit-frame-pointer)
+endif()
 # OpenGL ES path (piccolo's docs/gl.md): the window falls back to GLES when Vulkan
 # isn't usable (MULTITAP_GPU=gl forces it). ImGui's GL backend is built either in its
 # desktop mode (GLES 3 / desktop GL) or, with this ON, for GLES 2 (Android 5, Tegra 4).
@@ -302,11 +308,14 @@ if(WIN32)
     set_target_properties(piccoletto PROPERTIES WIN32_EXECUTABLE ON)
     # A debug build is piccoletto-debug.exe: copied to piccoletto's folder it
     # sits next to the normal one (Andrés, 2026-12-25, as piccolo's).
-    if(CMAKE_BUILD_TYPE STREQUAL "Debug")
-        set_target_properties(piccoletto PROPERTIES OUTPUT_NAME piccoletto-debug)
-        set_target_properties(piccoletto PROPERTIES WIN32_EXECUTABLE OFF)   # it opens with its log window
+    # It is a console program: it always opens with its log window, and writes
+    # piccoletto-debug.log in piccoletto's folder.
+    if(CMAKE_BUILD_TYPE MATCHES "^(Debug|RelWithDebInfo)$")
+        set_target_properties(piccoletto PROPERTIES OUTPUT_NAME piccoletto-debug WIN32_EXECUTABLE OFF)
+        target_compile_definitions(piccoletto PRIVATE PICCOLETTO_WINDOWS_DEBUG=1)
     endif()
 endif()
+frontends_common_copy_crash_log(piccoletto "${_piccoletto_install}")
 
 multitap_set_project_flags(piccoletto)
 if(EMSCRIPTEN)

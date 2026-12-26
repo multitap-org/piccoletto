@@ -7,7 +7,11 @@
 #
 #   tools/build-windows.sh                  Release, deployed
 #   tools/build-windows.sh --deps           first install the packages (pacman)
-#   tools/build-windows.sh --debug          Debug with warnings as errors (local-builds/debug/)
+#   tools/build-windows.sh --debug          piccoletto-debug.exe, next to the normal one: optimized,
+#                                           with debug information; it opens with its log window
+#                                           and writes piccoletto-debug.log, and a crash leaves
+#                                           piccoletto-debug.RPT with its stack (Dr. Mingw: not on ARM64)
+#   tools/build-windows.sh --both           the normal build, then the --debug one
 #   tools/build-windows.sh --test           also build and run the tests (ctest)
 #   tools/build-windows.sh --no-librashader skip librashader (no Rust needed)
 #   tools/build-windows.sh --no-update      build what's here, without pulling first
@@ -18,7 +22,8 @@
 #
 # Environment, all optional:
 #   PICCOLETTO_DIR  where to deploy (default $USERPROFILE/piccoletto)
-#   BUILD_DIR       CMake build folder (default local-builds/release, or local-builds/debug with --debug)
+#   BUILD_DIR       CMake build folder (default local-builds/release, or local-builds/debug
+#                   with --debug); not with --both
 #
 # The build copies piccoletto.exe and the shader presets (shaders/presets,
 # shaders/gl) to PICCOLETTO_DIR; settings and layouts already there are left
@@ -37,25 +42,44 @@ set -eu
 
 build_type=Release
 install_deps=0
+debug=0
+both=0
+rest=()
 run_tests=0
 with_librashader=1
 update=1
 for arg in "$@"; do
     case "$arg" in
         --deps) install_deps=1 ;;
-        --debug) build_type=Debug ;;
+        --debug) debug=1 ;;
+        --both) both=1; continue ;;
         --test) run_tests=1 ;;
         --no-librashader) with_librashader=0 ;;
         --no-update) update=0 ;;
-        -h|--help) sed -n '2,35p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,/^$/p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "build-windows.sh: unknown option $arg (--help)" >&2; exit 1 ;;
     esac
+    rest+=("$arg")
 done
+
+# --both: the normal build, then the debug one (its own program and build
+# folder, the same place), each a run of this script.
+if [ "$both" = 1 ]; then
+    self="$(cd "$(dirname "$0")" && pwd -P)/$(basename "$0")"
+    "$self" ${rest[@]+"${rest[@]}"}
+    exec "$self" ${rest[@]+"${rest[@]}"} --debug --no-update
+fi
 
 case "${MSYSTEM:-}" in
     UCRT64|CLANGARM64) ;;
     *) echo "build-windows.sh: run it from the MSYS2 UCRT64 (or CLANGARM64) shell, not '${MSYSTEM:-none}'" >&2; exit 1 ;;
 esac
+
+# The debug build's crash reports: Dr. Mingw is x86 only.
+drmingw=0
+if [ "$debug" = 1 ] && [ "$MSYSTEM" = UCRT64 ]; then
+    drmingw=1
+fi
 
 # The packages, the list at the top, for this
 # environment (MINGW_PACKAGE_PREFIX: mingw-w64-ucrt-x86_64 or
@@ -74,6 +98,9 @@ if [ "$install_deps" = 1 ]; then
     done
     if [ "$with_librashader" = 1 ]; then
         packages="$packages $MINGW_PACKAGE_PREFIX-rust"
+    fi
+    if [ "$drmingw" = 1 ]; then
+        packages="$packages $MINGW_PACKAGE_PREFIX-drmingw"
     fi
     echo "== packages (pacman)"
     # shellcheck disable=SC2086 # packages is a list
@@ -98,6 +125,11 @@ if [ ! -f "${MINGW_PREFIX:?}/include/vulkan/vulkan.h" ]; then
 fi
 if ! ls "$MINGW_PREFIX"/lib/libvulkan*.dll.a >/dev/null 2>&1; then
     echo "build-windows.sh: no Vulkan loader ($MINGW_PREFIX/lib/libvulkan*.dll.a): pacman -S --needed $MINGW_PACKAGE_PREFIX-vulkan-loader (or tools/build-windows.sh --deps)" >&2
+    exit 1
+fi
+
+if [ "$drmingw" = 1 ] && [ ! -f "$MINGW_PREFIX/include/exchndl.h" ]; then
+    echo "build-windows.sh: no Dr. Mingw: pacman -S --needed $MINGW_PACKAGE_PREFIX-drmingw (or tools/build-windows.sh --deps --debug)" >&2
     exit 1
 fi
 
@@ -201,12 +233,17 @@ if [ -z "${PICCOLETTO_DIR:-}" ] && [ -z "${USERPROFILE:-}" ]; then
 fi
 piccoletto_dir=${PICCOLETTO_DIR:-${USERPROFILE:-}/piccoletto}
 piccoletto_dir=$(cygpath -u "$piccoletto_dir")
-if [ "$build_type" = Debug ]; then
+if [ "$debug" = 1 ]; then
+    # Optimized: a game has to run at full speed while it's tested.
+    build_type=RelWithDebInfo
     build_dir=${BUILD_DIR:-local-builds/debug}
-    warnings_as_errors=ON
 else
     build_dir=${BUILD_DIR:-local-builds/release}
-    warnings_as_errors=OFF
+fi
+warnings_as_errors=OFF   # GCC -O2 gives harmless ones; CI has them on
+with_drmingw=OFF
+if [ "$drmingw" = 1 ]; then
+    with_drmingw=ON
 fi
 # The static C/C++ runtime (CI passes the same flags on both environments).
 static_flags="-static -static-libgcc -static-libstdc++"
@@ -221,6 +258,7 @@ cmake -S . -B "$build_dir" -G Ninja \
     -DMULTITAP_BUILD_TESTS="$build_tests" \
     -DCMAKE_BUILD_TYPE="$build_type" \
     -DMULTITAP_WARNINGS_AS_ERRORS="$warnings_as_errors" \
+    -DMULTITAP_DRMINGW="$with_drmingw" \
     -DMULTITAP_PICCOLETTO_DIR="$(cygpath -m "$piccoletto_dir")" \
     -DCMAKE_EXE_LINKER_FLAGS="$static_flags" \
     -DCMAKE_SHARED_LINKER_FLAGS="$static_flags" \
@@ -248,7 +286,7 @@ echo "== MSYS2 DLLs"
 msys_bin=$(cygpath -w "$MSYSTEM_PREFIX/bin")
 cd "$piccoletto_dir"
 program=piccoletto.exe
-if [ "$build_type" = Debug ]; then
+if [ "$debug" = 1 ]; then
     program=piccoletto-debug.exe
 fi
 binaries=$program

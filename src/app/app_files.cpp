@@ -15,6 +15,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "app_crash_log.h"
 #include "app_paths.h"
 #include "host_fs.h"
 #include "imgui.h"
@@ -123,6 +124,9 @@ void find_files(App* app)
         return;
     }
     app->files.root = root;
+#if defined(PICCOLETTO_WINDOWS_DEBUG)
+    app_debug_log_start((root + "/piccoletto-debug.log").c_str());   // Windows' debug build: always (as piccolo's)
+#endif
     app->files.settings_folder = settings;
     app->files.settings_path = settings + "/piccoletto.cfg";
 }
