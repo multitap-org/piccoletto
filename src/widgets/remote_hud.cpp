@@ -345,35 +345,35 @@ void remote_hud_draw_card(RemoteHud* hud, const TouchUi* ui, float x, float y, f
     stats_hud_card_draw(ui, &hud->card, card.x, card.y);
 }
 
-StatsHudRect remote_hud_squares(const RemoteHud* hud, const TouchUi* ui, float y)
+float remote_hud_squares_width(const RemoteHud* hud, const TouchUi* ui)
 {
-    return stats_hud_squares_rect(ui, hud->pad_square ? 4u : 3u, y);
+    return stats_hud_squares_rect(ui, hud->pad_square ? 4u : 3u, 0.0f).width;
 }
 
-NavRequest remote_hud_draw_squares(const RemoteHud* hud, const TouchUi* ui, bool touch_shown)
+NavRequest remote_hud_draw_squares(const RemoteHud* hud, const TouchUi* ui, bool touch_shown, bool playing)
 {
     NavRequest action = NavRequest::none;
     uint32_t index = 0;
     if (hud->pad_square)
     {
         StatsHudRect pad = stats_hud_square_of(&hud->squares, index++);
-        if (stats_hud_pad_square(ui, "##hud_pad", &pad, touch_shown))
+        if (stats_hud_pad_square(ui, playing ? "##hud_pad" : nullptr, &pad, touch_shown))
         {
             action = NavRequest::touch_controls;
         }
     }
     StatsHudRect turn = stats_hud_square_of(&hud->squares, index++);
-    if (stats_hud_rotate_square(ui, "##hud_rotate", &turn))
+    if (stats_hud_rotate_square(ui, playing ? "##hud_rotate" : nullptr, &turn))
     {
         action = NavRequest::rotate;
     }
     StatsHudRect signal = stats_hud_square_of(&hud->squares, index++);
-    if (stats_hud_square(ui, "##hud_square", &signal, &hud->card.level, hud->statistics != STATISTICS_OFF))
+    if (stats_hud_square(ui, playing ? "##hud_square" : nullptr, &signal, &hud->card.level, hud->statistics != STATISTICS_OFF))
     {
         action = NavRequest::hud;
     }
     StatsHudRect menu = stats_hud_square_of(&hud->squares, index);
-    if (stats_hud_menu_square(ui, "##hud_menu", &menu))
+    if (stats_hud_menu_square(ui, playing ? "##hud_menu" : nullptr, &menu))
     {
         action = NavRequest::menu;
     }

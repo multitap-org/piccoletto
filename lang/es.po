@@ -599,6 +599,62 @@ msgctxt "quick_edit_layout"
 msgid "EDIT LAYOUT"
 msgstr "EDITAR LAYOUT"
 
+msgctxt "pad_edit_opacity"
+msgid "OPACITY"
+msgstr "OPACIDAD"
+
+msgctxt "pad_edit_fill"
+msgid "FILL"
+msgstr "RELLENO"
+
+msgctxt "pad_edit_border"
+msgid "BORDER"
+msgstr "BORDE"
+
+msgctxt "pad_edit_labels"
+msgid "LABELS"
+msgstr "ETIQUETAS"
+
+msgctxt "pad_edit_background"
+msgid "BACKGROUND"
+msgstr "FONDO"
+
+msgctxt "pad_edit_snap"
+msgid "SNAP"
+msgstr "REJILLA"
+
+msgctxt "pad_edit_reset"
+msgid "RESET"
+msgstr "RESTAURAR"
+
+msgctxt "pad_edit_group_left_shoulders"
+msgid "L SHOULDERS"
+msgstr "HOMBROS IZQ."
+
+msgctxt "pad_edit_group_right_shoulders"
+msgid "R SHOULDERS"
+msgstr "HOMBROS DER."
+
+msgctxt "pad_edit_group_dpad"
+msgid "D-PAD"
+msgstr "CRUCETA"
+
+msgctxt "pad_edit_group_face"
+msgid "BUTTONS"
+msgstr "BOTONES"
+
+msgctxt "pad_edit_group_center"
+msgid "SELECT / START"
+msgstr "SELECT / START"
+
+msgctxt "pad_edit_group_left_stick"
+msgid "LEFT STICK"
+msgstr "STICK IZQ."
+
+msgctxt "pad_edit_group_right_stick"
+msgid "RIGHT STICK"
+msgstr "STICK DER."
+
 msgctxt "quick_go_headless"
 msgid "GO HEADLESS"
 msgstr "JUGAR SOLO AQUÍ"

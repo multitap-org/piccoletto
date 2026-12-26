@@ -5,6 +5,7 @@
 #include <SDL3/SDL_log.h>
 
 #include "host_fs.h"
+#include "piccoletto_text.h"
 
 // The layouts as they come (before any file): once, at start.
 void touch_pad_init(TouchPad* pad)
@@ -42,6 +43,7 @@ void touch_pad_load(TouchPad* pad, const char* settings_folder)
     pad->unreadable = host_fs_access(pad->path.c_str()) == HostFsAccess::unreadable ||
                       !settings_file_load(&pad->file, pad->path.c_str());
     pad_layouts_load_file(&pad->layouts, &pad->file);
+    hud_squares_load(&pad->squares, &pad->file);
 }
 
 // What EDIT LAYOUT did, written (unless the file was there and unreadable:
@@ -53,6 +55,7 @@ void touch_pad_save(TouchPad* pad)
         return;
     }
     pad_layouts_save_file(&pad->layouts, &pad->file);
+    hud_squares_save(&pad->squares, &pad->file);
     settings_file_save(&pad->file, pad->path.c_str(), "piccoletto's pad layouts (EDIT LAYOUT)");
 }
 
@@ -61,6 +64,30 @@ void touch_pad_edit_end(TouchPad* pad)
 {
     pad->editor.active = false;
     touch_pad_save(pad);
+}
+
+// EDIT LAYOUT's words, in the app's language (piccolo's onscreen_pad_state).
+void touch_pad_set_words(TouchPad* pad, const Localization* strings)
+{
+    PadEditorText* words = &pad->editor.text;
+    words->title = piccoletto_text(strings, Str::quick_edit_layout);
+    words->opacity = piccoletto_text(strings, Str::pad_edit_opacity);
+    words->fill = piccoletto_text(strings, Str::pad_edit_fill);
+    words->border = piccoletto_text(strings, Str::pad_edit_border);
+    words->labels = piccoletto_text(strings, Str::pad_edit_labels);
+    words->background = piccoletto_text(strings, Str::pad_edit_background);
+    words->snap = piccoletto_text(strings, Str::pad_edit_snap);
+    words->reset = piccoletto_text(strings, Str::pad_edit_reset);
+    words->done = piccoletto_text(strings, Str::common_done);
+    // In PadGroup's order.
+    const Str GROUPS[PAD_GROUP_COUNT] = {Str::pad_edit_group_left_shoulders, Str::pad_edit_group_right_shoulders,
+                                         Str::pad_edit_group_dpad,           Str::pad_edit_group_face,
+                                         Str::pad_edit_group_center,         Str::pad_edit_group_left_stick,
+                                         Str::pad_edit_group_right_stick};
+    for (int32_t g = 0; g < PAD_GROUP_COUNT; g++)
+    {
+        words->groups[g] = piccoletto_text(strings, GROUPS[g]);
+    }
 }
 
 // The opacities (SETTINGS' FILL / BORDER / LABEL / BACKGROUND OPACITY) for

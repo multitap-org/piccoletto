@@ -8,6 +8,8 @@
 
 #include <string>
 
+#include "hud_squares.h"
+#include "localization.h"
 #include "pad_editor.h"
 #include "pad_layouts.h"
 #include "settings_file.h"
@@ -15,6 +17,7 @@
 struct TouchPad
 {
     PadLayouts   layouts;
+    HudSquaresPlace squares;           // REMOTE PLAY's squares: where EDIT LAYOUT left them
     PadEditor    editor;
     SettingsFile file;                 // touch_layouts.cfg
     std::string  path;                 // "" = nothing is saved
@@ -26,5 +29,6 @@ void touch_pad_init(TouchPad* pad);
 void touch_pad_load(TouchPad* pad, const char* settings_folder);
 void touch_pad_save(TouchPad* pad);
 void touch_pad_edit_end(TouchPad* pad);
+void touch_pad_set_words(TouchPad* pad, const Localization* strings);
 void touch_pad_set_look(TouchPad* pad, const PadLook* look);
 uint32_t touch_pad_background_color(const RetroUiPalette* palette, const PadLook* look);

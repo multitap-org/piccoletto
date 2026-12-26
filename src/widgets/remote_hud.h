@@ -4,7 +4,8 @@
 // docs/mockups/piccoletto-hud): retroui's stats_hud fed with this app's
 // connection. See-through squares in a row under the picture on a screen held
 // upright (Andrés, 2026-12-25), at the bottom right on one held sideways, where
-// the pads have no buttons (Andrés, 2026-12-26): the gamepad shows
+// the pads have no buttons (Andrés, 2026-12-26), or where EDIT LAYOUT left them
+// (retroui's hud_squares, as piccolo's): the gamepad shows
 // and hides the touch controls; ↻ turns the screen, as the quick menu's ROTATE
 // (Andrés, 2026-12-26); the HUD square (signal bars, also the basic
 // indicator: white, then amber, then red with fewer bars) shows and hides the
@@ -93,9 +94,9 @@ void remote_hud_drag(RemoteHud* hud, const TouchUi* ui, const PadFrame* frame, c
 // The card over the picture (x, y, width, height, retro pixels). Nothing at OFF.
 void remote_hud_draw_card(RemoteHud* hud, const TouchUi* ui, float x, float y, float width, float height);
 
-// The row the squares take, its top at `y`.
-StatsHudRect remote_hud_squares(const RemoteHud* hud, const TouchUi* ui, float y);
+// How wide the row of squares is.
+float remote_hud_squares_width(const RemoteHud* hud, const TouchUi* ui);
 // The squares, at hud->squares: NavRequest::touch_controls (`touch_shown`:
 // they show now), NavRequest::rotate, NavRequest::hud (show / hide the card), NavRequest::menu
-// (the quick menu) or none.
-NavRequest remote_hud_draw_squares(const RemoteHud* hud, const TouchUi* ui, bool touch_shown);
+// (the quick menu) or none. `playing` false (EDIT LAYOUT): only drawn.
+NavRequest remote_hud_draw_squares(const RemoteHud* hud, const TouchUi* ui, bool touch_shown, bool playing);

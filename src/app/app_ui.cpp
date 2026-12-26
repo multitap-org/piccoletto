@@ -13,6 +13,7 @@
 #include "app_shaders.h"
 #include "app_stream.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <vector>
@@ -302,6 +303,8 @@ static void draw_headless_card(App* app, bool pad_shown, uint64_t now_ms)
     {
         area.bottom = squares->y - STATS_HUD_SQUARE_MARGIN - HUD_VIEW_GAP;
     }
+    // (EDIT LAYOUT can leave them near the top.)
+    area.bottom = std::fmax(area.bottom, HUD_VIEW_MARGIN + hud_view_card_height(&card));
     hud_view_draw(&stack, &area, app->ui.font, app->ui.scale, now_ms, true);
 }
 
@@ -507,7 +510,8 @@ static NavRequest draw_remote_play(App* app, const PadLink* link, bool show_touc
     remote_hud_fill(&hud->card, hud->statistics, &app->strings, &shown, port, role, console_name, game_fps,
                     app_renderer_name(app));
     NavRequest action = remote_play_screen_draw(&app->ui, &app->strings, show_touch, &app->stream.shape,
-                                                &app->screens.touch_pad.layouts, &app->screens.touch_pad.editor, hud);
+                                                &app->screens.touch_pad.layouts, &app->screens.touch_pad.editor,
+                                                &app->screens.touch_pad.squares, hud);
     if (hud->next_level && app->testing_hud == HudPreview::none && !app->testing_stats)
     {
         piccoletto_settings_set_statistics(&app->settings, remote_hud_next_level(app->settings.statistics));
@@ -636,6 +640,10 @@ void draw_screen(App* app)
     else if (app->screens.ports.known)
     {
         ports_widget_reset(&app->screens.ports);
+    }
+    if (app->screens.touch_pad.editor.active)
+    {
+        touch_pad_set_words(&app->screens.touch_pad, &app->strings);
     }
     touch_ui_begin_screen(&app->ui, "##screen");
     switch (app->screen)

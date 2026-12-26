@@ -70,15 +70,14 @@ static NavRequest draw_pad(const TouchUi* ui, const PadFrame* frame, PadLayout* 
 }
 
 NavRequest remote_play_screen_draw(const TouchUi* ui, const Localization* strings, bool show_touch, const RemoteStream* stream,
-                                  PadLayouts* layouts, PadEditor* editor, RemoteHud* hud)
+                                  PadLayouts* layouts, PadEditor* editor, HudSquaresPlace* place, RemoteHud* hud)
 {
     float width = touch_ui_width(ui);
     float height = touch_ui_height(ui);
     // Landscape over the picture; upright under it if it fits, else over a
     // tall picture (the DS): retroui decides, the same as piccolo's on-screen pad.
     // Upright the squares have a row of their own between the two.
-    float row = height > width ? STATS_HUD_SQUARE + 2.0f * STATS_HUD_SQUARE_MARGIN : 0.0f;
-    PadPlacement placement = pad_layouts_place(layouts, width, height, stream->aspect, row);
+    PadPlacement placement = pad_layouts_place(layouts, width, height, stream->aspect, hud_squares_gap(place));
     PadLayout* layout = pad_layouts_get(layouts, placement.id);
     bool pad_shown = show_touch || editor->active;
     float px = 0.0f;
@@ -98,42 +97,37 @@ NavRequest remote_play_screen_draw(const TouchUi* ui, const Localization* string
         // The picture as big as it gets, the pad over it.
         fit_picture(stream->aspect, 0.0f, 0.0f, width, height, &px, &py, &pw, &ph);
     }
-    // The squares: under the picture; sideways the bottom right, under the face
-    // buttons and clear of START (Andrés, 2026-12-26: R2 and R1 have the top);
-    // over a tall picture (the DS) the top right.
-    float squares_y = STATS_HUD_SQUARE_MARGIN;
-    if (placement.below)
-    {
-        squares_y += ph;
-    }
-    else if (width > height)
-    {
-        squares_y = height - STATS_HUD_SQUARE - STATS_HUD_SQUARE_MARGIN;
-    }
-    hud->squares = remote_hud_squares(hud, ui, squares_y);
+    HudSquaresRoom room;
+    room.width = width;
+    room.height = height;
+    room.row_width = remote_hud_squares_width(hud, ui);
+    room.pad_below = placement.below;
+    room.picture_height = placement.picture_height;
+    room.frame = &placement.frame;
+    room.layout = layout;
+    hud->squares = hud_squares_rect(place, &room);
     // Picture < HUD card < pad.
     draw_picture(ui, strings, stream, px, py, pw, ph);
-    NavRequest squares = NavRequest::none;
     if (!editor->active)
     {
         remote_hud_drag(hud, ui, &placement.frame, show_touch ? layout : nullptr);
         remote_hud_draw_card(hud, ui, px, py, pw, ph);
-        squares = remote_hud_draw_squares(hud, ui, show_touch);
     }
+    NavRequest squares = remote_hud_draw_squares(hud, ui, show_touch, !editor->active);
+    // EDIT LAYOUT moves the squares as one block, as piccolo's.
+    PadEditorBlock block;
+    block.rect = PadExtraRect{hud->squares.x, hud->squares.y, hud->squares.width, hud->squares.height};
+    editor->block = &block;
     NavRequest pad = draw_pad(ui, &placement.frame, layout, editor, show_touch);
-    return pad != NavRequest::none ? pad : squares;
-}
-
-void remote_play_screen_draw_picture(const TouchUi* ui, const RemoteStream* stream)
-{
-    if (stream->view == nullptr || stream->shell == nullptr)
+    editor->block = nullptr;
+    if (block.reset)
     {
-        return;
+        hud_squares_reset(place, width, height);
     }
-    float x = 0.0f;
-    float y = 0.0f;
-    float width = 0.0f;
-    float height = 0.0f;
-    fit_picture(stream->aspect, 0.0f, 0.0f, touch_ui_width(ui), touch_ui_height(ui), &x, &y, &width, &height);
-    stream_view_draw(stream->view, ui, stream->shell, x, y, width, height);
+    else if (block.dx != 0.0f || block.dy != 0.0f)
+    {
+        float scale = static_cast<float>(ui->scale);
+        hud_squares_move(place, &hud->squares, block.dx / scale, block.dy / scale, width, height);
+    }
+    return pad != NavRequest::none ? pad : squares;
 }
