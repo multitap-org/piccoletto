@@ -193,7 +193,9 @@ static WatchCard watch_card_state(App* app)
         }
         bool play = app->hosts.guest.level == NetGuestLevel::play;
         bool port = app->hosts.guest.port != NET_GUEST_NO_PORT;
-        // Shown 4 s after joining, and again whenever it changes.
+        // Shown 4 s after joining, and again whenever it changes. No port yet
+        // is no more than START not pressed: it said NO FREE PORT with every
+        // port free (Andrés, 2026-12-25).
         uint32_t what = play ? (port ? 2u : 1u) : 0u;
         if (what != app->screens.guest_shown_what)
         {
@@ -205,7 +207,7 @@ static WatchCard watch_card_state(App* app)
             return card;
         }
         card.title = piccoletto_text(strings, play && port ? Str::card_playing : Str::card_watching);
-        card.line = piccoletto_text(strings, !play ? Str::card_watch_only : (port ? Str::card_pad_plays : Str::card_no_port));
+        card.line = piccoletto_text(strings, !play ? Str::card_watch_only : (port ? Str::card_pad_plays : Str::card_press_start));
     }
     card.shown = true;
     return card;

@@ -277,7 +277,7 @@ card_connecting = CONNECTING TO THE HOST...
 card_playing = PLAYING
 card_watch_only = THE HOST GAVE THIS LINK WATCH ONLY
 card_pad_plays = YOUR PAD PLAYS. ENJOY!
-card_no_port = NO FREE PORT: PRESS START WHEN ONE FREES UP
+card_press_start = PRESS START TO PLAY (ENTER ON A KEYBOARD)
 
 # SETTINGS COULD NOT BE READ (a file there that couldn't be read, at start)
 files_error_title = SETTINGS COULD NOT BE READ

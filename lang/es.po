@@ -787,9 +787,9 @@ msgctxt "card_pad_plays"
 msgid "YOUR PAD PLAYS. ENJOY!"
 msgstr "TU CONTROL JUEGA. ¡DISFRUTA!"
 
-msgctxt "card_no_port"
-msgid "NO FREE PORT: PRESS START WHEN ONE FREES UP"
-msgstr "NO HAY PUERTO LIBRE: PRESIONA START CUANDO SE LIBERE UNO"
+msgctxt "card_press_start"
+msgid "PRESS START TO PLAY (ENTER ON A KEYBOARD)"
+msgstr "PRESIONA START PARA JUGAR (ENTER EN UN TECLADO)"
 
 msgctxt "files_error_title"
 msgid "SETTINGS COULD NOT BE READ"
