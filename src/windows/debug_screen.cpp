@@ -1,4 +1,4 @@
-// DEBUG's list of previews (debug_screen.h).
+// DEBUG: which build this is and the list of previews (debug_screen.h).
 
 #include "debug_screen.h"
 
@@ -12,8 +12,8 @@
 constexpr float ROW = 26.0f;
 constexpr float GAP = 4.0f;
 
-NavRequest debug_screen_draw(DebugScreen* screen, const TouchUi* ui, const Localization* strings, const char* const* names, int32_t count,
-                             int32_t* picked)
+NavRequest debug_screen_draw(DebugScreen* screen, const TouchUi* ui, const Localization* strings, const char* build,
+                             const char* const* names, int32_t count, int32_t* picked)
 {
     float width = touch_ui_width(ui);
     float height = touch_ui_height(ui);
@@ -37,6 +37,8 @@ NavRequest debug_screen_draw(DebugScreen* screen, const TouchUi* ui, const Local
     float column = landscape ? (width - 2.0f * TOUCH_HEADER_MARGIN) * 0.6f : width - 2.0f * TOUCH_HEADER_MARGIN;
     float x = landscape ? (width - column) * 0.5f : TOUCH_HEADER_MARGIN;
     float y = list_top + 4.0f - screen->scroll;
+    touch_ui_text(ui, x + 2.0f, y, build, ui->palette.text, TouchText::normal);
+    y += 18.0f;
     touch_ui_text(ui, x + 2.0f, y, piccoletto_text(strings, Str::debug_previews), ui->palette.text_disabled, TouchText::normal);
     y += 14.0f;
     for (int32_t i = 0; i < count; i++)

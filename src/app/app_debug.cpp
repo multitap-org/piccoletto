@@ -12,6 +12,8 @@
 #include <SDL3/SDL_timer.h>
 
 #include "debug_screen.h"
+#include "piccoletto_commit.h"
+#include "piccoletto_version.h"
 
 struct DebugPreview
 {
@@ -288,7 +290,10 @@ NavRequest draw_debug(App* app, int32_t* picked)
     {
         labels[i] = PREVIEWS[i].label;
     }
-    return debug_screen_draw(&app->screens.debug, &app->ui, &app->strings, labels, PREVIEW_COUNT, picked);
+    // Which build this is; the commit is "" when it was built without git.
+    const char* build = PICCOLETTO_COMMIT[0] != '\0' ? "piccoletto " PICCOLETTO_VERSION ", commit " PICCOLETTO_COMMIT
+                                                     : "piccoletto " PICCOLETTO_VERSION;
+    return debug_screen_draw(&app->screens.debug, &app->ui, &app->strings, build, labels, PREVIEW_COUNT, picked);
 }
 
 void debug_stream_stats(PadLink* link)
