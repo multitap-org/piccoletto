@@ -304,6 +304,7 @@ if(WIN32)
     # sits next to the normal one (Andrés, 2026-12-25, as piccolo's).
     if(CMAKE_BUILD_TYPE STREQUAL "Debug")
         set_target_properties(piccoletto PROPERTIES OUTPUT_NAME piccoletto-debug)
+        set_target_properties(piccoletto PROPERTIES WIN32_EXECUTABLE OFF)   # it opens with its log window
     endif()
 endif()
 
