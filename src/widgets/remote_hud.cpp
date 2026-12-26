@@ -106,7 +106,7 @@ void remote_hud_fill(StatsHudCard* card, uint32_t statistics, const Localization
 {
     *card = StatsHudCard{};
     card->level = link_level(link);
-    card->button_lines = statistics == STATISTICS_TIMING ? STATS_HUD_BUTTON_LINES : statistics == STATISTICS_FPS ? 1u : 3u;
+    card->button_lines = statistics == STATISTICS_TIMING ? 3u : statistics == STATISTICS_FPS ? 1u : 2u;
     if (statistics == STATISTICS_FPS)
     {
         if (link->state == LinkShown::ready && link->streaming)
