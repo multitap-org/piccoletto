@@ -322,9 +322,9 @@ function piccoletto_home_card(s) {
            'and on the piccolo open PAIR and choose ENTER A CODE. Or enter a code the piccolo generates.</small>' +
            '<div class="row"><button class="btn primary wide" data-act="pair">Pair</button></div></div>';
   }
-  let html = '<div class="card"><span class="kicker">Your host</span><h2>' + multitap_sidebar_escape(host.name) + '</h2>' +
+  let html = '<div class="card"><h2>' + multitap_sidebar_escape(host.name) + '</h2>' +
              '<div class="facts"><span><span class="lamp' + (host.online || host.internet ? ' on' : '') + '"></span>' +
-             piccoletto_host_where(host) + '</span><span>' + multitap_sidebar_escape(host.kind) + '</span>';
+             multitap_sidebar_escape(host.kind) + ': ' + piccoletto_host_where(host) + '</span>';
   if (host.down_kbps > 0) {
     html += '<span>' + Math.round(host.down_kbps / 1000) + ' Mbit/s down</span>';
   }
@@ -340,7 +340,7 @@ function piccoletto_home_card(s) {
     html += '<button class="btn wide' + (host.remote_play ? '' : ' primary') + '" data-act="gamepad">Gamepad</button>';
   }
   html += '</div>';
-  html += '<small>' + (s.hosts.length > 1 ? 'Or pick another host in ☰.' : 'You can pair more hosts in ☰.') + '</small></div>';
+  html += '<small>You can switch hosts or pair more hosts in the main menu.</small></div>';
   return html;
 }
 
