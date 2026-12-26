@@ -122,14 +122,7 @@ void touch_pad_set_look(TouchPad* pad, const PadLook* look, const PadButtonsLook
 // EDIT LAYOUT's RESET: every layout's first places, and the squares' (the looks are the app's settings).
 void touch_pad_reset(TouchPad* pad)
 {
-    for (int32_t i = 0; i < PAD_LAYOUT_COUNT; i++)
-    {
-        pad_layout_reset(&pad->layouts.layouts[i]);
-    }
-    for (int32_t g = 0; g < PAD_GROUP_COUNT; g++)
-    {
-        pad->layouts.rounding[g] = 0.0f;
-    }
+    pad_layouts_reset(&pad->layouts);
     hud_squares_reset(&pad->squares);
     pad_editor_unpick(&pad->editor);
 }
