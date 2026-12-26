@@ -206,6 +206,7 @@ pad_edit_labels = LABELS
 pad_edit_background = BACKGROUND
 pad_edit_snap = SNAP
 pad_edit_reset = RESET
+pad_edit_delete = DELETE
 pad_edit_group_left_shoulders = L SHOULDERS
 pad_edit_group_right_shoulders = R SHOULDERS
 pad_edit_group_dpad = D-PAD

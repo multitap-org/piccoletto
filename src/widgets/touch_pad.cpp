@@ -78,6 +78,7 @@ void touch_pad_set_words(TouchPad* pad, const Localization* strings)
     words->background = piccoletto_text(strings, Str::pad_edit_background);
     words->snap = piccoletto_text(strings, Str::pad_edit_snap);
     words->reset = piccoletto_text(strings, Str::pad_edit_reset);
+    words->remove = piccoletto_text(strings, Str::pad_edit_delete);
     words->done = piccoletto_text(strings, Str::common_done);
     // In PadGroup's order.
     const Str GROUPS[PAD_GROUP_COUNT] = {Str::pad_edit_group_left_shoulders, Str::pad_edit_group_right_shoulders,

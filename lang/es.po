@@ -627,6 +627,10 @@ msgctxt "pad_edit_reset"
 msgid "RESET"
 msgstr "RESTAURAR"
 
+msgctxt "pad_edit_delete"
+msgid "DELETE"
+msgstr "BORRAR"
+
 msgctxt "pad_edit_group_left_shoulders"
 msgid "L SHOULDERS"
 msgstr "HOMBROS IZQ."
