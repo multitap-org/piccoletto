@@ -113,7 +113,7 @@ NavRequest remote_play_screen_draw(const TouchUi* ui, const Localization* string
         remote_hud_drag(hud, ui, &placement.frame, show_touch ? layout : nullptr);
         remote_hud_draw_card(hud, ui, px, py, pw, ph);
     }
-    NavRequest squares = remote_hud_draw_squares(hud, ui, show_touch, !editor->active);
+    NavRequest squares = remote_hud_draw_squares(hud, ui, editor->look, show_touch, !editor->active);
     // EDIT LAYOUT moves the squares as one block, as piccolo's.
     PadEditorBlock block;
     block.rect = PadExtraRect{hud->squares.x, hud->squares.y, hud->squares.width, hud->squares.height};

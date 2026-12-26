@@ -72,10 +72,13 @@ void touch_pad_set_words(TouchPad* pad, const Localization* strings)
     PadEditorText* words = &pad->editor.text;
     words->title = piccoletto_text(strings, Str::quick_edit_layout);
     words->opacity = piccoletto_text(strings, Str::pad_edit_opacity);
+    words->look = piccoletto_text(strings, Str::pad_edit_look);
     words->fill = piccoletto_text(strings, Str::pad_edit_fill);
     words->border = piccoletto_text(strings, Str::pad_edit_border);
     words->labels = piccoletto_text(strings, Str::pad_edit_labels);
     words->background = piccoletto_text(strings, Str::pad_edit_background);
+    words->rounding = piccoletto_text(strings, Str::pad_edit_rounding);
+    words->smooth = piccoletto_text(strings, Str::pad_edit_smooth);
     words->snap = piccoletto_text(strings, Str::pad_edit_snap);
     words->reset = piccoletto_text(strings, Str::pad_edit_reset);
     words->remove = piccoletto_text(strings, Str::pad_edit_delete);

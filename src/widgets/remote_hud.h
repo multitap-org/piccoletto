@@ -99,4 +99,4 @@ float remote_hud_squares_width(const RemoteHud* hud, const TouchUi* ui);
 // The squares, at hud->squares: NavRequest::touch_controls (`touch_shown`:
 // they show now), NavRequest::rotate, NavRequest::hud (show / hide the card), NavRequest::menu
 // (the quick menu) or none. `playing` false (EDIT LAYOUT): only drawn.
-NavRequest remote_hud_draw_squares(const RemoteHud* hud, const TouchUi* ui, bool touch_shown, bool playing);
+NavRequest remote_hud_draw_squares(const RemoteHud* hud, const TouchUi* ui, const PadLook* look, bool touch_shown, bool playing);

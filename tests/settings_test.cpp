@@ -105,6 +105,8 @@ int main()
         set.pad_labels = 100;
         set.pad_background = 55;
         set.pad_look_set = true;
+        set.pad_rounding = 75;
+        set.pad_smooth = true;
         SettingsFile file;
         piccoletto_settings_save(&set, &file);
         const char* border = settings_file_get(&file, "", "touch_pad_border_opacity");
@@ -119,6 +121,7 @@ int main()
         piccoletto_settings_load(&read, &file);
         check(read.pad_fill == 35 && read.pad_border == 0 && read.pad_labels == 100 && read.pad_background == 55 && read.pad_look_set,
               "opacities: read back");
+        check(read.pad_rounding == 75 && read.pad_smooth, "the corners: read back");
 
         SettingsFile before;
         settings_file_set(&before, "", "touch_pad_opacity", "60");
