@@ -98,7 +98,19 @@ NavRequest remote_play_screen_draw(const TouchUi* ui, const Localization* string
         // The picture as big as it gets, the pad over it.
         fit_picture(stream->aspect, 0.0f, 0.0f, width, height, &px, &py, &pw, &ph);
     }
-    hud->squares = remote_hud_squares(hud, ui, (placement.below ? ph : 0.0f) + STATS_HUD_SQUARE_MARGIN);
+    // The squares: under the picture; sideways the bottom right, under the face
+    // buttons and clear of START (Andrés, 2026-12-26: R2 and R1 have the top);
+    // over a tall picture (the DS) the top right.
+    float squares_y = STATS_HUD_SQUARE_MARGIN;
+    if (placement.below)
+    {
+        squares_y += ph;
+    }
+    else if (width > height)
+    {
+        squares_y = height - STATS_HUD_SQUARE - STATS_HUD_SQUARE_MARGIN;
+    }
+    hud->squares = remote_hud_squares(hud, ui, squares_y);
     // Picture < HUD card < pad.
     draw_picture(ui, strings, stream, px, py, pw, ph);
     NavRequest squares = NavRequest::none;

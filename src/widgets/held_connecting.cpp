@@ -132,7 +132,12 @@ void held_connecting_draw(const HeldConnecting* held, const TouchUi* ui, const L
     if (picture != nullptr && squares != nullptr)
     {
         float under = squares->y + squares->height;
-        if (place.x + place.width > squares->x && place.y + place.height > squares->y && place.y < under)
+        bool cross = place.x + place.width > squares->x && place.y + place.height > squares->y && place.y < under;
+        if (cross && squares->y > place.y + place.height * 0.5f)
+        {
+            place.height = squares->y - place.y;   // they are at the bottom
+        }
+        else if (cross)
         {
             place.height -= under - place.y;
             place.y = under;

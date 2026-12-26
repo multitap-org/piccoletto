@@ -2,9 +2,11 @@
 
 // REMOTE PLAY's HUD (Andrés, 2026-12-18; the mockup: piccolo-agents
 // docs/mockups/piccoletto-hud): retroui's stats_hud fed with this app's
-// connection. See-through squares at the screen's top right, or in a row under
-// the picture on a screen held upright (Andrés, 2026-12-25): the gamepad shows
-// and hides the touch controls; the HUD square (signal bars, also the basic
+// connection. See-through squares in a row under the picture on a screen held
+// upright (Andrés, 2026-12-25), at the bottom right on one held sideways, where
+// the pads have no buttons (Andrés, 2026-12-26): the gamepad shows
+// and hides the touch controls; ↻ turns the screen, as the quick menu's ROTATE
+// (Andrés, 2026-12-26); the HUD square (signal bars, also the basic
 // indicator: white, then amber, then red with fewer bars) shows and hides the
 // card; the ☰ square opens the quick menu. The card says who this phone is (its port's LED), the ping with its
 // bars and loss, the frame rate and bitrate, and the losses while there are
@@ -94,6 +96,6 @@ void remote_hud_draw_card(RemoteHud* hud, const TouchUi* ui, float x, float y, f
 // The row the squares take, its top at `y`.
 StatsHudRect remote_hud_squares(const RemoteHud* hud, const TouchUi* ui, float y);
 // The squares, at hud->squares: NavRequest::touch_controls (`touch_shown`:
-// they show now), NavRequest::hud (show / hide the card), NavRequest::menu
+// they show now), NavRequest::rotate, NavRequest::hud (show / hide the card), NavRequest::menu
 // (the quick menu) or none.
 NavRequest remote_hud_draw_squares(const RemoteHud* hud, const TouchUi* ui, bool touch_shown);

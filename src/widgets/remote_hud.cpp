@@ -215,8 +215,8 @@ static float share_of(float value, float from, float length)
     return share > 1.0f ? 1.0f : share;
 }
 
-// The card's top left at `spot`, inside the screen, and under the squares
-// where it would cover them.
+// The card's top left at `spot`, inside the screen, and under the squares (or
+// over them, at the bottom) where it would cover them.
 static void place_at_spot(const TouchUi* ui, const HudSpot* spot, const StatsHudRect* squares, StatsHudRect* card)
 {
     StatsHudRect room = drag_room(ui);
@@ -228,7 +228,7 @@ static void place_at_spot(const TouchUi* ui, const HudSpot* spot, const StatsHud
     bool beside = card->x < squares->x + squares->width && card->x + card->width > squares->x;
     if (beside && card->y < squares->y + squares->height && card->y + card->height > squares->y)
     {
-        card->y = stats_hud_card_top(std::floor(squares->y + squares->height + STATS_HUD_MARGIN), room.y, bottom, card->height);
+        card->y = stats_hud_card_top(stats_hud_card_clear(squares, room.y, bottom, card->height), room.y, bottom, card->height);
     }
 }
 
@@ -347,7 +347,7 @@ void remote_hud_draw_card(RemoteHud* hud, const TouchUi* ui, float x, float y, f
 
 StatsHudRect remote_hud_squares(const RemoteHud* hud, const TouchUi* ui, float y)
 {
-    return stats_hud_squares_rect(ui, hud->pad_square ? 3u : 2u, y);
+    return stats_hud_squares_rect(ui, hud->pad_square ? 4u : 3u, y);
 }
 
 NavRequest remote_hud_draw_squares(const RemoteHud* hud, const TouchUi* ui, bool touch_shown)
@@ -361,6 +361,11 @@ NavRequest remote_hud_draw_squares(const RemoteHud* hud, const TouchUi* ui, bool
         {
             action = NavRequest::touch_controls;
         }
+    }
+    StatsHudRect turn = stats_hud_square_of(&hud->squares, index++);
+    if (stats_hud_rotate_square(ui, "##hud_rotate", &turn))
+    {
+        action = NavRequest::rotate;
     }
     StatsHudRect signal = stats_hud_square_of(&hud->squares, index++);
     if (stats_hud_square(ui, "##hud_square", &signal, &hud->card.level, hud->statistics != STATISTICS_OFF))

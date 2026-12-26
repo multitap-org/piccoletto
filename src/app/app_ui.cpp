@@ -249,8 +249,10 @@ bool headless_card_shown(App* app, uint64_t now_ms)
 
 // retroui's HUD card, as piccolo's: "[HEADLESS] ONLY YOU SEE THE GAME" /
 // "[START]o GO HEADLESS", the ring filling while START is held.
-// At the bottom right, as piccolo's cards; with the pad on the screen, which
-// has its buttons there, under the squares, or over the picture they are under.
+// At the bottom right, as piccolo's cards, over the squares when they are
+// there. With the pad on the screen, which has its buttons there: at the
+// picture's bottom upright, the top sideways, and under the squares over a
+// tall picture (the DS).
 static void draw_headless_card(App* app, bool pad_shown, uint64_t now_ms)
 {
     if (!headless_card_shown(app, now_ms))
@@ -286,12 +288,19 @@ static void draw_headless_card(App* app, bool pad_shown, uint64_t now_ms)
     area.right = screen->Size.x / scale;
     area.top = 0.0f;
     area.bottom = screen->Size.y / scale - HUD_VIEW_MARGIN;
-    if (pad_shown)
+    const StatsHudRect* squares = &app->screens.hud.squares;   // (empty in the browser: the page has its own)
+    bool sideways = screen->Size.x > screen->Size.y;
+    if (pad_shown && sideways)
     {
-        const StatsHudRect* squares = &app->screens.hud.squares;
-        bool under = squares->y > STATS_HUD_SQUARE_MARGIN;   // their row is under the picture: the card at the picture's bottom
-        area.bottom = under ? squares->y - STATS_HUD_SQUARE_MARGIN - HUD_VIEW_GAP
-                            : squares->y + squares->height + HUD_VIEW_GAP + hud_view_card_height(&card);
+        area.bottom = HUD_VIEW_MARGIN + hud_view_card_height(&card);
+    }
+    else if (pad_shown && squares->y <= STATS_HUD_SQUARE_MARGIN)
+    {
+        area.bottom = squares->y + squares->height + HUD_VIEW_GAP + hud_view_card_height(&card);
+    }
+    else if (pad_shown || (sideways && squares->height > 0.0f))
+    {
+        area.bottom = squares->y - STATS_HUD_SQUARE_MARGIN - HUD_VIEW_GAP;
     }
     hud_view_draw(&stack, &area, app->ui.font, app->ui.scale, now_ms, true);
 }
