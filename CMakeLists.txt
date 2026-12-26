@@ -300,6 +300,11 @@ if(WIN32)
     # (Andrés, 2026-12-17). SDL_main.h gives it its WinMain; from a terminal
     # its text still shows there (frontends-common's app_console_attach).
     set_target_properties(piccoletto PROPERTIES WIN32_EXECUTABLE ON)
+    # A debug build is piccoletto-debug.exe: copied to piccoletto's folder it
+    # sits next to the normal one (Andrés, 2026-12-25, as piccolo's).
+    if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+        set_target_properties(piccoletto PROPERTIES OUTPUT_NAME piccoletto-debug)
+    endif()
 endif()
 
 multitap_set_project_flags(piccoletto)

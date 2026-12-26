@@ -247,7 +247,11 @@ fi
 echo "== MSYS2 DLLs"
 msys_bin=$(cygpath -w "$MSYSTEM_PREFIX/bin")
 cd "$piccoletto_dir"
-binaries=piccoletto.exe
+program=piccoletto.exe
+if [ "$build_type" = Debug ]; then
+    program=piccoletto-debug.exe
+fi
+binaries=$program
 if [ -f librashader.dll ]; then
     binaries="$binaries librashader.dll"
 fi
@@ -270,4 +274,4 @@ if [ -n "$missing" ]; then
     exit 1
 fi
 
-echo "== done: $(cygpath -w "$piccoletto_dir")\\piccoletto.exe"
+echo "== done: $(cygpath -w "$piccoletto_dir")\\$program"
