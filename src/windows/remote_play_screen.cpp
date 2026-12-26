@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdio>
 
+#include "pad_shape.h"
 #include "piccoletto_text.h"
 #include "stream_view.h"
 #include "touch_pad.h"
@@ -113,10 +114,12 @@ NavRequest remote_play_screen_draw(const TouchUi* ui, const Localization* string
         remote_hud_drag(hud, ui, &placement.frame, show_touch ? layout : nullptr);
         remote_hud_draw_card(hud, ui, px, py, pw, ph);
     }
-    NavRequest squares = remote_hud_draw_squares(hud, ui, editor->look, show_touch, !editor->active);
+    PadCorners corners = {place->rounding, editor->look != nullptr && editor->look->smooth};
+    NavRequest squares = remote_hud_draw_squares(hud, ui, &corners, show_touch, !editor->active);
     // EDIT LAYOUT moves the squares as one block, as piccolo's.
     PadEditorBlock block;
     block.rect = PadExtraRect{hud->squares.x, hud->squares.y, hud->squares.width, hud->squares.height};
+    block.rounding = &place->rounding;
     editor->block = &block;
     NavRequest pad = draw_pad(ui, &placement.frame, layout, editor, show_touch);
     editor->block = nullptr;

@@ -217,6 +217,7 @@ pad_edit_group_face = BUTTONS
 pad_edit_group_center = SELECT / START
 pad_edit_group_left_stick = LEFT STICK
 pad_edit_group_right_stick = RIGHT STICK
+pad_edit_squares = MENU ROW
 quick_go_headless = GO HEADLESS
 quick_play_on = PLAY ON %s
 quick_devices = DEVICES

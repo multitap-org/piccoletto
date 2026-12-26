@@ -67,8 +67,7 @@ struct PiccolettoSettings
     int32_t       pad_labels      = 70;
     int32_t       pad_background  = 100;
     bool          pad_look_set    = false;
-    // EDIT LAYOUT's ROUNDING (percent) and SMOOTH: the user's in every theme.
-    int32_t       pad_rounding    = 0;
+    // EDIT LAYOUT's SMOOTH, the user's in every theme (its ROUNDING is in the layouts' file).
     bool          pad_smooth      = false;
     StreamPacing  pacing          = StreamPacing::balanced;   // REMOTE PLAY's latency against smoothness
     // REMOTE PLAY's HUD card (remote_hud.h), piccolo's STATISTICS and its

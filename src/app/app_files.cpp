@@ -247,7 +247,7 @@ static void apply_pad_look(App* app)
     if (pad->editor.look_changed)
     {
         pad->editor.look_changed = false;
-        // (Saved when EDIT LAYOUT ends. ROUNDING and SMOOTH leave the theme's opacities in force.)
+        // (Saved when EDIT LAYOUT ends. SMOOTH alone leaves the theme's opacities in force.)
         int32_t* const levels[] = {&settings->pad_fill, &settings->pad_border, &settings->pad_labels, &settings->pad_background};
         const float values[] = {pad->look.fill, pad->look.border, pad->look.labels, pad->look.background};
         for (size_t i = 0; i < sizeof(levels) / sizeof(levels[0]); i++)
@@ -256,7 +256,6 @@ static void apply_pad_look(App* app)
             settings->pad_look_set = settings->pad_look_set || level != *levels[i];
             *levels[i] = level;
         }
-        settings->pad_rounding = static_cast<int32_t>(std::lround(pad->look.rounding * 100.0f));
         settings->pad_smooth = pad->look.smooth;
     }
     if (!settings->pad_look_set)
@@ -271,7 +270,6 @@ static void apply_pad_look(App* app)
     look.border = static_cast<float>(settings->pad_border) / 100.0f;
     look.labels = static_cast<float>(settings->pad_labels) / 100.0f;
     look.background = static_cast<float>(settings->pad_background) / 100.0f;
-    look.rounding = static_cast<float>(settings->pad_rounding) / 100.0f;
     look.smooth = settings->pad_smooth;
     touch_pad_set_look(pad, &look);
 }

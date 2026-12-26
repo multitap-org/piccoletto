@@ -226,7 +226,6 @@ void piccoletto_settings_load(PiccolettoSettings* settings, const SettingsFile* 
     read_percent(file, "touch_pad_border_opacity", &settings->pad_border);
     read_percent(file, "touch_pad_label_opacity", &settings->pad_labels);
     read_percent(file, "touch_pad_background_opacity", &settings->pad_background);
-    read_percent(file, "touch_pad_rounding", &settings->pad_rounding);
     const char* smooth = settings_file_get(file, "", "touch_pad_smooth");
     settings->pad_smooth = smooth != nullptr && std::strcmp(smooth, "true") == 0;
     const char* look_set = settings_file_get(file, "", "touch_pad_look_set");
@@ -315,7 +314,6 @@ void piccoletto_settings_save(const PiccolettoSettings* settings, SettingsFile* 
     write_percent(file, "touch_pad_border_opacity", settings->pad_border);
     write_percent(file, "touch_pad_label_opacity", settings->pad_labels);
     write_percent(file, "touch_pad_background_opacity", settings->pad_background);
-    write_percent(file, "touch_pad_rounding", settings->pad_rounding);
     settings_file_set(file, "", "touch_pad_smooth", settings->pad_smooth ? "true" : "false");
     settings_file_set(file, "", "touch_pad_look_set", settings->pad_look_set ? "true" : "false");
     settings_file_set(file, "", "net_beacon", settings->beacon);

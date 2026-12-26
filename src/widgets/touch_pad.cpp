@@ -82,6 +82,7 @@ void touch_pad_set_words(TouchPad* pad, const Localization* strings)
     words->snap = piccoletto_text(strings, Str::pad_edit_snap);
     words->reset = piccoletto_text(strings, Str::pad_edit_reset);
     words->remove = piccoletto_text(strings, Str::pad_edit_delete);
+    words->block = piccoletto_text(strings, Str::pad_edit_squares);
     words->done = piccoletto_text(strings, Str::common_done);
     // In PadGroup's order.
     const Str GROUPS[PAD_GROUP_COUNT] = {Str::pad_edit_group_left_shoulders, Str::pad_edit_group_right_shoulders,
@@ -101,7 +102,9 @@ void touch_pad_set_words(TouchPad* pad, const Localization* strings)
 void touch_pad_set_look(TouchPad* pad, const PadLook* look)
 {
     pad->look = *look;
+    pad->look.rounding = pad->layouts.rounding;
     pad->editor.look = &pad->look;
+    pad->editor.rounding = pad->layouts.rounding;
     for (int32_t i = 0; i < PAD_LAYOUT_COUNT; i++)
     {
         pad->layouts.layouts[i].look = &pad->look;
