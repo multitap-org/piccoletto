@@ -302,7 +302,7 @@ void handle_action(App* app, NavRequest action)
             break;
         case NavRequest::edit_layout:
             close_menu(app);
-            app->screens.touch_pad.editor.active = true;
+            pad_editor_open(&app->screens.touch_pad.editor);
             break;
         case NavRequest::edit_done:
             touch_pad_edit_end(&app->screens.touch_pad);
@@ -325,6 +325,10 @@ void handle_action(App* app, NavRequest action)
             break;
         case NavRequest::hud:
             piccoletto_settings_toggle_statistics(&app->settings);
+            save_settings(app);
+            break;
+        case NavRequest::fold_squares:
+            app->settings.squares_folded = !app->settings.squares_folded;
             save_settings(app);
             break;
         case NavRequest::stats:

@@ -417,7 +417,10 @@ static bool app_startup(App* app, const AppOptions* options)
     {
         open_link(app, join_link.c_str());
     }
-    app->screens.touch_pad.editor.active = edit && (first == Screen::gamepad || first == Screen::remote_play);
+    if (edit && (first == Screen::gamepad || first == Screen::remote_play))
+    {
+        pad_editor_open(&app->screens.touch_pad.editor);
+    }
     debug_preview_open_overlay(app, options->overlay);
     app->started = true;
     return true;

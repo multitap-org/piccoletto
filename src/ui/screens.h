@@ -23,6 +23,7 @@ enum class NavRequest
     touch_controls,   // REMOTE PLAY: show / hide the touch controls
     stats,            // REMOTE PLAY: show / hide STATISTICS (both sides' numbers)
     hud,              // REMOTE PLAY: the HUD square, show / hide the HUD card
+    fold_squares,     // REMOTE PLAY: the squares' arrow, fold them or open them
     measure,          // HOME: speed-test the selected host now
     go_headless,      // REMOTE PLAY: take the game (the host's window hides)
     play_on_host,     // REMOTE PLAY: give it back (the host shows its window again)

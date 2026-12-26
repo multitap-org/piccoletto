@@ -237,9 +237,15 @@ static void apply_language(App* app)
     SDL_Log("Language: %s", app_language_key(language));
 }
 
+static int32_t percent(float share)
+{
+    return static_cast<int32_t>(std::lround(share * 100.0f));
+}
+
 // The touch pad's opacities: EDIT LAYOUT's sliders first (they win from
 // then on, as piccolo's), else the theme's levels while none was set (the
-// settings show them), then to the pad.
+// settings show them), then to the pad. The squares' look the same way, and
+// EDIT LAYOUT's RESET.
 static void apply_pad_look(App* app)
 {
     PiccolettoSettings* settings = &app->settings;
@@ -252,11 +258,33 @@ static void apply_pad_look(App* app)
         const float values[] = {pad->look.fill, pad->look.border, pad->look.labels, pad->look.background};
         for (size_t i = 0; i < sizeof(levels) / sizeof(levels[0]); i++)
         {
-            int32_t level = static_cast<int32_t>(std::lround(values[i] * 100.0f));
+            int32_t level = percent(values[i]);
             settings->pad_look_set = settings->pad_look_set || level != *levels[i];
             *levels[i] = level;
         }
         settings->pad_smooth = pad->look.smooth;
+    }
+    if (pad->editor.buttons_changed)
+    {
+        pad->editor.buttons_changed = false;
+        settings->buttons_fill = percent(pad->buttons.fill);
+        settings->buttons_border = percent(pad->buttons.border);
+        settings->buttons_labels = percent(pad->buttons.labels);
+        settings->buttons_size = percent(pad->buttons.size);
+        settings->buttons_rounding = percent(pad->buttons.rounding);
+    }
+    if (pad->editor.request == PadEditorRequest::reset)
+    {
+        pad->editor.request = PadEditorRequest::none;
+        touch_pad_reset(pad);
+        PiccolettoSettings first;   // (as it comes)
+        settings->pad_look_set = first.pad_look_set;
+        settings->pad_smooth = first.pad_smooth;
+        settings->buttons_fill = first.buttons_fill;
+        settings->buttons_border = first.buttons_border;
+        settings->buttons_labels = first.buttons_labels;
+        settings->buttons_size = first.buttons_size;
+        settings->buttons_rounding = first.buttons_rounding;
     }
     if (!settings->pad_look_set)
     {
@@ -271,7 +299,14 @@ static void apply_pad_look(App* app)
     look.labels = static_cast<float>(settings->pad_labels) / 100.0f;
     look.background = static_cast<float>(settings->pad_background) / 100.0f;
     look.smooth = settings->pad_smooth;
-    touch_pad_set_look(pad, &look);
+    PadButtonsLook buttons;
+    buttons.fill = static_cast<float>(settings->buttons_fill) / 100.0f;
+    buttons.border = static_cast<float>(settings->buttons_border) / 100.0f;
+    buttons.labels = static_cast<float>(settings->buttons_labels) / 100.0f;
+    buttons.size = static_cast<float>(settings->buttons_size) / 100.0f;
+    buttons.rounding = static_cast<float>(settings->buttons_rounding) / 100.0f;
+    touch_pad_set_look(pad, &look, &buttons);
+    pad->squares.folded = settings->squares_folded;
 }
 
 // What follows the settings every frame: the words, the theme (with HD

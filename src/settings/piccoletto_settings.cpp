@@ -149,7 +149,7 @@ static const char* get_either(const SettingsFile* file, const char* key, const c
 constexpr int32_t OLD_OPACITY_DEFAULT = 60;
 
 // A percent 0..100 at `key`, if there and valid.
-static void read_percent(const SettingsFile* file, const char* key, int32_t* out)
+static void read_percent(const SettingsFile* file, const char* key, int32_t* out, int32_t minimum = 0, int32_t maximum = 100)
 {
     const char* text = settings_file_get(file, "", key);
     if (text == nullptr)
@@ -158,7 +158,7 @@ static void read_percent(const SettingsFile* file, const char* key, int32_t* out
     }
     char* end = nullptr;
     long value = std::strtol(text, &end, 10);
-    if (end != text && value >= 0 && value <= 100)
+    if (end != text && value >= minimum && value <= maximum)
     {
         *out = static_cast<int32_t>(value);
     }
@@ -228,6 +228,13 @@ void piccoletto_settings_load(PiccolettoSettings* settings, const SettingsFile* 
     read_percent(file, "touch_pad_background_opacity", &settings->pad_background);
     const char* smooth = settings_file_get(file, "", "touch_pad_smooth");
     settings->pad_smooth = smooth != nullptr && std::strcmp(smooth, "true") == 0;
+    read_percent(file, "touch_buttons_fill", &settings->buttons_fill);
+    read_percent(file, "touch_buttons_border", &settings->buttons_border);
+    read_percent(file, "touch_buttons_labels", &settings->buttons_labels);
+    read_percent(file, "touch_buttons_size", &settings->buttons_size, 50, 200);
+    read_percent(file, "touch_buttons_rounding", &settings->buttons_rounding);
+    const char* folded = settings_file_get(file, "", "touch_squares_folded");
+    settings->squares_folded = folded != nullptr && std::strcmp(folded, "true") == 0;
     const char* look_set = settings_file_get(file, "", "touch_pad_look_set");
     const char* old_opacity = settings_file_get(file, "", "overlay_opacity");   // before 2026-11-30: 0..1
     if (look_set != nullptr)
@@ -316,6 +323,12 @@ void piccoletto_settings_save(const PiccolettoSettings* settings, SettingsFile* 
     write_percent(file, "touch_pad_background_opacity", settings->pad_background);
     settings_file_set(file, "", "touch_pad_smooth", settings->pad_smooth ? "true" : "false");
     settings_file_set(file, "", "touch_pad_look_set", settings->pad_look_set ? "true" : "false");
+    write_percent(file, "touch_buttons_fill", settings->buttons_fill);
+    write_percent(file, "touch_buttons_border", settings->buttons_border);
+    write_percent(file, "touch_buttons_labels", settings->buttons_labels);
+    write_percent(file, "touch_buttons_size", settings->buttons_size);
+    write_percent(file, "touch_buttons_rounding", settings->buttons_rounding);
+    settings_file_set(file, "", "touch_squares_folded", settings->squares_folded ? "true" : "false");
     settings_file_set(file, "", "net_beacon", settings->beacon);
     const char* const OLD_KEYS[] = {"theme", "vibrate", "overlay_opacity",   // (before 2026-11-30)
                                     "remote_play_stats", "remote_play_hud_portrait_x", "remote_play_hud_portrait_y",

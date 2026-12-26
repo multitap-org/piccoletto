@@ -67,8 +67,16 @@ struct PiccolettoSettings
     int32_t       pad_labels      = 70;
     int32_t       pad_background  = 100;
     bool          pad_look_set    = false;
-    // EDIT LAYOUT's SMOOTH, the user's in every theme (its ROUNDING is in the layouts' file).
+    // EDIT LAYOUT's SMOOTH, the user's in every theme (the pad's ROUNDING is in the layouts' file).
     bool          pad_smooth      = false;
+    // The squares' look over REMOTE PLAY (EDIT LAYOUT's COMMON for them), percent, and
+    // whether they are folded into their arrow (retroui's hud_squares.h).
+    int32_t       buttons_fill     = 45;
+    int32_t       buttons_border   = 35;
+    int32_t       buttons_labels   = 100;
+    int32_t       buttons_size     = 100;   // 50..200
+    int32_t       buttons_rounding = 0;
+    bool          squares_folded   = false;
     StreamPacing  pacing          = StreamPacing::balanced;   // REMOTE PLAY's latency against smoothness
     // REMOTE PLAY's HUD card (remote_hud.h), piccolo's STATISTICS and its
     // POSITION: STATISTICS_* above, and the corner (retroui's StatsHudCorner) or

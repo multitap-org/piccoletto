@@ -71,8 +71,12 @@ void touch_pad_set_words(TouchPad* pad, const Localization* strings)
 {
     PadEditorText* words = &pad->editor.text;
     words->title = piccoletto_text(strings, Str::quick_edit_layout);
-    words->opacity = piccoletto_text(strings, Str::pad_edit_opacity);
-    words->look = piccoletto_text(strings, Str::pad_edit_look);
+    words->elements = piccoletto_text(strings, Str::pad_edit_elements);
+    words->pixel = piccoletto_text(strings, Str::pad_edit_pixel);
+    words->current = piccoletto_text(strings, Str::pad_edit_current);
+    words->common = piccoletto_text(strings, Str::pad_edit_common);
+    words->size = piccoletto_text(strings, Str::pad_edit_size);
+    words->show = piccoletto_text(strings, Str::pad_edit_show);
     words->fill = piccoletto_text(strings, Str::pad_edit_fill);
     words->border = piccoletto_text(strings, Str::pad_edit_border);
     words->labels = piccoletto_text(strings, Str::pad_edit_labels);
@@ -98,10 +102,14 @@ void touch_pad_set_words(TouchPad* pad, const Localization* strings)
 // The opacities (SETTINGS' FILL / BORDER / LABEL / BACKGROUND OPACITY) for
 // every layout, upright or sideways, as piccolo's onscreen_pad: retroui's
 // PadLook, the theme's pad colors at these levels. EDIT LAYOUT's sliders
-// change pad->look (editor.look_changed says so; the app keeps it).
-void touch_pad_set_look(TouchPad* pad, const PadLook* look)
+// change pad->look (editor.look_changed says so; the app keeps it). `buttons`:
+// the squares' look, the same way (editor.buttons_changed).
+void touch_pad_set_look(TouchPad* pad, const PadLook* look, const PadButtonsLook* buttons)
 {
     pad->look = *look;
+    pad->buttons = *buttons;
+    pad->squares.size = buttons->size;
+    pad->editor.buttons = &pad->buttons;
     pad->look.rounding = pad->layouts.rounding;
     pad->editor.look = &pad->look;
     pad->editor.rounding = pad->layouts.rounding;
@@ -109,6 +117,21 @@ void touch_pad_set_look(TouchPad* pad, const PadLook* look)
     {
         pad->layouts.layouts[i].look = &pad->look;
     }
+}
+
+// EDIT LAYOUT's RESET: every layout's first places, and the squares' (the looks are the app's settings).
+void touch_pad_reset(TouchPad* pad)
+{
+    for (int32_t i = 0; i < PAD_LAYOUT_COUNT; i++)
+    {
+        pad_layout_reset(&pad->layouts.layouts[i]);
+    }
+    for (int32_t g = 0; g < PAD_GROUP_COUNT; g++)
+    {
+        pad->layouts.rounding[g] = 0.0f;
+    }
+    hud_squares_reset(&pad->squares);
+    pad_editor_unpick(&pad->editor);
 }
 
 // The space the picture leaves empty while the pad shows: the theme's

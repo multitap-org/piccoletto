@@ -23,6 +23,7 @@ struct TouchPad
     std::string  path;                 // "" = nothing is saved
     bool         unreadable = false;   // the file is there but could not be read: never saved over
     PadLook      look;                 // the opacities, every layout's (and EDIT LAYOUT's sliders')
+    PadButtonsLook buttons;            // the squares' look, the same way
 };
 
 void touch_pad_init(TouchPad* pad);
@@ -30,5 +31,6 @@ void touch_pad_load(TouchPad* pad, const char* settings_folder);
 void touch_pad_save(TouchPad* pad);
 void touch_pad_edit_end(TouchPad* pad);
 void touch_pad_set_words(TouchPad* pad, const Localization* strings);
-void touch_pad_set_look(TouchPad* pad, const PadLook* look);
+void touch_pad_set_look(TouchPad* pad, const PadLook* look, const PadButtonsLook* buttons);
+void touch_pad_reset(TouchPad* pad);
 uint32_t touch_pad_background_color(const RetroUiPalette* palette, const PadLook* look);

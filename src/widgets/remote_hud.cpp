@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "hud_squares.h"
 #include "piccoletto_settings.h"
 #include "piccoletto_text.h"
 #include "stream_stats.h"
@@ -345,35 +346,46 @@ void remote_hud_draw_card(RemoteHud* hud, const TouchUi* ui, float x, float y, f
     stats_hud_card_draw(ui, &hud->card, card.x, card.y);
 }
 
-float remote_hud_squares_width(const RemoteHud* hud, const TouchUi* ui)
+uint32_t remote_hud_square_count(const RemoteHud* hud)
 {
-    return stats_hud_squares_rect(ui, hud->pad_square ? 4u : 3u, 0.0f).width;
+    return hud->pad_square ? 4u : 3u;
 }
 
-NavRequest remote_hud_draw_squares(const RemoteHud* hud, const TouchUi* ui, const PadCorners* corners, bool touch_shown, bool playing)
+NavRequest remote_hud_draw_squares(const RemoteHud* hud, const TouchUi* ui, const StatsHudSquaresLook* look, bool touch_shown, bool playing)
 {
     NavRequest action = NavRequest::none;
+    float width = touch_ui_width(ui);
+    // It points where the others go: to the edge while they show, back from it when they don't.
+    StatsHudRect arrow = hud_squares_arrow(&hud->row, width);
+    if (stats_hud_arrow_square(ui, look, playing ? "##hud_fold" : nullptr, &arrow, hud_squares_left(&hud->row, width) != hud->folded))
+    {
+        action = NavRequest::fold_squares;
+    }
+    if (hud->folded)
+    {
+        return action;
+    }
     uint32_t index = 0;
     if (hud->pad_square)
     {
-        StatsHudRect pad = stats_hud_square_of(&hud->squares, index++);
-        if (stats_hud_pad_square(ui, corners, playing ? "##hud_pad" : nullptr, &pad, touch_shown))
+        StatsHudRect pad = hud_squares_square(&hud->row, width, index++);
+        if (stats_hud_pad_square(ui, look, playing ? "##hud_pad" : nullptr, &pad, touch_shown))
         {
             action = NavRequest::touch_controls;
         }
     }
-    StatsHudRect turn = stats_hud_square_of(&hud->squares, index++);
-    if (stats_hud_rotate_square(ui, corners, playing ? "##hud_rotate" : nullptr, &turn))
+    StatsHudRect turn = hud_squares_square(&hud->row, width, index++);
+    if (stats_hud_rotate_square(ui, look, playing ? "##hud_rotate" : nullptr, &turn))
     {
         action = NavRequest::rotate;
     }
-    StatsHudRect signal = stats_hud_square_of(&hud->squares, index++);
-    if (stats_hud_square(ui, corners, playing ? "##hud_square" : nullptr, &signal, &hud->card.level, hud->statistics != STATISTICS_OFF))
+    StatsHudRect signal = hud_squares_square(&hud->row, width, index++);
+    if (stats_hud_square(ui, look, playing ? "##hud_square" : nullptr, &signal, &hud->card.level, hud->statistics != STATISTICS_OFF))
     {
         action = NavRequest::hud;
     }
-    StatsHudRect menu = stats_hud_square_of(&hud->squares, index);
-    if (stats_hud_menu_square(ui, corners, playing ? "##hud_menu" : nullptr, &menu))
+    StatsHudRect menu = hud_squares_square(&hud->row, width, index);
+    if (stats_hud_menu_square(ui, look, playing ? "##hud_menu" : nullptr, &menu))
     {
         action = NavRequest::menu;
     }

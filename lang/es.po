@@ -599,13 +599,29 @@ msgctxt "quick_edit_layout"
 msgid "EDIT LAYOUT"
 msgstr "EDITAR LAYOUT"
 
-msgctxt "pad_edit_opacity"
-msgid "OPACITY"
-msgstr "OPACIDAD"
+msgctxt "pad_edit_elements"
+msgid "ELEMENTS"
+msgstr "ELEMENTOS"
 
-msgctxt "pad_edit_look"
-msgid "LOOK"
-msgstr "ASPECTO"
+msgctxt "pad_edit_pixel"
+msgid "PIXEL"
+msgstr "PIXEL"
+
+msgctxt "pad_edit_current"
+msgid "CURRENT ELEMENT"
+msgstr "ELEMENTO ACTUAL"
+
+msgctxt "pad_edit_common"
+msgid "COMMON"
+msgstr "COMÚN"
+
+msgctxt "pad_edit_size"
+msgid "SIZE"
+msgstr "TAMAÑO"
+
+msgctxt "pad_edit_show"
+msgid "SHOW ON THE GAMEPAD"
+msgstr "MOSTRAR EN EL CONTROL"
 
 msgctxt "pad_edit_fill"
 msgid "FILL"

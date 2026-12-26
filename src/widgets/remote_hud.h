@@ -7,7 +7,7 @@
 // the pads have no buttons (Andrés, 2026-12-26), or where EDIT LAYOUT left them
 // (retroui's hud_squares, as piccolo's): the gamepad shows
 // and hides the touch controls; ↻ turns the screen, as the quick menu's ROTATE
-// (Andrés, 2026-12-26); the HUD square (signal bars, also the basic
+// (Andrés, 2026-12-26); an arrow at the row's end folds them; the HUD square (signal bars, also the basic
 // indicator: white, then amber, then red with fewer bars) shows and hides the
 // card; the ☰ square opens the quick menu. The card says who this phone is (its port's LED), the ping with its
 // bars and loss, the frame rate and bitrate, and the losses while there are
@@ -65,7 +65,9 @@ struct RemoteHud
     bool           button_held = false;
     bool           next_level = false;   // it was pressed this frame: the app changes STATISTICS
     bool           pad_square = true;    // there are touch controls to show or hide (not when only watching)
-    StatsHudRect   squares;              // where the row of squares is this frame
+    StatsHudRect   row;                  // the row of squares this frame, folded or not (retroui's hud_squares.h)
+    StatsHudRect   squares;              // what shows of it: all, or the arrow that opens it
+    bool           folded = false;
 };
 
 // Who this phone is on the host, for the card's first line.
@@ -94,9 +96,9 @@ void remote_hud_drag(RemoteHud* hud, const TouchUi* ui, const PadFrame* frame, c
 // The card over the picture (x, y, width, height, retro pixels). Nothing at OFF.
 void remote_hud_draw_card(RemoteHud* hud, const TouchUi* ui, float x, float y, float width, float height);
 
-// How wide the row of squares is.
-float remote_hud_squares_width(const RemoteHud* hud, const TouchUi* ui);
-// The squares, at hud->squares: NavRequest::touch_controls (`touch_shown`:
+// How many squares there are, without the arrow.
+uint32_t remote_hud_square_count(const RemoteHud* hud);
+// The squares, in hud->row: NavRequest::touch_controls (`touch_shown`:
 // they show now), NavRequest::rotate, NavRequest::hud (show / hide the card), NavRequest::menu
-// (the quick menu) or none. `playing` false (EDIT LAYOUT): only drawn.
-NavRequest remote_hud_draw_squares(const RemoteHud* hud, const TouchUi* ui, const PadCorners* corners, bool touch_shown, bool playing);
+// (the quick menu), NavRequest::fold_squares (the arrow) or none. `playing` false (EDIT LAYOUT): only drawn.
+NavRequest remote_hud_draw_squares(const RemoteHud* hud, const TouchUi* ui, const StatsHudSquaresLook* look, bool touch_shown, bool playing);

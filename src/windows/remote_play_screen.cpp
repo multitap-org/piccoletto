@@ -6,7 +6,6 @@
 #include <cmath>
 #include <cstdio>
 
-#include "pad_shape.h"
 #include "piccoletto_text.h"
 #include "stream_view.h"
 #include "touch_pad.h"
@@ -101,12 +100,14 @@ NavRequest remote_play_screen_draw(const TouchUi* ui, const Localization* string
     HudSquaresRoom room;
     room.width = width;
     room.height = height;
-    room.row_width = remote_hud_squares_width(hud, ui);
+    room.count = remote_hud_square_count(hud);
     room.pad_below = placement.below;
     room.picture_height = placement.picture_height;
     room.frame = &placement.frame;
     room.layout = layout;
-    hud->squares = hud_squares_rect(place, &room);
+    hud->row = hud_squares_rect(place, &room);
+    hud->squares = hud_squares_shown(place, &hud->row, width);
+    hud->folded = place->folded;
     // Picture < HUD card < pad.
     draw_picture(ui, strings, stream, px, py, pw, ph);
     if (!editor->active)
@@ -114,23 +115,18 @@ NavRequest remote_play_screen_draw(const TouchUi* ui, const Localization* string
         remote_hud_drag(hud, ui, &placement.frame, show_touch ? layout : nullptr);
         remote_hud_draw_card(hud, ui, px, py, pw, ph);
     }
-    PadCorners corners = {place->rounding, editor->look != nullptr && editor->look->smooth};
-    NavRequest squares = remote_hud_draw_squares(hud, ui, &corners, show_touch, !editor->active);
+    StatsHudSquaresLook look = {*editor->buttons, editor->look->smooth};
+    NavRequest squares = remote_hud_draw_squares(hud, ui, &look, show_touch, !editor->active);
     // EDIT LAYOUT moves the squares as one block, as piccolo's.
     PadEditorBlock block;
     block.rect = PadExtraRect{hud->squares.x, hud->squares.y, hud->squares.width, hud->squares.height};
-    block.rounding = &place->rounding;
     editor->block = &block;
     NavRequest pad = draw_pad(ui, &placement.frame, layout, editor, show_touch);
     editor->block = nullptr;
-    if (block.reset)
-    {
-        hud_squares_reset(place, width, height);
-    }
-    else if (block.dx != 0.0f || block.dy != 0.0f)
+    if (block.dx != 0.0f || block.dy != 0.0f)
     {
         float scale = static_cast<float>(ui->scale);
-        hud_squares_move(place, &hud->squares, block.dx / scale, block.dy / scale, width, height);
+        hud_squares_move(place, &hud->row, block.dx / scale, block.dy / scale, width, height);
     }
     return pad != NavRequest::none ? pad : squares;
 }

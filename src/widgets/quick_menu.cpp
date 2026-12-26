@@ -43,6 +43,7 @@ const char* nav_request_name(NavRequest action)
         case NavRequest::touch_controls: return "TOUCH CONTROLS";
         case NavRequest::stats:       return "STATISTICS";
         case NavRequest::hud:         return "HUD";
+        case NavRequest::fold_squares: return "FOLD THE SQUARES";
         case NavRequest::measure:     return "MEASURE";
         case NavRequest::go_headless: return "GO HEADLESS";
         case NavRequest::play_on_host: return "PLAY ON THE HOST";
