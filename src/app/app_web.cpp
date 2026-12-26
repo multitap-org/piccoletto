@@ -188,6 +188,12 @@ void run_web_commands(App* app)
             break;
         }
         case WebCommand::set_user_name:
+            if (command.a == 1)
+            {
+                net_device_name_cut_typed(command.text);
+                hosts_set_user_name(hosts, command.text);   // not kept: the guest's card says nothing is saved
+                break;
+            }
             piccoletto_settings_set_user_name(&app->settings, command.text);
             save_settings(app);
             hosts_set_user_name(hosts, app->settings.user_name);
@@ -461,7 +467,7 @@ void publish_web_state(App* app)
     web_document_open(web, "settings", '{');
     web_document_string(web, "name", settings->phone_name);
     web_document_int(web, "name_max", static_cast<int64_t>(NET_DEVICE_NAME_TYPED_MAX));   // characters, as the app's fields
-    web_document_string(web, "user_name", settings->user_name);
+    web_document_string(web, "user_name", hosts->stream.user_name);   // the one in use (a guest's too)
     web_document_bool(web, "first_start", app->screens.first_start_pending);   // the page's first start card
     web_document_bool(web, "bad_link", app->screens.bad_link);   // a guest link that doesn't check out: its card until OK
     web_document_int(web, "theme", static_cast<int32_t>(settings->theme));

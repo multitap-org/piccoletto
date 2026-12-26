@@ -102,6 +102,10 @@ bool host_link_connect_locked(Hosts* hosts, int32_t index)
         return false;   // FORGET is using the connection
     }
     hosts_disconnect(hosts);
+    // A guest joins as the player, by USERNAME (the host's list of guests and
+    // its messages say that name); a paired device, always as the device.
+    bool player = guest && hosts->stream.user_name[0] != '\0';
+    net_client_set_name(&hosts->net.client, player ? hosts->stream.user_name : hosts->device_info.name);
     hosts->link.status = LinkStatus::connecting;
     hosts->link.linked = index;
     hosts->link.refusal = NetClientRefusal::none;

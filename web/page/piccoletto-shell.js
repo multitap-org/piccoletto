@@ -74,9 +74,10 @@ function piccoletto_name_limit(field, max) {
   }
 }
 
-// A name field, as every card and panel has it.
-function piccoletto_name_field(id, value) {
-  return '<input class="field" id="' + id + '" autocomplete="off" value="' + multitap_sidebar_escape(value) + '">';
+// A name field, as every card and panel has it. `without`: the name that stands for an empty one, faint.
+function piccoletto_name_field(id, value, without) {
+  const hint = without === undefined ? '' : ' placeholder="' + multitap_sidebar_escape(without) + '"';
+  return '<input class="field" id="' + id + '" autocomplete="off" value="' + multitap_sidebar_escape(value) + '"' + hint + '>';
 }
 
 // THEME's choices, sorted by name, " (HD)" after an HD theme's (as piccolo's THEME).
@@ -355,13 +356,14 @@ function piccoletto_first_start_card(s) {
          '<small>You can change both later in ☰, under Local.</small></div>';
 }
 
-// A guest link (#join=...): what it is, the name the host will see (a guest
-// can name itself here too), then JOIN (a click: the browser lets the game's
-// sound play after one).
+// A guest link (#join=...): what it is, the player's name (Andrés's words,
+// 2026-12-25; for this visit only, since it says nothing is saved), then
+// JOIN (a click: the browser lets the game's sound play after one).
 function piccoletto_join_card(s) {
-  let html = '<div class="card"><span class="kicker">You\'re invited to a game</span><h2>Join as a guest</h2>' +
-             '<small>No pairing and nothing saved: you watch, and play when the host gave this link a seat and a port is free.</small>' +
-             '<span class="hint">This browser\'s name (how piccolo shows it)</span>' + piccoletto_name_field('join-name', s.settings.name);
+  let html = '<div class="card"><span class="kicker">piccoletto</span><h2>You have been invited to a game</h2>' +
+             '<small>No pairing, no setup, and nothing is saved locally. You can watch, and play the game if there is a free slot.</small>' +
+             '<span class="hint">Enter your name (the other players will see this name)</span>' +
+             piccoletto_name_field('join-name', s.settings.user_name, s.settings.name);
   if (s.guest.full) {
     html += '<span class="bad">The session is full. A seat frees up when someone leaves.</span>';
   } else if (s.link.state === 'failed' && s.link.refusal !== '') {
@@ -556,7 +558,7 @@ function piccoletto_render_pane(s) {
   let rows = s.guest.on ? '' : piccoletto_pane_hosts(s);
   rows += '<li class="head">Local</li>' +
           piccoletto_setting('name-field', 'Name', piccoletto_name_field('name-field', s.settings.name)) +
-          piccoletto_setting('user-name-field', 'Username', piccoletto_name_field('user-name-field', s.settings.user_name)) +
+          piccoletto_setting('user-name-field', 'Username', piccoletto_name_field('user-name-field', s.settings.user_name, s.settings.name)) +
           piccoletto_setting('theme-field', 'Theme', piccoletto_theme_select('theme-field', s)) +
           piccoletto_setting('vibrate-field', 'Vibration', piccoletto_list_select('vibrate-field', ['Off', 'On'], s.settings.vibrate ? 1 : 0));
   if (s.screen === 'remote_play') {
@@ -962,11 +964,15 @@ function piccoletto_act(name) {
       }
       break;
     }
-    case 'join':
-      piccoletto_send_name('join-name');
+    case 'join': {
+      const name = document.getElementById('join-name');
+      if (name !== null) {
+        piccoletto_cmd(PICCOLETTO_CMD.set_user_name, 1, 0, name.value.trim());
+      }
       piccoletto_cmd(PICCOLETTO_CMD.open_link, 0, 0, piccoletto_shell.join_link);
       piccoletto_shell.join_link = '';
       break;
+    }
   }
 }
 
