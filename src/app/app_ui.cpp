@@ -24,6 +24,7 @@
 #include "guide_bar.h"
 #include "home_screen.h"
 #include "hud_view.h"
+#include "stats_hud.h"
 #include "input_hold.h"
 #include "hosts.h"
 #include "imgui.h"
@@ -248,7 +249,9 @@ bool headless_card_shown(App* app, uint64_t now_ms)
 
 // retroui's HUD card, as piccolo's: "[HEADLESS] ONLY YOU SEE THE GAME" /
 // "[START]o GO HEADLESS", the ring filling while START is held.
-static void draw_headless_card(App* app, uint64_t now_ms)
+// At the bottom right, as piccolo's cards; with the pad on the screen, which
+// has its buttons there, under the squares at the top right.
+static void draw_headless_card(App* app, bool pad_shown, uint64_t now_ms)
 {
     if (!headless_card_shown(app, now_ms))
     {
@@ -282,7 +285,12 @@ static void draw_headless_card(App* app, uint64_t now_ms)
     HudArea area;
     area.right = screen->Size.x / scale;
     area.top = 0.0f;
-    area.bottom = screen->Size.y / scale * 0.5f;   // the upper half: the pads stay clear
+    area.bottom = screen->Size.y / scale - HUD_VIEW_MARGIN;
+    if (pad_shown)
+    {
+        StatsHudRect squares = stats_hud_squares_rect(&app->ui);
+        area.bottom = squares.y + squares.height + HUD_VIEW_GAP + hud_view_card_height(&card);
+    }
     hud_view_draw(&stack, &area, app->ui.font, app->ui.scale, now_ms, true);
 }
 
@@ -672,7 +680,7 @@ void draw_screen(App* app)
     {
         WatchCard card = watch_card_state(app);
         taps.card_ok = card.shown && draw_watch_card(app, &card);
-        draw_headless_card(app, SDL_GetTicks());
+        draw_headless_card(app, show_touch, SDL_GetTicks());
     }
     // A guest link that doesn't check out (open_link), over any screen until OK.
     if (app->screens.bad_link && !taps.card_ok)
