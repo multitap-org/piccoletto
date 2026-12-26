@@ -159,6 +159,35 @@ void update_gamepad_ui(App* app, uint64_t now_ms)
     }
 }
 
+// --- REMOTE PLAY's touch controls -------------------------------------------
+
+// Once a frame: a gamepad plugged in or gone decides again.
+void touch_controls_follow(App* app)
+{
+    bool there = real_gamepad_connected(&app->input.gamepad);
+    if (there != app->input.gamepad_there)
+    {
+        app->input.touch_controls = TouchControls::automatic;
+    }
+    app->input.gamepad_there = there;
+}
+
+bool touch_controls_shown(const App* app)
+{
+    switch (app->input.touch_controls)
+    {
+        case TouchControls::shown:  return true;
+        case TouchControls::hidden: return false;
+        case TouchControls::automatic: break;
+    }
+    return !real_gamepad_connected(&app->input.gamepad);
+}
+
+void touch_controls_toggle(App* app)
+{
+    app->input.touch_controls = touch_controls_shown(app) ? TouchControls::hidden : TouchControls::shown;
+}
+
 // --- The pad to the host ----------------------------------------------------
 
 constexpr int32_t START_TAP_FRAMES = 6;   // about 100 ms: a tap the host can't miss

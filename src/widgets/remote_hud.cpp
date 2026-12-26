@@ -106,6 +106,7 @@ void remote_hud_fill(StatsHudCard* card, uint32_t statistics, const Localization
 {
     *card = StatsHudCard{};
     card->level = link_level(link);
+    card->button_lines = statistics == STATISTICS_TIMING ? STATS_HUD_BUTTON_LINES : statistics == STATISTICS_FPS ? 1u : 3u;
     if (statistics == STATISTICS_FPS)
     {
         if (link->state == LinkShown::ready && link->streaming)
@@ -187,6 +188,11 @@ void remote_hud_fill(StatsHudCard* card, uint32_t statistics, const Localization
     }
 }
 
+uint32_t remote_hud_next_level(uint32_t statistics)
+{
+    return statistics >= STATISTICS_TIMING ? STATISTICS_FPS : statistics + 1;
+}
+
 // --- The card's place ---------------------------------------------------------
 
 constexpr float DRAG_FROM = 3.0f;   // retro pixels a finger moves before the card follows (else a tap), as piccolo's
@@ -226,6 +232,37 @@ static void place_at_spot(const TouchUi* ui, const HudSpot* spot, const StatsHud
     }
 }
 
+static bool inside(const StatsHudRect* rect, float x, float y)
+{
+    return x >= rect->x && x < rect->x + rect->width && y >= rect->y && y < rect->y + rect->height;
+}
+
+// The level's button: a finger that goes down on it has it until it comes up;
+// up still on it, it's pressed.
+static void press_button(RemoteHud* hud, const TouchUi* ui, int32_t count, const PadFrame* frame, const PadLayout* pad)
+{
+    static const char* const BUTTON_OWNER = "hud level";   // TouchFinger::owner, compared by address
+    float scale = static_cast<float>(ui->scale);
+    hud->button_held = false;
+    hud->next_level = false;
+    for (int32_t i = 0; i < count; i++)
+    {
+        TouchFinger* finger = &ui->fingers->fingers[i];
+        float x = finger->x / scale;
+        float y = finger->y / scale;
+        bool on_it = inside(&hud->button, x, y);
+        if (on_it && finger->began && finger->owner == nullptr && (pad == nullptr || !pad_layout_part_at(frame, pad, x, y)))
+        {
+            finger->owner = BUTTON_OWNER;
+        }
+        if (finger->owner == BUTTON_OWNER && on_it)
+        {
+            hud->button_held = hud->button_held || !finger->lifted;
+            hud->next_level = hud->next_level || finger->lifted;
+        }
+    }
+}
+
 void remote_hud_drag(RemoteHud* hud, const TouchUi* ui, const PadFrame* frame, const PadLayout* pad)
 {
     static const char* const CARD_OWNER = "hud";   // TouchFinger::owner, compared by address
@@ -234,6 +271,7 @@ void remote_hud_drag(RemoteHud* hud, const TouchUi* ui, const PadFrame* frame, c
     hud->dropped = false;
     // (No fingers: the menu opened over it. No card: nothing to hold.)
     int32_t count = ui->fingers != nullptr && hud->statistics != STATISTICS_OFF ? ui->fingers->count : 0;
+    press_button(hud, ui, count, frame, pad);
     float scale = static_cast<float>(ui->scale);
     const TouchFinger* holder = nullptr;
     for (int32_t i = 0; i < count && holder == nullptr; i++)
@@ -241,7 +279,7 @@ void remote_hud_drag(RemoteHud* hud, const TouchUi* ui, const PadFrame* frame, c
         TouchFinger* finger = &ui->fingers->fingers[i];
         float x = finger->x / scale;
         float y = finger->y / scale;
-        bool on_it = x >= card->x && x < card->x + card->width && y >= card->y && y < card->y + card->height;
+        bool on_it = inside(card, x, y);
         if (on_it && finger->began && finger->owner == nullptr && (pad == nullptr || !pad_layout_part_at(frame, pad, x, y)))
         {
             finger->owner = CARD_OWNER;
@@ -277,6 +315,7 @@ void remote_hud_drag(RemoteHud* hud, const TouchUi* ui, const PadFrame* frame, c
 void remote_hud_draw_card(RemoteHud* hud, const TouchUi* ui, float x, float y, float width, float height)
 {
     hud->place = StatsHudRect{};
+    hud->button = StatsHudRect{};
     if (hud->statistics == STATISTICS_OFF)
     {
         return;
@@ -286,33 +325,50 @@ void remote_hud_draw_card(RemoteHud* hud, const TouchUi* ui, float x, float y, f
     picture.y = y;
     picture.width = width;
     picture.height = height;
-    StatsHudRect squares = stats_hud_squares_rect(ui);
+    hud->card.button_held = hud->button_held;
     StatsHudRect card;
     stats_hud_card_size(ui, &hud->card, &card.width, &card.height);
     if (hud->drag.moving || hud->dropped)
     {
-        place_at_spot(ui, &hud->drag.spot, &squares, &card);
+        place_at_spot(ui, &hud->drag.spot, &hud->squares, &card);
     }
     else if (hud->custom)
     {
-        place_at_spot(ui, &hud->spot, &squares, &card);
+        place_at_spot(ui, &hud->spot, &hud->squares, &card);
     }
     else
     {
-        stats_hud_place(hud->corner, &picture, &squares, card.width, card.height, &card.x, &card.y);
+        stats_hud_place(hud->corner, &picture, &hud->squares, card.width, card.height, &card.x, &card.y);
     }
     hud->place = card;
+    hud->button = stats_hud_card_button(ui, &hud->card, card.x, card.y);
     stats_hud_card_draw(ui, &hud->card, card.x, card.y);
 }
 
-NavRequest remote_hud_draw_squares(const RemoteHud* hud, const TouchUi* ui)
+StatsHudRect remote_hud_squares(const RemoteHud* hud, const TouchUi* ui, float y)
+{
+    return stats_hud_squares_rect(ui, hud->pad_square ? 3u : 2u, y);
+}
+
+NavRequest remote_hud_draw_squares(const RemoteHud* hud, const TouchUi* ui, bool touch_shown)
 {
     NavRequest action = NavRequest::none;
-    if (stats_hud_square(ui, "##hud_square", &hud->card.level, hud->statistics != STATISTICS_OFF))
+    uint32_t index = 0;
+    if (hud->pad_square)
+    {
+        StatsHudRect pad = stats_hud_square_of(&hud->squares, index++);
+        if (stats_hud_pad_square(ui, "##hud_pad", &pad, touch_shown))
+        {
+            action = NavRequest::touch_controls;
+        }
+    }
+    StatsHudRect signal = stats_hud_square_of(&hud->squares, index++);
+    if (stats_hud_square(ui, "##hud_square", &signal, &hud->card.level, hud->statistics != STATISTICS_OFF))
     {
         action = NavRequest::hud;
     }
-    if (stats_hud_menu_square(ui, "##hud_menu"))
+    StatsHudRect menu = stats_hud_square_of(&hud->squares, index);
+    if (stats_hud_menu_square(ui, "##hud_menu", &menu))
     {
         action = NavRequest::menu;
     }

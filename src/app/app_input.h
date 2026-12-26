@@ -15,6 +15,14 @@
 
 struct App;
 
+// Whether REMOTE PLAY shows the touch controls.
+enum class TouchControls
+{
+    automatic,   // while no real gamepad is connected
+    shown,
+    hidden,
+};
+
 struct AppInput
 {
     InputHold      start_hold = {};   // the pads: holding START opens the quick menu
@@ -28,13 +36,19 @@ struct AppInput
     int32_t        start_frames = 0;     // frames START is still held for that tap
     Haptics        haptics    = {};   // VIBRATE ON PRESS
     RealGamepad    gamepad    = {};   // gamepads connected to the phone
-    bool           touch_with_gamepad = false;   // REMOTE PLAY: touch controls shown although a gamepad is connected
+    TouchControls  touch_controls = TouchControls::automatic;   // REMOTE PLAY's: shown, hidden or by the gamepad
+    bool           gamepad_there = false;   // a gamepad was connected last frame (touch_controls_follow)
     uint64_t       read_ns = 0;       // when this frame's events were read (SDL_GetTicksNS())
     uint32_t       web_pad_last = 0;  // the HTML pad's bits last frame (its QUICK button opens the menu once)
 };
 
 // Events
 void handle_events(App* app);
+
+// REMOTE PLAY's touch controls
+void touch_controls_follow(App* app);
+bool touch_controls_shown(const App* app);
+void touch_controls_toggle(App* app);
 
 // The real gamepad outside play
 void update_gamepad_ui(App* app, uint64_t now_ms);

@@ -76,7 +76,9 @@ NavRequest remote_play_screen_draw(const TouchUi* ui, const Localization* string
     float height = touch_ui_height(ui);
     // Landscape over the picture; upright under it if it fits, else over a
     // tall picture (the DS): retroui decides, the same as piccolo's on-screen pad.
-    PadPlacement placement = pad_layouts_place(layouts, width, height, stream->aspect, 0.0f);
+    // Upright the squares have a row of their own between the two.
+    float row = height > width ? STATS_HUD_SQUARE + 2.0f * STATS_HUD_SQUARE_MARGIN : 0.0f;
+    PadPlacement placement = pad_layouts_place(layouts, width, height, stream->aspect, row);
     PadLayout* layout = pad_layouts_get(layouts, placement.id);
     bool pad_shown = show_touch || editor->active;
     float px = 0.0f;
@@ -96,6 +98,7 @@ NavRequest remote_play_screen_draw(const TouchUi* ui, const Localization* string
         // The picture as big as it gets, the pad over it.
         fit_picture(stream->aspect, 0.0f, 0.0f, width, height, &px, &py, &pw, &ph);
     }
+    hud->squares = remote_hud_squares(hud, ui, (placement.below ? ph : 0.0f) + STATS_HUD_SQUARE_MARGIN);
     // Picture < HUD card < pad.
     draw_picture(ui, strings, stream, px, py, pw, ph);
     NavRequest squares = NavRequest::none;
@@ -103,7 +106,7 @@ NavRequest remote_play_screen_draw(const TouchUi* ui, const Localization* string
     {
         remote_hud_drag(hud, ui, &placement.frame, show_touch ? layout : nullptr);
         remote_hud_draw_card(hud, ui, px, py, pw, ph);
-        squares = remote_hud_draw_squares(hud, ui);
+        squares = remote_hud_draw_squares(hud, ui, show_touch);
     }
     NavRequest pad = draw_pad(ui, &placement.frame, layout, editor, show_touch);
     return pad != NavRequest::none ? pad : squares;

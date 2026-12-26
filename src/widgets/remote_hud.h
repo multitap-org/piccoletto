@@ -2,17 +2,19 @@
 
 // REMOTE PLAY's HUD (Andrés, 2026-12-18; the mockup: piccolo-agents
 // docs/mockups/piccoletto-hud): retroui's stats_hud fed with this app's
-// connection. Two see-through squares at the screen's top right: the HUD
-// square (signal bars, also the basic indicator: white, then amber, then red
-// with fewer bars) shows and hides the card, the ☰ square opens the quick
-// menu. The card says who this phone is (its port's LED), the ping with its
+// connection. See-through squares at the screen's top right, or in a row under
+// the picture on a screen held upright (Andrés, 2026-12-25): the gamepad shows
+// and hides the touch controls; the HUD square (signal bars, also the basic
+// indicator: white, then amber, then red with fewer bars) shows and hides the
+// card; the ☰ square opens the quick menu. The card says who this phone is (its port's LED), the ping with its
 // bars and loss, the frame rate and bitrate, and the losses while there are
 // any. No host name: the quick menu's header has it.
 //
 // How much it says is SETTINGS' STATISTICS: FPS alone, DETAILED all of that,
 // and what draws, TIMING the whole latency with its graph, both sides' last
 // second too and which one is slow (stream_latency.h, stream_stats.h).
-// The HUD square turns it off and back to its last level. It stays in the
+// The card's small button goes to the next level, as piccolo's (Andrés,
+// 2026-12-25); the HUD square only turns it off and back to its last one. It stays in the
 // corner of the picture POSITION says, or where a finger (the mouse) dragged it
 // on the screen: CUSTOM, as piccolo's STATISTICS (Andrés, 2026-12-25). Between
 // the picture and the pad: the pad's buttons stay on top and work.
@@ -56,6 +58,11 @@ struct RemoteHud
     StatsHudRect   place;            // where the card was drawn last (retro pixels; empty: it wasn't)
     HudDrag        drag;
     bool           dropped = false;  // let go this frame at drag.spot: the app keeps it (CUSTOM)
+    StatsHudRect   button;           // where the level's button was drawn last
+    bool           button_held = false;
+    bool           next_level = false;   // it was pressed this frame: the app changes STATISTICS
+    bool           pad_square = true;    // there are touch controls to show or hide (not when only watching)
+    StatsHudRect   squares;              // where the row of squares is this frame
 };
 
 // Who this phone is on the host, for the card's first line.
@@ -73,13 +80,20 @@ enum class HudRole
 void remote_hud_fill(StatsHudCard* card, uint32_t statistics, const Localization* strings, const PadLink* link, int32_t port,
                      HudRole role, const char* console, double game_fps, const char* renderer);
 
+// The level after `statistics`, never OFF (it would take the button away).
+uint32_t remote_hud_next_level(uint32_t statistics);
+
 // The finger on the card (ui->fingers), before the pad sees the fingers: one
-// that goes down on it, off the pad's parts, has it until it comes up. `pad`:
+// that goes down on it, off the pad's parts, has it (or its button) until it comes up. `pad`:
 // the pad shown over the picture, in `frame`; nullptr: none.
 void remote_hud_drag(RemoteHud* hud, const TouchUi* ui, const PadFrame* frame, const PadLayout* pad);
 
 // The card over the picture (x, y, width, height, retro pixels). Nothing at OFF.
 void remote_hud_draw_card(RemoteHud* hud, const TouchUi* ui, float x, float y, float width, float height);
 
-// The two squares: NavRequest::hud (show / hide the card), NavRequest::menu (the quick menu) or none.
-NavRequest remote_hud_draw_squares(const RemoteHud* hud, const TouchUi* ui);
+// The row the squares take, its top at `y`.
+StatsHudRect remote_hud_squares(const RemoteHud* hud, const TouchUi* ui, float y);
+// The squares, at hud->squares: NavRequest::touch_controls (`touch_shown`:
+// they show now), NavRequest::hud (show / hide the card), NavRequest::menu
+// (the quick menu) or none.
+NavRequest remote_hud_draw_squares(const RemoteHud* hud, const TouchUi* ui, bool touch_shown);

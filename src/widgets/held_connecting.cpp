@@ -105,7 +105,7 @@ static void draw_noise(const VhsParams* params, const TouchUi* ui, float width, 
 }
 
 void held_connecting_draw(const HeldConnecting* held, const TouchUi* ui, const Localization* strings, const StreamView* picture,
-                          bool squares)
+                          const StatsHudRect* squares)
 {
     if (!held_connecting_shown(held))
     {
@@ -129,11 +129,10 @@ void held_connecting_draw(const HeldConnecting* held, const TouchUi* ui, const L
     {
         return;
     }
-    if (picture != nullptr && squares)
+    if (picture != nullptr && squares != nullptr)
     {
-        StatsHudRect taken = stats_hud_squares_rect(ui);
-        float under = taken.y + taken.height;
-        if (place.x + place.width > taken.x && place.y < under)
+        float under = squares->y + squares->height;
+        if (place.x + place.width > squares->x && place.y + place.height > squares->y && place.y < under)
         {
             place.height -= under - place.y;
             place.y = under;

@@ -250,7 +250,7 @@ bool headless_card_shown(App* app, uint64_t now_ms)
 // retroui's HUD card, as piccolo's: "[HEADLESS] ONLY YOU SEE THE GAME" /
 // "[START]o GO HEADLESS", the ring filling while START is held.
 // At the bottom right, as piccolo's cards; with the pad on the screen, which
-// has its buttons there, under the squares at the top right.
+// has its buttons there, under the squares, or over the picture they are under.
 static void draw_headless_card(App* app, bool pad_shown, uint64_t now_ms)
 {
     if (!headless_card_shown(app, now_ms))
@@ -288,8 +288,10 @@ static void draw_headless_card(App* app, bool pad_shown, uint64_t now_ms)
     area.bottom = screen->Size.y / scale - HUD_VIEW_MARGIN;
     if (pad_shown)
     {
-        StatsHudRect squares = stats_hud_squares_rect(&app->ui);
-        area.bottom = squares.y + squares.height + HUD_VIEW_GAP + hud_view_card_height(&card);
+        const StatsHudRect* squares = &app->screens.hud.squares;
+        bool under = squares->y > STATS_HUD_SQUARE_MARGIN;   // their row is under the picture: the card at the picture's bottom
+        area.bottom = under ? squares->y - STATS_HUD_SQUARE_MARGIN - HUD_VIEW_GAP
+                            : squares->y + squares->height + HUD_VIEW_GAP + hud_view_card_height(&card);
     }
     hud_view_draw(&stack, &area, app->ui.font, app->ui.scale, now_ms, true);
 }
@@ -400,7 +402,7 @@ static void draw_web_screen(App* app)
         remote_play_screen_draw_picture(&app->ui, &app->stream.shape);
         if (app->stream.view.drawn)
         {
-            held_connecting_draw(&app->stream.held, &app->ui, &app->strings, &app->stream.view, false);
+            held_connecting_draw(&app->stream.held, &app->ui, &app->strings, &app->stream.view, nullptr);
         }
     }
     touch_ui_end_screen();
@@ -462,6 +464,7 @@ static NavRequest draw_remote_play(App* app, const PadLink* link, bool show_touc
     {
         role = HudRole::guest;
     }
+    hud->pad_square = !watch_only(app);
     PadLink shown = *link;
     if (app->testing_hud != HudPreview::none)
     {
@@ -496,6 +499,11 @@ static NavRequest draw_remote_play(App* app, const PadLink* link, bool show_touc
                     app_renderer_name(app));
     NavRequest action = remote_play_screen_draw(&app->ui, &app->strings, show_touch, &app->stream.shape,
                                                 &app->screens.touch_pad.layouts, &app->screens.touch_pad.editor, hud);
+    if (hud->next_level && app->testing_hud == HudPreview::none && !app->testing_stats)
+    {
+        piccoletto_settings_set_statistics(&app->settings, remote_hud_next_level(app->settings.statistics));
+        save_settings(app);
+    }
     if (hud->dropped)
     {
         piccoletto_settings_set_statistics_spot(&app->settings, upright, hud->drag.spot.x, hud->drag.spot.y);
@@ -595,9 +603,10 @@ void draw_screen(App* app)
     // any other frame sends nothing held.
     app->input.touch_pad = RetroPad{};
     app->ui.pad = &app->input.touch_pad;
-    // REMOTE PLAY: the touch controls hide while a real gamepad is connected (unless shown from the sheet).
-    bool gamepad_connected = real_gamepad_connected(&app->input.gamepad);
-    bool show_touch = !gamepad_connected || app->input.touch_with_gamepad || app->screens.touch_pad.editor.active;
+    // REMOTE PLAY: the touch controls hide while a real gamepad is connected,
+    // until the gamepad's square or the quick menu says otherwise.
+    touch_controls_follow(app);
+    bool show_touch = touch_controls_shown(app) || app->screens.touch_pad.editor.active;
     if (watch_only(app))
     {
         show_touch = false;   // only watching (a guest, or no GAMEPAD from this host): no pad there
@@ -672,7 +681,8 @@ void draw_screen(App* app)
         // CONNECTING, RECONNECTING: on REMOTE PLAY's picture the effect plays
         // there (only its words here); over GAMEPAD's pad, RECONNECTING whole.
         bool picture = app->screen == Screen::remote_play && app->stream.view.drawn;
-        held_connecting_draw(&app->stream.held, &app->ui, &app->strings, picture ? &app->stream.view : nullptr, true);
+        held_connecting_draw(&app->stream.held, &app->ui, &app->strings, picture ? &app->stream.view : nullptr,
+                             &app->screens.hud.squares);
         draw_pause_banner(app);
     }
     draw_trust_strip(app);
@@ -780,7 +790,7 @@ void draw_screen(App* app)
         input.online = app->hosts.link.status == LinkStatus::ready;
         input.other_mode = screen_offered(app, app->screen == Screen::remote_play ? Screen::gamepad : Screen::remote_play);
         input.devices = selected_full_access(app);
-        input.touch_toggle = app->screen == Screen::remote_play && gamepad_connected && !watch_only(app);
+        input.touch_toggle = app->screen == Screen::remote_play && !watch_only(app);
         input.touch_shown = show_touch;
         input.stats = app->screen == Screen::remote_play;
         input.stats_shown = app->settings.statistics != STATISTICS_OFF;

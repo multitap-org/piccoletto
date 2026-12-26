@@ -24,6 +24,7 @@
 
 #include <cstdint>
 
+#include "stats_hud.h"
 #include "vhs_effect.h"
 #include "vhs_osd.h"
 
@@ -61,7 +62,7 @@ bool held_connecting_shown(const HeldConnecting* held);
 
 // After the mode's screen was drawn. `picture`: the effect already plays on
 // it, only the words are drawn, over it; nullptr (GAMEPAD): the noise too,
-// over the whole screen. `squares`: REMOTE PLAY's two at the top right are
-// there, the words go under them.
+// over the whole screen. `squares`: where REMOTE PLAY's are, the words go
+// under them (nullptr: none).
 void held_connecting_draw(const HeldConnecting* held, const TouchUi* ui, const Localization* strings, const StreamView* picture,
-                          bool squares);
+                          const StatsHudRect* squares);

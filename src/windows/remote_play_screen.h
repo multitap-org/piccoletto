@@ -36,7 +36,7 @@ struct RemoteStream
 
 // `show_touch` false: the touch controls aren't drawn (a real gamepad is
 // connected); EDIT LAYOUT still shows them. `hud`: the squares at the top
-// right and the HUD card (remote_hud.h; hidden while editing), which a finger
+// right (upright, under the picture) and the HUD card (remote_hud.h; hidden while editing), which a finger
 // can move (hud->dropped: the app keeps its place).
 NavRequest remote_play_screen_draw(const TouchUi* ui, const Localization* strings, bool show_touch, const RemoteStream* stream,
                                   PadLayouts* layouts, PadEditor* editor, RemoteHud* hud);

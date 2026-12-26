@@ -320,7 +320,7 @@ void handle_action(App* app, NavRequest action)
             hosts_go_headless(&app->hosts, false);
             break;
         case NavRequest::touch_controls:
-            app->input.touch_with_gamepad = !app->input.touch_with_gamepad;
+            touch_controls_toggle(app);
             close_menu(app);
             break;
         case NavRequest::hud:
