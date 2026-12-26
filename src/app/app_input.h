@@ -18,7 +18,7 @@ struct App;
 struct AppInput
 {
     InputHold      start_hold = {};   // the pads: holding START opens the quick menu
-    InputHold      headless_hold = {};   // GO HEADLESS's card: START held on any of the pads (send_pad)
+    InputTapHold   headless_hold = {};   // GO HEADLESS's card: START held on any of the pads (send_pad)
     InputHold      back_hold = {};              // the pads: holding BACK goes to HOME
     TouchFingers   fingers    = {};   // every finger, for the pads
     TouchFocus     focus      = {};   // the gamepad's focus this frame (SETTINGS scrolls to it)

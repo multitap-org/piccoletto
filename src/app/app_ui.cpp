@@ -263,7 +263,7 @@ static void draw_headless_card(App* app, uint64_t now_ms)
     std::snprintf(card.key, sizeof(card.key), "%s", enter ? "ENTER" : "START");
     std::snprintf(card.after, sizeof(card.after), "%s", piccoletto_text(strings, Str::quick_go_headless));
     card.hold = true;
-    const InputHold* hold = &app->input.headless_hold;
+    const InputHold* hold = &app->input.headless_hold.hold;
     if (hold->since_ms != 0 && !hold->fired && now_ms > hold->since_ms)
     {
         float held = static_cast<float>(now_ms - hold->since_ms) / static_cast<float>(INPUT_LONG_PRESS_MS);

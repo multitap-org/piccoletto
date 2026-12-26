@@ -161,7 +161,7 @@ void update_gamepad_ui(App* app, uint64_t now_ms)
 
 // --- The pad to the host ----------------------------------------------------
 
-constexpr int32_t JOIN_START_FRAMES = 6;   // about 100 ms: a tap the host can't miss
+constexpr int32_t START_TAP_FRAMES = 6;   // about 100 ms: a tap the host can't miss
 
 // This phone's pad to the connected host, once a frame: the touch pad's
 // parts held and the real gamepads, on GAMEPAD / REMOTE PLAY while they're
@@ -189,16 +189,30 @@ void send_pad(App* app, double now)
         }
     }
     // GO HEADLESS's card: START held on whatever plays, the touch pad and the
-    // keyboard too (only a gamepad's counted: Andrés, 2026-12-25).
+    // keyboard too (only a gamepad's counted: Andrés, 2026-12-25). That START
+    // is the card's, not the game's, which paused with it (Andrés,
+    // 2026-12-25): it isn't sent until it's let go, and a short one reaches
+    // the game then, as a tap.
     uint64_t now_ms = SDL_GetTicks();
+    constexpr uint32_t START = 1u << static_cast<uint32_t>(RetroPadButton::start);
+    bool start = (pad.buttons & START) != 0;
     bool card = headless_card_shown(app, now_ms);
-    bool start = (pad.buttons & (1u << static_cast<uint32_t>(RetroPadButton::start))) != 0;
-    if (input_hold_update(&app->input.headless_hold, card && start, now_ms, INPUT_LONG_PRESS_MS))
+    bool card_start = start && (card || app->input.headless_hold.down);   // (until it's let go, the card gone or not)
+    InputTapHoldEvent pressed = input_tap_hold_update(&app->input.headless_hold, card_start, now_ms, INPUT_LONG_PRESS_MS);
+    if (card_start)
+    {
+        pad.buttons = static_cast<uint16_t>(pad.buttons & ~START);
+    }
+    if (pressed == InputTapHoldEvent::hold)
     {
         SDL_Log("START held: GO HEADLESS (its card)");
         hosts_go_headless(&app->hosts, true);
         app->screens.headless_card_since = 0;
         app->testing_headless_card = false;
+    }
+    else if (pressed == InputTapHoldEvent::tap && playing)
+    {
+        app->input.start_frames = START_TAP_FRAMES;
     }
     // The page pad's quick menu button: opens the menu on the press.
     uint32_t quick = app->web.pad_bits & WEB_PAD_QUICK_BIT;
@@ -223,7 +237,7 @@ void send_pad(App* app, double now)
     else if (playing && hosts_pad_join_due(hosts, now) && !app->input.join_sent)
     {
         app->input.join_sent = true;
-        app->input.start_frames = JOIN_START_FRAMES;
+        app->input.start_frames = START_TAP_FRAMES;
         SDL_Log("Network: tapping START to join a port");
     }
     if (app->input.start_frames > 0)
