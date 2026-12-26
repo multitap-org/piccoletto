@@ -11,6 +11,7 @@
 
 #include <cstdint>
 
+#include "hud_squares.h"
 #include "localization.h"
 #include "pad_editor.h"
 #include "pad_layouts.h"
