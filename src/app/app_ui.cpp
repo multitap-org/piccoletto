@@ -459,7 +459,12 @@ static NavRequest draw_remote_play(App* app, const PadLink* link, bool show_touc
     // The console we stream when it's a link cable's (PORT 1 · GBA 2).
     const NetStreamConsole* console = &app->hosts.stream.console;
     const char* console_name = app->hosts.stream.console_known ? console->short_name.c_str() : nullptr;
-    hud->corner = static_cast<StatsHudCorner>(app->settings.statistics_position);
+    bool upright = touch_ui_height(&app->ui) > touch_ui_width(&app->ui);
+    uint32_t position = app->settings.statistics_position;
+    hud->custom = position == STATISTICS_POSITION_CUSTOM;
+    hud->corner = hud->custom ? StatsHudCorner::top_left : static_cast<StatsHudCorner>(position);
+    hud->spot.x = static_cast<float>(app->settings.statistics_x[upright ? 1 : 0]) / 1000.0f;
+    hud->spot.y = static_cast<float>(app->settings.statistics_y[upright ? 1 : 0]) / 1000.0f;
     // The previews show their level; the VHS look's words have the corners to themselves.
     hud->statistics = app->settings.statistics;
     if (app->testing_hud != HudPreview::none)
@@ -477,8 +482,14 @@ static NavRequest draw_remote_play(App* app, const PadLink* link, bool show_touc
     double game_fps = app->stream.view.has_picture ? app->stream.view.info.fps : 0.0;
     remote_hud_fill(&hud->card, hud->statistics, &app->strings, &shown, port, role, console_name, game_fps,
                     app_renderer_name(app));
-    return remote_play_screen_draw(&app->ui, &app->strings, show_touch, &app->stream.shape, &app->screens.touch_pad.layouts,
-                                   &app->screens.touch_pad.editor, hud);
+    NavRequest action = remote_play_screen_draw(&app->ui, &app->strings, show_touch, &app->stream.shape,
+                                                &app->screens.touch_pad.layouts, &app->screens.touch_pad.editor, hud);
+    if (hud->dropped)
+    {
+        piccoletto_settings_set_statistics_spot(&app->settings, upright, hud->drag.spot.x, hud->drag.spot.y);
+        save_settings(app);
+    }
+    return action;
 }
 
 // What one frame's screens asked for: collected while drawing, done after it

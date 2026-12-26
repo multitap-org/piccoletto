@@ -119,6 +119,7 @@ position_top_left = TOP LEFT
 position_top_right = TOP RIGHT
 position_bottom_left = BOTTOM LEFT
 position_bottom_right = BOTTOM RIGHT
+position_custom = CUSTOM
 hud_fps = %u FPS
 # REMOTE PLAY's picture: piccolo's SCALING, MAX OFFSCREEN, FILTER and COLOR PROFILE, in piccolo's words
 settings_scaling = REMOTE PLAY SCALING

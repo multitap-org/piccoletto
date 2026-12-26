@@ -13,23 +13,49 @@
 // and what draws, TIMING the whole latency with its graph, both sides' last
 // second too and which one is slow (stream_latency.h, stream_stats.h).
 // The HUD square turns it off and back to its last level. It stays in the
-// corner POSITION says, between the picture and the pad: the pad's buttons
-// stay on top and work.
+// corner of the picture POSITION says, or where a finger (the mouse) dragged it
+// on the screen: CUSTOM, as piccolo's STATISTICS (Andrés, 2026-12-25). Between
+// the picture and the pad: the pad's buttons stay on top and work.
 // MENU > DEBUG > REMOTE PLAY: HUD ... shows it with example numbers.
 
 #include <cstdint>
 
 #include "localization.h"
+#include "pad_layout.h"
 #include "pad_link.h"
 #include "screens.h"
 #include "stats_hud.h"
 #include "touch_ui.h"
 
+// The card's place on the screen: shares (0..1) of the room its top left can
+// move in, so it stays put when the card or the window changes size.
+struct HudSpot
+{
+    float x = 0.0f;
+    float y = 0.0f;
+};
+
+// The finger that moves the card.
+struct HudDrag
+{
+    bool    moving = false;   // past a tap: the card follows
+    float   grab_x = 0.0f;    // where on the card it took it (retro pixels)
+    float   grab_y = 0.0f;
+    float   start_x = 0.0f;   // where it went down
+    float   start_y = 0.0f;
+    HudSpot spot;             // the card's place meanwhile
+};
+
 struct RemoteHud
 {
     uint32_t       statistics = 0;   // this frame's level (STATISTICS_*; OFF: no card)
     StatsHudCorner corner = StatsHudCorner::top_left;
+    bool           custom = false;   // at `spot` instead of `corner`
+    HudSpot        spot;
     StatsHudCard   card;             // what it says this frame (remote_hud_fill)
+    StatsHudRect   place;            // where the card was drawn last (retro pixels; empty: it wasn't)
+    HudDrag        drag;
+    bool           dropped = false;  // let go this frame at drag.spot: the app keeps it (CUSTOM)
 };
 
 // Who this phone is on the host, for the card's first line.
@@ -47,8 +73,13 @@ enum class HudRole
 void remote_hud_fill(StatsHudCard* card, uint32_t statistics, const Localization* strings, const PadLink* link, int32_t port,
                      HudRole role, const char* console, double game_fps, const char* renderer);
 
+// The finger on the card (ui->fingers), before the pad sees the fingers: one
+// that goes down on it, off the pad's parts, has it until it comes up. `pad`:
+// the pad shown over the picture, in `frame`; nullptr: none.
+void remote_hud_drag(RemoteHud* hud, const TouchUi* ui, const PadFrame* frame, const PadLayout* pad);
+
 // The card over the picture (x, y, width, height, retro pixels). Nothing at OFF.
-void remote_hud_draw_card(const RemoteHud* hud, const TouchUi* ui, float x, float y, float width, float height);
+void remote_hud_draw_card(RemoteHud* hud, const TouchUi* ui, float x, float y, float width, float height);
 
 // The two squares: NavRequest::hud (show / hide the card), NavRequest::menu (the quick menu) or none.
 NavRequest remote_hud_draw_squares(const RemoteHud* hud, const TouchUi* ui);

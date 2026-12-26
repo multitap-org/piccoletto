@@ -76,7 +76,8 @@ static_assert(sizeof(COLOR_PROFILE_NAMES) / sizeof(COLOR_PROFILE_NAMES[0]) == PI
 static const Str STATISTICS_NAMES[STATISTICS_COUNT] = {Str::value_off, Str::statistics_fps, Str::statistics_detailed,
                                                        Str::statistics_timing};
 static const Str STATISTICS_POSITION_NAMES[STATISTICS_POSITION_COUNT] = {Str::position_top_left, Str::position_top_right,
-                                                                         Str::position_bottom_left, Str::position_bottom_right};
+                                                                         Str::position_bottom_left, Str::position_bottom_right,
+                                                                         Str::position_custom};
 
 const char* piccoletto_statistics_label(const Localization* strings, uint32_t index)
 {

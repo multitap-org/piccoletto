@@ -39,7 +39,8 @@ constexpr uint32_t STATISTICS_FPS = 1;
 constexpr uint32_t STATISTICS_DETAILED = 2;   // who this phone is, the ping, the loss, the bitrate
 constexpr uint32_t STATISTICS_TIMING = 3;     // and both sides' last second (stream_stats.h)
 constexpr uint32_t STATISTICS_COUNT = 4;
-constexpr uint32_t STATISTICS_POSITION_COUNT = 4;
+constexpr uint32_t STATISTICS_POSITION_CUSTOM = 4;   // where it was dragged (after the four corners)
+constexpr uint32_t STATISTICS_POSITION_COUNT = 5;
 
 struct PiccolettoSettings
 {
@@ -66,10 +67,14 @@ struct PiccolettoSettings
     bool          pad_look_set    = false;
     StreamPacing  pacing          = StreamPacing::balanced;   // REMOTE PLAY's latency against smoothness
     // REMOTE PLAY's HUD card (remote_hud.h), piccolo's STATISTICS and its
-    // POSITION: STATISTICS_* below, and the corner (retroui's StatsHudCorner).
+    // POSITION: STATISTICS_* above, and the corner (retroui's StatsHudCorner) or
+    // CUSTOM. CUSTOM's place, for a wide screen [0] and an upright one [1]:
+    // thousandths of the room the card can move in, from the left and the top.
     uint32_t      statistics          = 0;
     uint32_t      statistics_shown    = 2;   // the level the HUD square brings back (not OFF)
     uint32_t      statistics_position = 0;
+    int32_t       statistics_x[2]     = {};
+    int32_t       statistics_y[2]     = {};
     char          beacon[BEACON_NAME_SIZE] = "";               // BEACON SERVER: "" = the default (piccolo's net_beacon)
     // REMOTE PLAY's picture: piccolo's SCALING, INTEGER (AUTO): MAX OFFSCREEN,
     // FILTER and COLOR PROFILE (indices into frontends-common's
@@ -92,6 +97,9 @@ struct PiccolettoSettings
 void piccoletto_settings_set_statistics(PiccolettoSettings* settings, uint32_t statistics);
 // OFF, or the last level again.
 void piccoletto_settings_toggle_statistics(PiccolettoSettings* settings);
+// The HUD card was dragged to (x, y), shares (0..1) of the room it can move in:
+// CUSTOM. From a corner, the other way up stays in that corner (as piccolo's).
+void piccoletto_settings_set_statistics_spot(PiccolettoSettings* settings, bool upright, float x, float y);
 
 // What a screen changed while it was drawn: `next` is the settings with it
 // (the app starts it as a copy and sets it after the frame).

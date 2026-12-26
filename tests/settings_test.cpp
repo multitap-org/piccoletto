@@ -150,6 +150,21 @@ int main()
         check(read.statistics == STATISTICS_OFF && read.statistics_position == 3, "statistics: read back");
         piccoletto_settings_toggle_statistics(&read);
         check(read.statistics == STATISTICS_TIMING, "statistics: the last level again, after a restart too");
+        // Dragged from BOTTOM RIGHT on a wide screen: CUSTOM there, the corner still when upright.
+        piccoletto_settings_set_statistics_spot(&read, false, 0.25f, 0.5f);
+        check(read.statistics_position == STATISTICS_POSITION_CUSTOM && read.statistics_x[0] == 250 && read.statistics_y[0] == 500,
+              "statistics: dragged, CUSTOM");
+        check(read.statistics_x[1] == 1000 && read.statistics_y[1] == 1000, "statistics: the other way up keeps the corner");
+        piccoletto_settings_set_statistics_spot(&read, true, 2.0f, -1.0f);
+        check(read.statistics_x[0] == 250 && read.statistics_x[1] == 1000 && read.statistics_y[1] == 0,
+              "statistics: each way up its own place, inside the screen");
+        SettingsFile dragged_file;
+        piccoletto_settings_save(&read, &dragged_file);
+        PiccolettoSettings dragged;
+        piccoletto_settings_load(&dragged, &dragged_file);
+        check(dragged.statistics_position == STATISTICS_POSITION_CUSTOM && dragged.statistics_x[0] == 250 && dragged.statistics_y[0] == 500 &&
+                  dragged.statistics_x[1] == 1000 && dragged.statistics_y[1] == 0,
+              "statistics: CUSTOM read back");
         SettingsFile old;
         settings_file_set(&old, "", "remote_play_stats", "true");
         PiccolettoSettings upgraded;

@@ -23,7 +23,11 @@ static_assert(sizeof(LANGUAGE_KEYS) / sizeof(LANGUAGE_KEYS[0]) == static_cast<si
 static const char* const PACING_KEYS[] = {"latency", "balanced", "smooth"};
 // (piccolo's keys.)
 static const char* const STATISTICS_KEYS[STATISTICS_COUNT] = {"off", "fps", "detailed", "timing"};
-static const char* const STATISTICS_POSITION_KEYS[STATISTICS_POSITION_COUNT] = {"top_left", "top_right", "bottom_left", "bottom_right"};
+static const char* const STATISTICS_POSITION_KEYS[STATISTICS_POSITION_COUNT] = {"top_left", "top_right", "bottom_left", "bottom_right",
+                                                                               "custom"};
+static const char* const STATISTICS_X_KEYS[2] = {"remote_play_statistics_wide_x", "remote_play_statistics_upright_x"};
+static const char* const STATISTICS_Y_KEYS[2] = {"remote_play_statistics_wide_y", "remote_play_statistics_upright_y"};
+constexpr int32_t STATISTICS_SPOT_MOST = 1000;   // a place is in thousandths
 
 const char* app_language_key(AppLanguage language)
 {
@@ -165,6 +169,18 @@ static const char* shader_key(bool gl)
     return gl ? "remote_play_shader_gl" : "remote_play_shader";
 }
 
+static int32_t clamp_spot(long value)
+{
+    value = value < 0 ? 0 : value;
+    return value > STATISTICS_SPOT_MOST ? STATISTICS_SPOT_MOST : static_cast<int32_t>(value);
+}
+
+// CUSTOM's place in the file (none, or not a number: 0).
+static int32_t read_spot(const char* text)
+{
+    return clamp_spot(text != nullptr ? std::strtol(text, nullptr, 10) : 0);
+}
+
 void piccoletto_settings_load(PiccolettoSettings* settings, const SettingsFile* file)
 {
     bool gl = settings->shader_gl;
@@ -249,6 +265,11 @@ void piccoletto_settings_load(PiccolettoSettings* settings, const SettingsFile* 
     settings->statistics_position = static_cast<uint32_t>(
         find_key(settings_file_get(file, "", "remote_play_statistics_position"), STATISTICS_POSITION_KEYS,
                  static_cast<int32_t>(STATISTICS_POSITION_COUNT), 0));
+    for (uint32_t way = 0; way < 2; way++)
+    {
+        settings->statistics_x[way] = read_spot(settings_file_get(file, "", STATISTICS_X_KEYS[way]));
+        settings->statistics_y[way] = read_spot(settings_file_get(file, "", STATISTICS_Y_KEYS[way]));
+    }
     settings->pacing = static_cast<StreamPacing>(
         find_key(settings_file_get(file, "", "remote_play_pacing"), PACING_KEYS, static_cast<int32_t>(StreamPacing::count), 1));
     // One key per GPU path: a device that changes path keeps the other's choice.
@@ -296,6 +317,14 @@ void piccoletto_settings_save(const PiccolettoSettings* settings, SettingsFile* 
                       STATISTICS_KEYS[settings->statistics_shown < STATISTICS_COUNT ? settings->statistics_shown : 0]);
     settings_file_set(file, "", "remote_play_statistics_position",
                       STATISTICS_POSITION_KEYS[settings->statistics_position < STATISTICS_POSITION_COUNT ? settings->statistics_position : 0]);
+    for (uint32_t way = 0; way < 2; way++)
+    {
+        char spot[16];
+        std::snprintf(spot, sizeof(spot), "%d", static_cast<int>(settings->statistics_x[way]));
+        settings_file_set(file, "", STATISTICS_X_KEYS[way], spot);
+        std::snprintf(spot, sizeof(spot), "%d", static_cast<int>(settings->statistics_y[way]));
+        settings_file_set(file, "", STATISTICS_Y_KEYS[way], spot);
+    }
     settings_file_set(file, "", shader_key(settings->shader_gl), shader_preset(settings->shader_gl, settings->shader)->key);
     settings_file_set(file, "", "remote_play_scaling", PICTURE_SCALING_KEYS[settings->scaling < PICTURE_SCALING_COUNT ? settings->scaling : 0]);
     char offscreen[16];
@@ -329,4 +358,18 @@ void piccoletto_settings_set_statistics(PiccolettoSettings* settings, uint32_t s
 void piccoletto_settings_toggle_statistics(PiccolettoSettings* settings)
 {
     piccoletto_settings_set_statistics(settings, settings->statistics == STATISTICS_OFF ? settings->statistics_shown : STATISTICS_OFF);
+}
+
+void piccoletto_settings_set_statistics_spot(PiccolettoSettings* settings, bool upright, float x, float y)
+{
+    uint32_t way = upright ? 1u : 0u;
+    uint32_t position = settings->statistics_position;   // the corners' order: top left, top right, bottom left, bottom right
+    if (position != STATISTICS_POSITION_CUSTOM)
+    {
+        settings->statistics_x[1 - way] = position % 2 == 1 ? STATISTICS_SPOT_MOST : 0;
+        settings->statistics_y[1 - way] = position >= 2 ? STATISTICS_SPOT_MOST : 0;
+    }
+    settings->statistics_x[way] = clamp_spot(std::lround(x * static_cast<float>(STATISTICS_SPOT_MOST)));
+    settings->statistics_y[way] = clamp_spot(std::lround(y * static_cast<float>(STATISTICS_SPOT_MOST)));
+    settings->statistics_position = STATISTICS_POSITION_CUSTOM;
 }

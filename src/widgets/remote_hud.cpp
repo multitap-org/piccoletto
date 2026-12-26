@@ -2,12 +2,14 @@
 
 #include "remote_hud.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
 #include "piccoletto_settings.h"
 #include "piccoletto_text.h"
 #include "stream_stats.h"
+#include "touch_fingers.h"
 
 // `text` after what `out` holds, cut to its size (on a UTF-8 character's start).
 static void append(char* out, size_t size, const char* text)
@@ -185,8 +187,96 @@ void remote_hud_fill(StatsHudCard* card, uint32_t statistics, const Localization
     }
 }
 
-void remote_hud_draw_card(const RemoteHud* hud, const TouchUi* ui, float x, float y, float width, float height)
+// --- The card's place ---------------------------------------------------------
+
+constexpr float DRAG_FROM = 3.0f;   // retro pixels a finger moves before the card follows (else a tap), as piccolo's
+
+// Where a dragged card can be: the whole screen, the picture's edges or not.
+static StatsHudRect drag_room(const TouchUi* ui)
 {
+    StatsHudRect room;
+    room.x = STATS_HUD_MARGIN;
+    room.y = STATS_HUD_MARGIN;
+    room.width = touch_ui_width(ui) - 2.0f * STATS_HUD_MARGIN;
+    room.height = touch_ui_height(ui) - 2.0f * STATS_HUD_MARGIN;
+    return room;
+}
+
+static float share_of(float value, float from, float length)
+{
+    float share = length > 0.0f ? (value - from) / length : 0.0f;
+    share = share < 0.0f ? 0.0f : share;
+    return share > 1.0f ? 1.0f : share;
+}
+
+// The card's top left at `spot`, inside the screen, and under the squares
+// where it would cover them.
+static void place_at_spot(const TouchUi* ui, const HudSpot* spot, const StatsHudRect* squares, StatsHudRect* card)
+{
+    StatsHudRect room = drag_room(ui);
+    float across = room.width > card->width ? room.width - card->width : 0.0f;
+    card->x = std::floor(room.x + spot->x * across);
+    float y = std::floor(room.y + spot->y * room.height);
+    float bottom = room.y + room.height;
+    card->y = stats_hud_card_top(y, room.y, bottom, card->height);
+    bool beside = card->x < squares->x + squares->width && card->x + card->width > squares->x;
+    if (beside && card->y < squares->y + squares->height && card->y + card->height > squares->y)
+    {
+        card->y = stats_hud_card_top(std::floor(squares->y + squares->height + STATS_HUD_MARGIN), room.y, bottom, card->height);
+    }
+}
+
+void remote_hud_drag(RemoteHud* hud, const TouchUi* ui, const PadFrame* frame, const PadLayout* pad)
+{
+    static const char* const CARD_OWNER = "hud";   // TouchFinger::owner, compared by address
+    HudDrag* drag = &hud->drag;
+    const StatsHudRect* card = &hud->place;
+    hud->dropped = false;
+    // (No fingers: the menu opened over it. No card: nothing to hold.)
+    int32_t count = ui->fingers != nullptr && hud->statistics != STATISTICS_OFF ? ui->fingers->count : 0;
+    float scale = static_cast<float>(ui->scale);
+    const TouchFinger* holder = nullptr;
+    for (int32_t i = 0; i < count && holder == nullptr; i++)
+    {
+        TouchFinger* finger = &ui->fingers->fingers[i];
+        float x = finger->x / scale;
+        float y = finger->y / scale;
+        bool on_it = x >= card->x && x < card->x + card->width && y >= card->y && y < card->y + card->height;
+        if (on_it && finger->began && finger->owner == nullptr && (pad == nullptr || !pad_layout_part_at(frame, pad, x, y)))
+        {
+            finger->owner = CARD_OWNER;
+            *drag = HudDrag{};
+            drag->grab_x = x - card->x;
+            drag->grab_y = y - card->y;
+            drag->start_x = x;
+            drag->start_y = y;
+        }
+        holder = finger->owner == CARD_OWNER ? finger : nullptr;
+    }
+    if (holder != nullptr)
+    {
+        float x = holder->x / scale;
+        float y = holder->y / scale;
+        drag->moving = drag->moving || std::fabs(x - drag->start_x) > DRAG_FROM || std::fabs(y - drag->start_y) > DRAG_FROM;
+        if (drag->moving)
+        {
+            StatsHudRect room = drag_room(ui);
+            drag->spot.x = share_of(x - drag->grab_x, room.x, room.width - card->width);
+            drag->spot.y = share_of(y - drag->grab_y, room.y, room.height);
+        }
+        if (!holder->lifted)
+        {
+            return;
+        }
+    }
+    // Let go, or the finger is gone without a lift seen: it stays where it was.
+    hud->dropped = drag->moving;
+    drag->moving = false;
+}
+
+void remote_hud_draw_card(RemoteHud* hud, const TouchUi* ui, float x, float y, float width, float height)
+{
+    hud->place = StatsHudRect{};
     if (hud->statistics == STATISTICS_OFF)
     {
         return;
@@ -199,7 +289,19 @@ void remote_hud_draw_card(const RemoteHud* hud, const TouchUi* ui, float x, floa
     StatsHudRect squares = stats_hud_squares_rect(ui);
     StatsHudRect card;
     stats_hud_card_size(ui, &hud->card, &card.width, &card.height);
-    stats_hud_place(hud->corner, &picture, &squares, card.width, card.height, &card.x, &card.y);
+    if (hud->drag.moving || hud->dropped)
+    {
+        place_at_spot(ui, &hud->drag.spot, &squares, &card);
+    }
+    else if (hud->custom)
+    {
+        place_at_spot(ui, &hud->spot, &squares, &card);
+    }
+    else
+    {
+        stats_hud_place(hud->corner, &picture, &squares, card.width, card.height, &card.x, &card.y);
+    }
+    hud->place = card;
     stats_hud_card_draw(ui, &hud->card, card.x, card.y);
 }
 

@@ -979,6 +979,10 @@ msgctxt "position_bottom_right"
 msgid "BOTTOM RIGHT"
 msgstr "ABAJO A LA DERECHA"
 
+msgctxt "position_custom"
+msgid "CUSTOM"
+msgstr "PERSONALIZADO"
+
 msgctxt "hud_fps"
 msgid "%u FPS"
 msgstr "%u FPS"

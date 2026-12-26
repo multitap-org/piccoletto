@@ -92,8 +92,10 @@ void handle_events(App* app)
 
 // The real gamepad outside play (Andrés: the SHIELD's touch can't be used):
 // ImGui's gamepad navigation on every screen but the pads (d-pad / stick
-// move the focus, A presses, B goes back); on GAMEPAD and REMOTE PLAY the
-// gamepad plays, and a long press of BACK (INPUT_LONG_PRESS_MS, piccolo's
+// move the focus, A presses, B goes back), and the keyboard's the same way; on
+// GAMEPAD and REMOTE PLAY both play (the arrows and Enter reached the HUD's
+// squares over the game: Andrés, 2026-12-25), Escape opens the quick menu, and
+// a long press of BACK (INPUT_LONG_PRESS_MS, piccolo's
 // time) goes to HOME, of START opens the quick menu.
 void update_gamepad_ui(App* app, uint64_t now_ms)
 {
@@ -109,7 +111,7 @@ void update_gamepad_ui(App* app, uint64_t now_ms)
     ImGuiIO& io = ImGui::GetIO();
     if (on_pad)
     {
-        io.ConfigFlags &= ~ImGuiConfigFlags_NavEnableGamepad;
+        io.ConfigFlags &= ~(ImGuiConfigFlags_NavEnableGamepad | ImGuiConfigFlags_NavEnableKeyboard);
         if (input_hold_update(&app->input.back_hold, real_gamepad_held(pads, SDL_GAMEPAD_BUTTON_BACK), now_ms, INPUT_LONG_PRESS_MS))
         {
             SDL_Log("BACK held: HOME");
@@ -135,7 +137,7 @@ void update_gamepad_ui(App* app, uint64_t now_ms)
         }
         return;
     }
-    io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad | ImGuiConfigFlags_NavEnableKeyboard;
     if (input_hold_fired(&app->input.back_hold) && real_gamepad_held(pads, SDL_GAMEPAD_BUTTON_BACK))
     {
         return;   // the BACK that just left a pad: not a press here
