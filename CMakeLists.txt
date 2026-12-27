@@ -221,6 +221,7 @@ set(PICCOLETTO_SOURCES
     src/widgets/stream_stats.cpp
     src/widgets/remote_hud.cpp
     src/widgets/touch_pad.cpp
+    src/widgets/game_pointer.cpp
     src/input/real_gamepad.cpp
     src/ui/web_shell.cpp
     src/ui/piccoletto_text.cpp

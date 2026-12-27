@@ -402,6 +402,7 @@ static void follow_devices(App* app)
 // else (the page draws the rest, and hides the canvas outside the modes).
 static void draw_web_screen(App* app)
 {
+    app->ui.fingers = &app->input.fingers;   // (the canvas's: the game's touch)
     touch_ui_begin_screen(&app->ui, "##screen");
     if (app->screen == Screen::remote_play)
     {

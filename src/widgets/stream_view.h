@@ -62,6 +62,12 @@ struct StreamView
     float                shown_y = 0.0f;
     float                shown_width = 0.0f;
     float                shown_height = 0.0f;
+    // The host's whole frame in there, window pixels: past the edges when the
+    // picture is cropped to them (game_pointer.h).
+    float                frame_x = 0.0f;
+    float                frame_y = 0.0f;
+    float                frame_width = 0.0f;
+    float                frame_height = 0.0f;
     VhsParams            vhs = {};           // this frame's VHS look (held_connecting.h), under the preset
 };
 

@@ -274,6 +274,8 @@ struct HostsStream
 struct HostsPorts
 {
     NetRetroPadSender      pad_sender;          // this phone's pad 0, to the connected host
+    NetRetroPadSender      pointer_sender;      // its pointer on the picture
+    uint32_t               pointer_rest = 0;    // frames it still goes, off the picture
     int8_t                 pad_port = -1;       // the port pad 0 plays on there (controllers), -1 = none
     bool                   controllers_known = false;   // the host has said where our pads play (pad_port is real)
     // START's join tap (hosts_pad_join_due) waits for a port report the host
@@ -406,6 +408,9 @@ void hosts_cancel(Hosts* hosts);
 struct RetroPad;
 // Returns the state's number (net_input.h's counter; 0: it didn't go).
 uint32_t hosts_send_pad(Hosts* hosts, const RetroPad* pad);
+// The finger or mouse on the picture (game_pointer.h), once a frame: it goes
+// while it is on it, and a little after, so that its going away arrives too.
+void     hosts_send_pointer(Hosts* hosts, const NetPointerState* state);
 
 // The port this phone's pad plays on at the connected host (1..4), 0 when
 // it isn't on one (START joins it) or there's no connection.

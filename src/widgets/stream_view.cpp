@@ -218,6 +218,12 @@ bool stream_view_draw(StreamView* view, const TouchUi* ui, AppShell* shell, floa
         draw->PopClipRect();
     }
     view->drawn = true;
+    float pixel_x = static_cast<float>(viewport.width) / static_cast<float>(viewport.source_width) / pixels_x;
+    float pixel_y = static_cast<float>(viewport.height) / static_cast<float>(viewport.source_height) / pixels_y;
+    view->frame_x = (origin_x + static_cast<float>(viewport.x)) / pixels_x - static_cast<float>(viewport.source_x) * pixel_x;
+    view->frame_y = (origin_y + static_cast<float>(viewport.y)) / pixels_y - static_cast<float>(viewport.source_y) * pixel_y;
+    view->frame_width = pixel_x * static_cast<float>(input.frame_width);
+    view->frame_height = pixel_y * static_cast<float>(input.frame_height);
     view->shown_x = x;
     view->shown_y = y;
     view->shown_width = width;

@@ -5,12 +5,18 @@
 
 // --- The pad ----------------------------------------------------------------
 
+// A guest that only watches has no pad there, nor a pointer.
+static bool may_play(const Hosts* hosts)
+{
+    return hosts->ok && hosts->link.status == LinkStatus::ready &&
+           (hosts->link.linked != HOSTS_GUEST || hosts->guest.level == NetGuestLevel::play);
+}
+
 static uint32_t send_pad_locked(Hosts* hosts, const RetroPad* pad)
 {
-    if (!hosts->ok || hosts->link.status != LinkStatus::ready ||
-        (hosts->link.linked == HOSTS_GUEST && hosts->guest.level != NetGuestLevel::play))
+    if (!may_play(hosts))
     {
-        return 0;   // a guest that only watches has no pad there
+        return 0;
     }
     NetRetroPadState state;
     state.buttons = pad->buttons;
@@ -47,6 +53,25 @@ uint32_t hosts_send_pad(Hosts* hosts, const RetroPad* pad)
     uint32_t number = send_pad_locked(hosts, pad);
     net_client_service_unlock(&hosts->net);
     return number;
+}
+
+constexpr uint32_t POINTER_REST_FRAMES = 30;   // half a second: lost packets don't leave it held
+
+void hosts_send_pointer(Hosts* hosts, const NetPointerState* state)
+{
+    net_client_service_lock(&hosts->net);
+    uint32_t* rest = &hosts->ports.pointer_rest;
+    if (may_play(hosts) && (state->on || *rest > 0))
+    {
+        *rest = state->on ? POINTER_REST_FRAMES : *rest - 1;
+        uint8_t packet[NET_INPUT_MAX_PACKET];
+        size_t size = net_input_push_pointer(&hosts->ports.pointer_sender, state, packet, sizeof(packet));
+        if (size > 0)
+        {
+            net_client_send(&hosts->net.client, NetChannel::input, packet, size);
+        }
+    }
+    net_client_service_unlock(&hosts->net);
 }
 
 int32_t hosts_pad_port(const Hosts* hosts)

@@ -19,6 +19,7 @@
 #include "imgui.h"
 #include "imgui_impl_sdl3.h"
 #include "input_hold.h"
+#include "net_input.h"
 #include "real_gamepad.h"
 #include "retropad.h"
 #include "touch_fingers.h"
@@ -275,4 +276,15 @@ void send_pad(App* app, double now)
         app->input.start_frames--;
     }
     stream_latency_sent(&app->stream.latency, hosts_send_pad(&app->hosts, &pad), app->input.read_ns);
+    // A finger or the mouse on the picture, for a game that takes one (the DS).
+    NetPointerState pointer;
+    if (hosts->link.status != LinkStatus::ready)
+    {
+        app->input.pointer = GamePointer{};
+    }
+    else if (playing && app->screen == Screen::remote_play)
+    {
+        game_pointer_update(&app->input.pointer, &app->ui, &app->stream.view, &pointer);
+    }
+    hosts_send_pointer(&app->hosts, &pointer);
 }

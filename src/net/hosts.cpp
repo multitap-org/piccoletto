@@ -154,6 +154,8 @@ void hosts_forget_state(Hosts* hosts)
     hosts->stream.console = NetStreamConsole{};
     hosts->stream.console_offer = NetStreamConsole{0, "", ""};
     hosts->ports.pad_sender = NetRetroPadSender{};
+    hosts->ports.pointer_sender = NetRetroPadSender{};
+    hosts->ports.pointer_rest = 0;
     hosts->ports.pad_port = -1;
     hosts->ports.controllers_known = false;
     hosts->ports.pad_sent = false;

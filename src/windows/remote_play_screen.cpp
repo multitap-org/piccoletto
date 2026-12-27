@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdio>
 
+#include "game_pointer.h"
 #include "piccoletto_text.h"
 #include "stream_view.h"
 #include "touch_pad.h"
@@ -123,6 +124,11 @@ NavRequest remote_play_screen_draw(const TouchUi* ui, const Localization* string
     editor->block = &block;
     NavRequest pad = draw_pad(ui, &placement.frame, layout, editor, show_touch);
     editor->block = nullptr;
+    if (!editor->active && stream->view != nullptr)
+    {
+        // What is left of the picture is the game's.
+        game_pointer_claim(ui, stream->view, &placement.frame, show_touch ? layout : nullptr, &hud->squares);
+    }
     if (block.dx != 0.0f || block.dy != 0.0f)
     {
         float scale = static_cast<float>(ui->scale);
@@ -143,4 +149,5 @@ void remote_play_screen_draw_picture(const TouchUi* ui, const RemoteStream* stre
     float height = 0.0f;
     fit_picture(stream->aspect, 0.0f, 0.0f, touch_ui_width(ui), touch_ui_height(ui), &x, &y, &width, &height);
     stream_view_draw(stream->view, ui, stream->shell, x, y, width, height);
+    game_pointer_claim(ui, stream->view, nullptr, nullptr, nullptr);   // (the page's pad is outside the canvas)
 }

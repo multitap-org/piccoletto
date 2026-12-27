@@ -6,6 +6,7 @@
 
 #include <cstdint>
 
+#include "game_pointer.h"
 #include "haptics.h"
 #include "input_hold.h"
 #include "real_gamepad.h"
@@ -31,6 +32,7 @@ struct AppInput
     TouchFingers   fingers    = {};   // every finger, for the pads
     TouchFocus     focus      = {};   // the gamepad's focus this frame (SETTINGS scrolls to it)
     RetroPad       touch_pad  = {};   // the touch pad's parts held this frame (pad_layout_draw)
+    GamePointer    pointer    = {};   // the finger or mouse on REMOTE PLAY's picture, for the game
     RetroPad       gamepad_pad = {};  // what the real gamepads hold, as a RetroPad (lights the pads' parts)
     bool           join_sent  = false;   // START was tapped for this connection (the pad joins a port)
     int32_t        start_frames = 0;     // frames START is still held for that tap
