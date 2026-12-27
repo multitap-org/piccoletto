@@ -60,6 +60,7 @@ const piccoletto_shell = {
   forget_asked: -1,     // a host whose FORGET was pressed once (pressed again: forgotten)
   vibrate_sent: null,   // the "Vibrate on press" value the HTML pad was last given
   join_link: '',        // a guest link the page was opened with, until JOIN
+  join_now: false,      // ?try=1 (the home page's Try now): the link is joined at the first state, no JOIN card
   first_start_later: false,   // opened with a link: the first start card waits for the next plain start
   wait_step: 0,         // the waiting lights' turn
 };
@@ -171,6 +172,14 @@ function piccoletto_poll() {
     piccoletto_shell.state = JSON.parse(text);
   } catch (error) {
     return;   // not written yet
+  }
+  // ?try=1: JOIN as soon as the app answers, with the name it already has.
+  // (Without a click in this frame the sound waits for its first touch,
+  // unless the parent's iframe has allow="autoplay".)
+  if (piccoletto_shell.join_now && piccoletto_shell.join_link !== '') {
+    piccoletto_cmd(PICCOLETTO_CMD.open_link, 0, 0, piccoletto_shell.join_link);
+    piccoletto_shell.join_link = '';
+    return;   // (the next poll draws the joining screen)
   }
   // The pad's buzz follows the setting: given at the first state (the
   // saved value) and whenever it changes (multitap-pad.js starts with true).
@@ -1060,6 +1069,9 @@ function piccoletto_change(event) {
 // JOIN and taken out of the address (the app would join at once, before a
 // click; a reload or a bookmark shouldn't keep the token either).
 //
+// With ?try=1 (the home page's Try now, in an iframe) the link is joined at
+// once, without the card.
+//
 // With ?ui=app the page has no JOIN card: the link stays in the address for
 // the app's own start (platform_start_link reads it from there).
 function piccoletto_shell_start() {
@@ -1067,6 +1079,7 @@ function piccoletto_shell_start() {
   const app_ui = location.search.indexOf('ui=app') >= 0;   // (platform_page_has_controls' own test)
   if (hash.toLowerCase().indexOf('join=') >= 0 && !app_ui) {   // (any case: the app reads it lowercased)
     piccoletto_shell.join_link = hash;
+    piccoletto_shell.join_now = new URLSearchParams(location.search).get('try') === '1';
     history.replaceState(null, '', location.pathname + location.search);
   }
   // A link goes straight to its screen: the first start waits for the next plain start.
