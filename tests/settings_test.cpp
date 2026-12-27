@@ -44,9 +44,9 @@ int main()
     check(std::strlen(settings.phone_name) == 63, "name: a multibyte one that fits stays");
 
     piccoletto_settings_set_user_name(&settings, "0123456789012345678901234567890\xC3\x91xyz");
-    check(std::strcmp(settings.user_name, "0123456789012345678901234567890\xC3\x91") == 0, "username: 32 characters");
+    check(std::strcmp(settings.user_name, "0123456789012345678901234567890\xC3\x91") == 0, "nickname: 32 characters");
     piccoletto_settings_set_user_name(&settings, "");
-    check(settings.user_name[0] == '\0', "username: none");
+    check(settings.user_name[0] == '\0', "nickname: none");
 
     // The default name and the host name are the libraries' now (their own
     // tests: frontends-common's frontend_net_device_info for the cut, the

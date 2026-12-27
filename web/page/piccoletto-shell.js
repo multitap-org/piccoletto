@@ -558,7 +558,7 @@ function piccoletto_render_pane(s) {
   let rows = s.guest.on ? '' : piccoletto_pane_hosts(s);
   rows += '<li class="head">Local</li>' +
           piccoletto_setting('name-field', 'Name', piccoletto_name_field('name-field', s.settings.name)) +
-          piccoletto_setting('user-name-field', 'Username', piccoletto_name_field('user-name-field', s.settings.user_name, s.settings.name)) +
+          piccoletto_setting('user-name-field', 'Nickname', piccoletto_name_field('user-name-field', s.settings.user_name, s.settings.name)) +
           piccoletto_setting('theme-field', 'Theme', piccoletto_theme_select('theme-field', s)) +
           piccoletto_setting('vibrate-field', 'Vibration', piccoletto_list_select('vibrate-field', ['Off', 'On'], s.settings.vibrate ? 1 : 0));
   if (s.screen === 'remote_play') {
@@ -1045,7 +1045,7 @@ function piccoletto_change(event) {
     return;
   }
   if (target.id === 'user-name-field') {
-    piccoletto_cmd(PICCOLETTO_CMD.set_user_name, 0, 0, target.value.trim());   // (blank: no username)
+    piccoletto_cmd(PICCOLETTO_CMD.set_user_name, 0, 0, target.value.trim());   // (blank: no nickname)
   } else if (target.id === 'name-field') {
     piccoletto_send_name('name-field');
     multitap_sidebar_forget();   // (a blank name isn't taken: the field shows the kept one again)

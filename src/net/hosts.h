@@ -242,7 +242,7 @@ struct HostsStream
     uint8_t                flags = 0;           // remote play wanted (NET_STREAM_WANT_*): asked for once ready
     NetStreamTuning        tuning;              // how the host should run while we stream (the pacing)
     bool                   tuning_wanted = false;
-    char                   user_name[NET_USER_NAME_SIZE] = {};   // USERNAME, for the host's list of who plays
+    char                   user_name[NET_USER_NAME_SIZE] = {};   // NICKNAME, for the host's list of who plays
     NetStreamTuning        tuning_result;       // what the host applies (stream_tuning_result)
     bool                   has_tuning_result = false;
     bool                   game_known = false;  // the host has said whether a game runs (game_state)
@@ -351,7 +351,7 @@ void hosts_update(Hosts* hosts, double now);
 
 // This phone's name, sent to the hosts at every connection.
 void hosts_set_name(Hosts* hosts, const char* phone_name);
-// USERNAME, sent with the stream's start, and now when one runs.
+// NICKNAME, sent with the stream's start, and now when one runs.
 void hosts_set_user_name(Hosts* hosts, const char* user_name);
 
 // Devices found on the network that offer something this phone uses, in

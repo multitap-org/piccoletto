@@ -22,6 +22,17 @@ float setting_hint(const TouchUi* ui, float x, float y, float width, const char*
     return y + (used > SETTING_HINT_HEIGHT ? used : SETTING_HINT_HEIGHT);
 }
 
+// The keys' focus on the control just drawn, for a list that keeps it in view.
+static void follow_focus(const TouchUi* ui, float y)
+{
+    if (ui->focus != nullptr && ImGui::IsItemFocused())
+    {
+        ui->focus->has = true;
+        ui->focus->y = y;
+        ui->focus->height = SETTING_CONTROL;
+    }
+}
+
 bool setting_text_field(const TouchUi* ui, const char* id, char* text, size_t size, const SettingTextField* options, float x,
                         float y, float width, bool* entered)
 {
@@ -53,6 +64,7 @@ bool setting_text_field(const TouchUi* ui, const char* id, char* text, size_t si
         *entered = ImGui::IsItemDeactivated() &&
                    (ImGui::IsKeyPressed(ImGuiKey_Enter, false) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false));
     }
+    follow_focus(ui, y);
     ImGui::PopStyleVar(2);
     ImGui::PopStyleColor(4);
     ImGui::PopFont();
@@ -64,6 +76,7 @@ bool setting_list_field(const TouchUi* ui, const char* id, const char* value, fl
     const RetroUiPalette* palette = &ui->palette;
     bool held = false;
     bool tapped = touch_ui_area(ui, id, x, y, width, SETTING_CONTROL, &held, TouchNav::reachable);
+    follow_focus(ui, y);
     touch_ui_rect(ui, x, y, width, SETTING_CONTROL, held ? palette->highlight : palette->field_face);
     float text_y = touch_ui_centered_text_y(ui, y, SETTING_CONTROL, TouchText::normal);
     touch_ui_text(ui, x + 6.0f, text_y, value, palette->field_text, TouchText::normal);

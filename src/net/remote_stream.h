@@ -8,7 +8,7 @@
 
 // Tuning
 void remote_stream_send_tuning(Hosts* hosts);
-// USERNAME
+// NICKNAME
 void remote_stream_send_user_name(Hosts* hosts);
 
 // The host's messages, the connection coming and going

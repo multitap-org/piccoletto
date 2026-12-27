@@ -16,6 +16,7 @@
 #include "pixel_font_imgui.h"
 #include "setting_rows.h"
 #include "shader_presets.h"
+#include "side_panel.h"   // the help bar
 #include "theme_list.h"
 #include "touch_header.h"
 
@@ -25,6 +26,67 @@ constexpr float LABEL_HEIGHT  = SETTING_LABEL_HEIGHT;
 constexpr float CONTROL       = SETTING_CONTROL;   // buttons, the name field
 constexpr float ROW_GAP       = 12.0f;   // between settings
 constexpr float GAP           = 4.0f;
+
+// The settings with a help, where they were drawn this frame (screen's retro pixels).
+struct HelpRow
+{
+    float bottom = 0.0f;
+    Str   name = Str::settings_title;
+    Str   help = Str::settings_title;
+};
+
+constexpr int32_t HELP_ROWS_MAX = 12;
+
+struct HelpRows
+{
+    HelpRow rows[HELP_ROWS_MAX];
+    int32_t count = 0;
+};
+
+constexpr float ROW_HEIGHT = LABEL_HEIGHT + CONTROL;   // a setting with its name
+
+// The setting drawn just above `bottom` has a help.
+static void add_help(HelpRows* rows, float bottom, Str name, Str help)
+{
+    if (rows->count < HELP_ROWS_MAX)
+    {
+        rows->rows[rows->count] = {bottom, name, help};
+        rows->count++;
+    }
+}
+
+// The one at `y`, -1: none.
+static int32_t help_row_at(const HelpRows* rows, float y)
+{
+    for (int32_t i = 0; i < rows->count; i++)
+    {
+        if (y >= rows->rows[i].bottom - ROW_HEIGHT && y < rows->rows[i].bottom)
+        {
+            return i;
+        }
+    }
+    return -1;
+}
+
+// Which setting the bar explains: the one pressed or that the mouse moved to,
+// or the keys' when their focus moves.
+static void pick_help(SettingsScreen* screen, const TouchUi* ui, const HelpRows* rows, float list_top, float list_bottom)
+{
+    const ImGuiIO* io = &ImGui::GetIO();
+    float mouse_y = io->MousePos.y / static_cast<float>(ui->scale);
+    bool moved = !io->MouseDown[0] && (io->MouseDelta.x != 0.0f || io->MouseDelta.y != 0.0f);   // (a drag scrolls)
+    if ((moved || ImGui::IsMouseClicked(ImGuiMouseButton_Left)) && mouse_y >= list_top && mouse_y < list_bottom)
+    {
+        screen->help_row = help_row_at(rows, mouse_y);
+    }
+    bool focused = ui->focus != nullptr && ui->focus->has;
+    int32_t focus_row = focused ? help_row_at(rows, ui->focus->y) : -1;
+    if (focus_row != screen->focus_row)
+    {
+        screen->focus_row = focus_row;
+        screen->help_row = focus_row;
+    }
+}
 
 // A setting's name; returns the y under it.
 static float label(const TouchUi* ui, float x, float y, const char* text)
@@ -137,7 +199,8 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
 
     // The list, scrolled, clipped under the header.
     float list_top = touch_header_bottom(ui) + 6.0f;
-    float list_height = height - list_top;
+    float help_height = side_panel_help_bar_height(ui, width);
+    float list_height = height - list_top - help_height;
     touch_ui_push_clip(ui, 0.0f, list_top, width, list_height);
     float x = MARGIN;
     float column = landscape ? (width - 2.0f * MARGIN) * 0.6f : width - 2.0f * MARGIN;
@@ -146,6 +209,7 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
         x = std::floor((width - column) * 0.5f);   // a readable width, centered
     }
     float y = list_top + 4.0f - screen->scroll;
+    HelpRows help;
 
     y = label(ui, x, y, piccoletto_text(strings, Str::settings_device_name));
     // Typed names have one limit everywhere (NET_DEVICE_NAME_TYPED_MAX characters).
@@ -155,7 +219,8 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
         change->changed = true;
     }
     y += CONTROL;
-    y = setting_hint(ui, x, y, column, piccoletto_text(strings, Str::settings_device_name_hint)) + ROW_GAP;
+    add_help(&help, y, Str::settings_device_name, Str::settings_device_name_hint);
+    y += ROW_GAP;
 
     y = label(ui, x, y, piccoletto_text(strings, Str::settings_user_name));
     if (text_field(ui, "##user_name", "", change->next.user_name, sizeof(change->next.user_name), false,
@@ -164,7 +229,8 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
         change->changed = true;
     }
     y += CONTROL;
-    y = setting_hint(ui, x, y, column, piccoletto_text(strings, Str::settings_user_name_hint)) + ROW_GAP;
+    add_help(&help, y, Str::settings_user_name, Str::settings_user_name_hint);
+    y += ROW_GAP;
 
     y = label(ui, x, y, piccoletto_text(strings, Str::settings_theme));
     // Fourteen themes don't fit a row of buttons: a field that opens a list.
@@ -257,7 +323,8 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
         change->changed = true;
     }
     y += CONTROL;
-    y = setting_hint(ui, x, y, column, piccoletto_text(strings, Str::settings_statistics_help)) + ROW_GAP;
+    add_help(&help, y, Str::settings_statistics, Str::settings_statistics_help);
+    y += ROW_GAP;
     if (settings->statistics != STATISTICS_OFF)
     {
         y = label(ui, x, y, piccoletto_text(strings, Str::settings_statistics_position));
@@ -284,7 +351,8 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
         change->changed = true;
     }
     y += CONTROL;
-    y = setting_hint(ui, x, y, column, piccoletto_text(strings, Str::settings_scaling_help)) + ROW_GAP;
+    add_help(&help, y, Str::settings_scaling, Str::settings_scaling_help);
+    y += ROW_GAP;
 
     y = label(ui, x, y, piccoletto_text(strings, Str::settings_max_offscreen));
     char offscreen[16];
@@ -295,7 +363,9 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
         change->next.max_offscreen = picture_max_offscreen_step(settings->max_offscreen, offscreen_step);
         change->changed = true;
     }
-    y += CONTROL + ROW_GAP;
+    y += CONTROL;
+    add_help(&help, y, Str::settings_max_offscreen, Str::settings_max_offscreen_help);
+    y += ROW_GAP;
 
     y = label(ui, x, y, piccoletto_text(strings, Str::settings_filter));
     int32_t filter = touch_ui_stepper(ui, "##filter", piccoletto_filter_label(strings, settings->filter), x, y, column, CONTROL,
@@ -306,7 +376,8 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
         change->changed = true;
     }
     y += CONTROL;
-    y = setting_hint(ui, x, y, column, piccoletto_text(strings, Str::settings_filter_help)) + ROW_GAP;
+    add_help(&help, y, Str::settings_filter, Str::settings_filter_help);
+    y += ROW_GAP;
 
     y = label(ui, x, y, piccoletto_text(strings, Str::settings_color_profile));
     int32_t profile = touch_ui_stepper(ui, "##color_profile", piccoletto_color_profile_label(strings, settings->color_profile), x, y,
@@ -317,7 +388,8 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
         change->changed = true;
     }
     y += CONTROL;
-    y = setting_hint(ui, x, y, column, piccoletto_text(strings, Str::settings_color_profile_help)) + ROW_GAP;
+    add_help(&help, y, Str::settings_color_profile, Str::settings_color_profile_help);
+    y += ROW_GAP;
 
     // Lightest first; ◀ / ▶ step through them (a list: arrows, Andrés 2026-12-18).
     y = label(ui, x, y, piccoletto_text(strings, Str::settings_shader));
@@ -330,7 +402,8 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
         change->changed = true;
     }
     y += CONTROL;
-    y = setting_hint(ui, x, y, column, piccoletto_text(strings, Str::shader_replaces_filter)) + ROW_GAP;
+    add_help(&help, y, Str::settings_shader, Str::shader_replaces_filter);
+    y += ROW_GAP;
 
     // ENTER A CODE and GENERATE PAIRING CODE go through it (a link's own wins);
     // empty is the default one. A paired host keeps the beacon it was paired on.
@@ -406,6 +479,11 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
     }
     screen->scroll = screen->scroll < 0.0f ? 0.0f : (screen->scroll > most ? most : screen->scroll);
     touch_ui_pop_clip();
+    pick_help(screen, ui, &help, list_top, list_top + list_height);
+    const HelpRow* row = screen->help_row >= 0 && screen->help_row < help.count ? &help.rows[screen->help_row] : nullptr;
+    side_panel_help_bar_draw(ui, 0.0f, list_top + list_height, width, help_height,
+                             row != nullptr ? piccoletto_text(strings, row->name) : nullptr,
+                             row != nullptr ? piccoletto_text(strings, row->help) : nullptr, false, false);
     return action;
 }
 

@@ -3,7 +3,9 @@
 // SETTINGS (HOME's ☰ > MENU): this phone's name, theme, HD font, language, vibrate on
 // press, the touch pad's four opacities, REMOTE PLAY's shader and pacing, the
 // paired hosts (FORGET), about. One column under a fixed header; drag to
-// scroll when it doesn't fit.
+// scroll when it doesn't fit. What a setting does is in the help bar at the
+// bottom, piccolo's, for the one touched, focused or under the mouse: never under
+// the control (Andrés, 2026-12-26).
 
 #include <cstdint>
 
@@ -17,6 +19,8 @@ struct SettingsScreen
     float scroll = 0.0f;              // retro pixels
     bool  theme_list_open = false;    // THEME's list, over the screen
     float theme_scroll = 0.0f;        // ...scrolled (retro pixels)
+    int32_t help_row = -1;            // the setting the help bar explains (-1: none), and the row the keys were on
+    int32_t focus_row = -1;
     int32_t beacon_shown = -1;        // PAIRED DEVICES: the row whose beacon URL is shown (its link tapped)
 };
 

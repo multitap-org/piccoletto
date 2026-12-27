@@ -60,6 +60,8 @@ static void leave_settings(App* app)
     hosts_set_name(&app->hosts, app->settings.phone_name);
     hosts_set_user_name(&app->hosts, app->settings.user_name);
     app->screens.settings.theme_list_open = false;
+    app->screens.settings.help_row = -1;
+    app->screens.settings.focus_row = -1;
 }
 
 // Leaving FIRST START without START (a link, DEBUG's preview): it stays
