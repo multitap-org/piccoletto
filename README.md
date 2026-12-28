@@ -30,7 +30,7 @@ OpenGL ES 2) and the desktop (Linux, Windows) for development.
 - **DEVICES** (SETTINGS granted): the host's ports, who plays on which, move a device.
 - **Quick menu**: a sidebar from the right (the see-through arrow or hold
   START): the host, the other mode, SHADER, PACING, EDIT LAYOUT, DEVICES,
-  touch controls, ROTATE, LEAVE.
+  SHOW / HIDE INPUT OVERLAY, ROTATE, LEAVE.
 - Permission changes on piccolo apply at once, without reconnecting.
 - Portrait and landscape, ROTATE as a lock, gamepad navigation everywhere,
   SETTINGS (theme, language).

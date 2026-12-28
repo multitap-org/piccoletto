@@ -708,20 +708,20 @@ msgid "DEVICES"
 msgstr "DISPOSITIVOS"
 
 msgctxt "quick_hide_touch"
-msgid "HIDE TOUCH"
-msgstr "OCULTAR TÁCTIL"
+msgid "HIDE OVERLAY"
+msgstr "OCULTAR OVERLAY"
 
 msgctxt "quick_show_touch"
-msgid "SHOW TOUCH"
-msgstr "MOSTRAR TÁCTIL"
+msgid "SHOW OVERLAY"
+msgstr "MOSTRAR OVERLAY"
 
 msgctxt "quick_hide_touch_controls"
-msgid "HIDE TOUCH CONTROLS"
-msgstr "OCULTAR CONTROLES TÁCTILES"
+msgid "HIDE INPUT OVERLAY"
+msgstr "OCULTAR OVERLAY"
 
 msgctxt "quick_show_touch_controls"
-msgid "SHOW TOUCH CONTROLS"
-msgstr "MOSTRAR CONTROLES TÁCTILES"
+msgid "SHOW INPUT OVERLAY"
+msgstr "MOSTRAR OVERLAY"
 
 msgctxt "quick_statistics"
 msgid "STATISTICS"
