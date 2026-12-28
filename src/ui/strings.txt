@@ -233,7 +233,7 @@ quick_show_touch_controls = SHOW INPUT OVERLAY
 quick_statistics = STATISTICS
 quick_rotate = ROTATE
 quick_leave = LEAVE
-quick_hint = HOLD START · B CLOSES
+quick_hint = HOLD %s · %s CLOSES
 
 # The pads and their status line (units like MS, FPS, MBPS stay as they are)
 status_headless = HEADLESS
@@ -303,7 +303,7 @@ card_connecting = CONNECTING TO THE HOST...
 card_playing = PLAYING
 card_watch_only = THE HOST GAVE THIS LINK WATCH ONLY
 card_pad_plays = YOUR PAD PLAYS. ENJOY!
-card_press_start = PRESS START TO PLAY (ENTER ON A KEYBOARD)
+card_press_start = PRESS %s TO PLAY (%s ON A KEYBOARD)
 
 # SETTINGS COULD NOT BE READ (a file there that couldn't be read, at start)
 files_error_title = SETTINGS COULD NOT BE READ

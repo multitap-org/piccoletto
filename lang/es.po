@@ -736,8 +736,8 @@ msgid "LEAVE"
 msgstr "SALIR"
 
 msgctxt "quick_hint"
-msgid "HOLD START · B CLOSES"
-msgstr "MANTÉN START · B CIERRA"
+msgid "HOLD %s · %s CLOSES"
+msgstr "MANTÉN %s · %s CIERRA"
 
 msgctxt "status_headless"
 msgid "HEADLESS"
@@ -892,8 +892,8 @@ msgid "YOUR PAD PLAYS. ENJOY!"
 msgstr "TU CONTROL JUEGA. ¡DISFRUTA!"
 
 msgctxt "card_press_start"
-msgid "PRESS START TO PLAY (ENTER ON A KEYBOARD)"
-msgstr "PRESIONA START PARA JUGAR (ENTER EN UN TECLADO)"
+msgid "PRESS %s TO PLAY (%s ON A KEYBOARD)"
+msgstr "PRESIONA %s PARA JUGAR (%s EN UN TECLADO)"
 
 msgctxt "files_error_title"
 msgid "SETTINGS COULD NOT BE READ"

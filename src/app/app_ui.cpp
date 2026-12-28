@@ -27,6 +27,7 @@
 #include "hud_view.h"
 #include "stats_hud.h"
 #include "input_hold.h"
+#include "key_text.h"
 #include "hosts.h"
 #include "imgui.h"
 #include "piccoletto_text.h"
@@ -134,6 +135,7 @@ struct WatchCard
     bool        shown = false;
     const char* title = "";   // translated
     const char* line = "";    // translated
+    char        keys_line[128] = {};   // in its place, not "": it names keys (key_text.h)
     bool        failed = false;   // with an OK button
     const char* ok_id = "##guest_ok";
 };
@@ -209,7 +211,15 @@ static WatchCard watch_card_state(App* app)
             return card;
         }
         card.title = piccoletto_text(strings, play && port ? Str::card_playing : Str::card_watching);
-        card.line = piccoletto_text(strings, !play ? Str::card_watch_only : (port ? Str::card_pad_plays : Str::card_press_start));
+        card.line = piccoletto_text(strings, !play ? Str::card_watch_only : Str::card_pad_plays);
+        if (play && !port)
+        {
+            char start[16] = {};
+            char enter[16] = {};
+            key_text_mark(start, sizeof(start), "START");
+            key_text_mark(enter, sizeof(enter), "ENTER");
+            std::snprintf(card.keys_line, sizeof(card.keys_line), piccoletto_text(strings, Str::card_press_start), start, enter);
+        }
     }
     card.shown = true;
     return card;
@@ -313,7 +323,7 @@ static bool draw_watch_card(App* app, const WatchCard* card)
 {
     TouchCard touch;
     touch.title = card->title;
-    touch.text = card->line;
+    touch.text = card->keys_line[0] != '\0' ? card->keys_line : card->line;
     touch.button = card->failed ? piccoletto_text(&app->strings, Str::common_ok) : nullptr;
     return touch_card(&app->ui, card->ok_id, &touch);
 }

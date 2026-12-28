@@ -8,6 +8,7 @@
 
 #include <SDL3/SDL_timer.h>
 
+#include "key_text.h"
 #include "piccoletto_text.h"
 #include "picture_settings.h"
 #include "pixel_font_imgui.h"
@@ -315,7 +316,13 @@ NavRequest quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const Localizatio
     float hint_y = height - MENU_MARGIN - touch_ui_text_height(ui, TouchText::normal);
     if (hint_y > y)
     {
-        touch_ui_text(ui, x + 1.0f, hint_y, piccoletto_text(strings, Str::quick_hint), palette->text_disabled, TouchText::normal);
+        char start[16] = {};
+        char close[16] = {};
+        char hint[96] = {};
+        key_text_mark(start, sizeof(start), "START");
+        key_text_mark(close, sizeof(close), "B");
+        std::snprintf(hint, sizeof(hint), piccoletto_text(strings, Str::quick_hint), start, close);
+        touch_ui_text(ui, x + 1.0f, hint_y, hint, palette->text_disabled, TouchText::normal);
     }
 
     float content = y + menu->scroll - top + MENU_MARGIN;
