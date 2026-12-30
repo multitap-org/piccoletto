@@ -360,7 +360,7 @@ NavRequest settings_screen_draw(SettingsScreen* screen, const TouchUi* ui, const
     int32_t offscreen_step = touch_ui_stepper(ui, "##max_offscreen", offscreen, x, y, column, CONTROL);
     if (offscreen_step != 0)
     {
-        change->next.max_offscreen = picture_max_offscreen_step(settings->max_offscreen, offscreen_step);
+        change->next.max_offscreen = piccoletto_settings_step_offscreen(settings->max_offscreen, offscreen_step);
         change->changed = true;
     }
     y += CONTROL;

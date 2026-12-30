@@ -13,6 +13,7 @@
 #include <string>
 
 #include "host_fs.h"
+#include "host_utf8.h"
 #include "localization.h"
 #include "net_client.h"
 #include "net_pair_flow.h"
@@ -39,6 +40,7 @@ static void check_library_keys(const Localization* strings)
         NetClientRefusal::refused,        NetClientRefusal::unknown_host,       NetClientRefusal::connection,
         NetClientRefusal::beacon_unreachable, NetClientRefusal::host_offline,   NetClientRefusal::no_route,
         NetClientRefusal::guest_full,     NetClientRefusal::guest_link,         NetClientRefusal::guest_kicked,
+        NetClientRefusal::guest_netplay_app, NetClientRefusal::guest_refused,   NetClientRefusal::guest_other_host,
     };
     for (size_t i = 0; i < sizeof(REFUSALS) / sizeof(REFUSALS[0]); i++)
     {
@@ -58,7 +60,7 @@ static void check_library_keys(const Localization* strings)
 static void check_glyphs(const char* text, const char* key, const char* language)
 {
     const char* cursor = text;
-    uint32_t codepoint = pixel_font_next_codepoint(&cursor);
+    uint32_t codepoint = host_utf8_next(&cursor);
     while (codepoint != 0)
     {
         uint8_t rows[PIXEL_FONT_CELL_HEIGHT] = {};
@@ -67,7 +69,7 @@ static void check_glyphs(const char* text, const char* key, const char* language
             std::printf("FAIL: %s %s: U+%04X has no glyph in the pixel font\n", language, key, codepoint);
             g_failures++;
         }
-        codepoint = pixel_font_next_codepoint(&cursor);
+        codepoint = host_utf8_next(&cursor);
     }
 }
 

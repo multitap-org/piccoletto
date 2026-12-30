@@ -46,7 +46,7 @@ const char* nav_request_name(NavRequest action)
         case NavRequest::hud:         return "HUD";
         case NavRequest::fold_squares: return "FOLD THE SQUARES";
         case NavRequest::measure:     return "MEASURE";
-        case NavRequest::go_headless: return "GO HEADLESS";
+        case NavRequest::go_headless: return "HEADLESS MODE";
         case NavRequest::play_on_host: return "PLAY ON THE HOST";
         case NavRequest::pause:       return "PAUSE";
         case NavRequest::start_console: return "START CONSOLE";
@@ -182,7 +182,7 @@ NavRequest quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const Localizatio
             int32_t offscreen_step = touch_ui_stepper(list, "##quick_max_offscreen", offscreen, x, y, inner, ROW);
             if (offscreen_step != 0)
             {
-                change->next.max_offscreen = picture_max_offscreen_step(settings->max_offscreen, offscreen_step);
+                change->next.max_offscreen = piccoletto_settings_step_offscreen(settings->max_offscreen, offscreen_step);
                 change->changed = true;
                 menu->settings_changed = true;
             }

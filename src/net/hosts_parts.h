@@ -12,6 +12,7 @@
 #include <SDL3/SDL_log.h>
 #include <SDL3/SDL_platform.h>
 
+#include "host_hex.h"
 #include "net_beacon.h"      // NET_BEACON_DEFAULT_SERVER
 #include "net_pair_link.h"
 #include "net_pairing.h"

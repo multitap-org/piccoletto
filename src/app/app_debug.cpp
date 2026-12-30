@@ -45,7 +45,7 @@ static const DebugPreview PREVIEWS[] = {
     {"remote_play-menu", "REMOTE PLAY: QUICK MENU"},
     {"remote_play-intro", "REMOTE PLAY: CONNECTING"},
     {"remote_play-connecting", "REMOTE PLAY: RECONNECTING (HOST SILENT, COUNTDOWN)"},
-    {"remote_play-headless", "REMOTE PLAY: GO HEADLESS CARD"},
+    {"remote_play-headless", "REMOTE PLAY: HEADLESS MODE CARD"},
     {"remote_play-console", "REMOTE PLAY: A LINK CONSOLE (GBA 2, ▶ GBA 3 IN THE QUICK MENU)"},
     {"remote_play-stats", "REMOTE PLAY: STATISTICS (A SLOW HOST)"},
     {"remote_play-hud-good", "REMOTE PLAY: HUD (A GOOD CONNECTION)"},
@@ -158,7 +158,7 @@ bool debug_preview_setup(App* app, const char* name, Screen* screen, PreviewOver
     }
     if (std::strcmp(name, "remote_play-headless") == 0)
     {
-        // GO HEADLESS's card, as the owner sees it when the stream starts (no host needed).
+        // HEADLESS MODE's card, as the owner sees it when the stream starts (no host needed).
         app->testing = true;
         app->testing_headless_card = true;
         *screen = Screen::remote_play;

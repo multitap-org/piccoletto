@@ -70,7 +70,7 @@ float title_bar_port_leds(const TouchUi* ui, float x, float y, int32_t port)
 }
 
 // REMOTE PLAY's part of the text: frames a second and the stream's rate,
-// GO HEADLESS, the host's frame delay, and losses when there are any.
+// HEADLESS MODE, the host's frame delay, and losses when there are any.
 void title_bar_stream_text(const Localization* strings, const PadLink* link, char* out, size_t capacity)
 {
     out[0] = '\0';
@@ -83,7 +83,7 @@ void title_bar_stream_text(const Localization* strings, const PadLink* link, cha
     char* rest = out;
     size_t room = capacity;
     int more = written;
-    // GO HEADLESS: the host's window is hidden, the game is here.
+    // HEADLESS MODE: the host's window is hidden, the game is here.
     if (more > 0 && static_cast<size_t>(more) < room && link->headless)
     {
         rest += more;

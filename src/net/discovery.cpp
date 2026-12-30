@@ -19,7 +19,7 @@
 // NET_DISCOVERY_LIST_GONE_SECONDS.
 void discovery_match_known(Hosts* hosts)
 {
-    net_discovery_list_mark_paired(&hosts->found.list, &hosts->net.client.trust);
+    net_discovery_list_mark_paired(&hosts->found.list, &hosts->net.client.paired.trust);
     for (size_t i = 0; i < hosts->known.list.size(); i++)
     {
         KnownHost* host = &hosts->known.list[i];

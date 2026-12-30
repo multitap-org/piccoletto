@@ -20,9 +20,10 @@ const PICCOLETTO_SCREEN = { home: 0, pair: 1, gamepad: 2, remote_play: 3, settin
 // The themes' names in the page's sentence case, by the app's keys (retroui's
 // retro_ui_theme_key; the state's settings.themes says which are HD).
 const PICCOLETTO_THEME_NAMES = {
-  blue: 'Blue', purple: 'Atomic purple', zsnes: 'ZSNES', black: 'Black', gray8: '8-bit gray', red8: '8-bit red',
+  blue: 'Blue', purple: 'Indigo', zsnes: 'ZSNES', black: 'Black', gray8: '8-bit gray', red8: '8-bit red',
   gray16a: '16-bit gray A', gray16b: '16-bit gray B', xenon_white: 'Xenon white', acid_black: 'Acid black',
   dolphin_white: 'Dolphin white', dolphin_black: 'Dolphin black', gray32: '32-bit gray', monolith_black: 'Monolith black',
+  black_hd: 'Black', spice: 'Spice',
 };
 const PICCOLETTO_POLL_MS = 100;
 // REMOTE PLAY's HUD: how good the connection is, as 4..1 lit bars. The first

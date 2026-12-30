@@ -77,7 +77,7 @@ void stream_view_update(StreamView* view, Hosts* hosts, AppShell* shell)
 // for the GPU). False when it failed (logged by VideoOutput; the stage is empty).
 static bool hold_stage(StreamView* view, const ShaderLibrary* library, AppShell* shell, uint32_t stage, const char* path)
 {
-    if (video_output_stage_preset(&view->output, stage) == path)
+    if (*video_output_stage_preset(&view->output, stage) == path)
     {
         return true;
     }

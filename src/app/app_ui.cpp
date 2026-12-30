@@ -225,7 +225,7 @@ static WatchCard watch_card_state(App* app)
     return card;
 }
 
-// --- GO HEADLESS's card --------------------------------------------------------
+// --- HEADLESS MODE's card --------------------------------------------------------
 
 constexpr uint64_t HEADLESS_CARD_MS = 8000;
 
@@ -259,7 +259,7 @@ bool headless_card_shown(App* app, uint64_t now_ms)
 }
 
 // retroui's HUD card, as piccolo's: "[HEADLESS] ONLY YOU SEE THE GAME" /
-// "[START]o GO HEADLESS", the ring filling while START is held.
+// "[START]o HEADLESS MODE", the ring filling while START is held.
 // At the bottom right, as piccolo's cards, over the squares when they are
 // there. With the pad on the screen, which has its buttons there: at the
 // picture's bottom upright, the top sideways, and under the squares over a
@@ -461,7 +461,7 @@ static float first_start_guide(App* app, bool draw)
     bar.count = 2;
     bar.items[0].key_count = 1;
     bar.items[0].keys[0] = pad_keys ? accept : "TAB";
-    bar.items[0].faces[0] = pad_keys ? GuideBarFace::b : GuideBarFace::none;   // (the bottom button: RetroPad's B place)
+    bar.items[0].faces[0] = pad_keys ? RetroUiFace::b : RetroUiFace::none;   // (the bottom button: RetroPad's B place)
     bar.items[0].word = piccoletto_text(&app->strings, pad_keys ? Str::guide_pick : Str::guide_next);
     bar.items[1].key_count = 1;
     bar.items[1].keys[0] = pad_keys ? "START" : "ENTER";

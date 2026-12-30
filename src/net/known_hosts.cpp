@@ -15,7 +15,7 @@ constexpr const char* LAST_SECTION = "last";
 static std::string key_section(const uint8_t* key)
 {
     char hex[2 * NET_KEY_SIZE + 1];
-    net_bytes_to_hex(key, NET_KEY_SIZE, hex, sizeof(hex));
+    host_bytes_to_hex(key, NET_KEY_SIZE, hex, sizeof(hex));
     return std::string("host:") + hex;
 }
 
@@ -233,9 +233,9 @@ int32_t hosts_first_shown(const Hosts* hosts)
 void known_hosts_rebuild(Hosts* hosts)
 {
     hosts->known.list.clear();
-    for (size_t i = 0; i < hosts->net.client.trust.devices.size(); i++)
+    for (size_t i = 0; i < hosts->net.client.paired.trust.devices.size(); i++)
     {
-        const NetTrustedDevice* device = &hosts->net.client.trust.devices[i];
+        const NetTrustedDevice* device = &hosts->net.client.paired.trust.devices[i];
         KnownHost host;
         std::memcpy(host.key, device->key, NET_KEY_SIZE);
         host.name = device->name;
@@ -252,7 +252,7 @@ void known_hosts_rebuild(Hosts* hosts)
         }
         hosts->known.list.push_back(host);
     }
-    hosts->known.generation = hosts->net.client.trust_generation;
+    hosts->known.generation = hosts->net.client.paired.generation;
     discovery_match_known(hosts);
 }
 
@@ -261,7 +261,7 @@ void known_hosts_rebuild(Hosts* hosts)
 // own unpairing); -1 for any other change.
 static int32_t removed_place(const Hosts* hosts)
 {
-    const std::vector<NetTrustedDevice>* devices = &hosts->net.client.trust.devices;
+    const std::vector<NetTrustedDevice>* devices = &hosts->net.client.paired.trust.devices;
     if (hosts->known.list.size() != devices->size() + 1)
     {
         return -1;
@@ -292,7 +292,7 @@ static int32_t removed_place(const Hosts* hosts)
 // `may_rebuild`: no connection is running that holds an index into it).
 void known_hosts_refresh(Hosts* hosts, bool may_rebuild)
 {
-    const std::vector<NetTrustedDevice>* devices = &hosts->net.client.trust.devices;
+    const std::vector<NetTrustedDevice>* devices = &hosts->net.client.paired.trust.devices;
     bool same = devices->size() == hosts->known.list.size();
     for (size_t i = 0; same && i < devices->size(); i++)
     {
@@ -334,7 +334,7 @@ void known_hosts_refresh(Hosts* hosts, bool may_rebuild)
             host->granted = device->granted;
         }
     }
-    hosts->known.generation = hosts->net.client.trust_generation;
+    hosts->known.generation = hosts->net.client.paired.generation;
 }
 
 // Where a host held by its place in the list is once the one at `removed` left.

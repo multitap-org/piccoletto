@@ -27,7 +27,7 @@ struct PadLink
     uint32_t  lost = 0;         // frames lost
     uint32_t  audio_gaps = 0;   // lost audio filled in
     int32_t   delay_ms = -1;    // the host's frame delay for the stream (-1 = not known)
-    bool      headless = false; // GO HEADLESS: this phone has the game
+    bool      headless = false; // HEADLESS MODE: this phone has the game
     // REMOTE PLAY's STATS (stream_stats.h): this side's last second...
     uint32_t  decode_us = 0;    // decoding a frame, on average
     uint32_t  not_shown = 0;    // whole frames dropped before they were shown (the queue was past its depth)

@@ -33,13 +33,13 @@ bool hosts_create(Hosts* hosts, const char* settings_folder, const NetDeviceInfo
         return false;
     }
     // This phone's key and the paired list, as piccolo opens its own
-    // (multitap-net's net_open_identity_load: the identity made the first time,
+    // (multitap-net's net_identity_open: the identity made the first time,
     // the hosts' old list from before 2026-11-25 merged once, never into a
     // list that is there but unreadable).
     hosts->identity_path = dir + "/" + NET_IDENTITY_FILE;
     hosts->identity_unreadable = false;
     NetKeypair identity;
-    NetIdentityLoad load = net_open_identity_load(settings_folder, &identity, &hosts->trust_path);
+    NetIdentityLoad load = net_identity_open(settings_folder, &identity, &hosts->trust_path);
     if (load != NetIdentityLoad::loaded && load != NetIdentityLoad::created)
     {
         // A key that is there but unreadable (never made anew: that would
@@ -181,7 +181,7 @@ static void on_message(Hosts* hosts, const NetClientEvent* event)
 static void update_locked(Hosts* hosts, double now)
 {
     discovery_send(hosts, now);
-    hosts->trust_unreadable = !hosts->net.client.trust_readable;
+    hosts->trust_unreadable = !hosts->net.client.paired.readable;
     NetClientEvent event;
     while (net_client_service_next(&hosts->net, &event))
     {
@@ -214,6 +214,10 @@ static void update_locked(Hosts* hosts, double now)
             break;
         case NetClientEventType::code_needed:
             break;   // (the try's alone: it took it above)
+        case NetClientEventType::netplay_room:
+        case NetClientEventType::netplay_core_ok:
+        case NetClientEventType::netplay_players:
+            break;   // (piccolo's rooms: a host never tells them to a piccoletto)
         case NetClientEventType::closed:
             host_link_closed(hosts, &event);
             break;
@@ -224,7 +228,7 @@ static void update_locked(Hosts* hosts, double now)
     // or less rebuilds the list, when nothing holds an index into it (FORGET's
     // connection, net_client_unpairing, included: the host leaves the list
     // once it's over).
-    if (hosts->known.generation != hosts->net.client.trust_generation && !net_client_unpairing(&hosts->net.client))
+    if (hosts->known.generation != hosts->net.client.paired.generation && !net_client_unpairing(&hosts->net.client))
     {
         known_hosts_refresh(hosts, !host_link_busy(hosts));
     }

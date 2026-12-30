@@ -36,11 +36,11 @@ struct QuickMenu
     bool  settings_changed = false;    // SHADER, the picture or PACING changed: save them when it closes
 };
 
-// GO HEADLESS's item (REMOTE PLAY while streaming).
+// HEADLESS MODE's item (REMOTE PLAY while streaming).
 enum class HeadlessItem
 {
     none,
-    go,          // GO HEADLESS
+    go,          // HEADLESS MODE
     give_back,   // PLAY ON <host>
 };
 

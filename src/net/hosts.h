@@ -174,7 +174,7 @@ enum class LinkStatus
 // The paired hosts and hosts.cfg (known_hosts.cpp).
 struct HostsKnown
 {
-    std::vector<KnownHost> list;                // the same order as client.trust.devices
+    std::vector<KnownHost> list;                // the same order as client.paired.trust.devices
     uint32_t               generation = 0;      // the device file's generation `list` was built from
     std::string            info_path;           // hosts.cfg
     SettingsFile           info;
@@ -247,7 +247,7 @@ struct HostsStream
     bool                   has_tuning_result = false;
     bool                   game_known = false;  // the host has said whether a game runs (game_state)
     NetGameState           game;
-    // GO HEADLESS (Andrés): this phone took the game, piccolo's window is
+    // HEADLESS MODE (Andrés): this phone took the game, piccolo's window is
     // hidden (headless_state). Ends with the stream or the connection.
     bool                   headless_on = false;      // the host runs headless
     bool                   headless_yours = false;   // ... for this phone
@@ -325,7 +325,7 @@ struct Hosts
     uint16_t               discovery_port = 0;
     uint32_t               next_request = 1;    // ids for requests to the host
     bool                   trust_unreadable = false;   // net_devices.cfg is there but could not be read: a pairing
-                                                       // isn't saved (the client's trust_readable, read each frame)
+                                                       // isn't saved (the client's paired.readable, read each frame)
 
     // One part per file of src/net.
     HostsKnown             known;               // known_hosts.cpp
@@ -477,11 +477,11 @@ void hosts_request_devices(Hosts* hosts);
 // again with START). The host sends the new list.
 void hosts_move_device(Hosts* hosts, const NetDevice* device, int8_t port);
 
-// GO HEADLESS: take the game (the host's window hides; needs STREAM and the
+// HEADLESS MODE: take the game (the host's window hides; needs STREAM and the
 // stream running) or give it back. The host answers with its state
 // (headless_on / headless_yours), also when it refused.
 void hosts_go_headless(Hosts* hosts, bool on);
-// GO HEADLESS is offered: the owner's (a paired host), never a guest's.
+// HEADLESS MODE is offered: the owner's (a paired host), never a guest's.
 bool hosts_headless_offered(const Hosts* hosts);
 // ▶ GBA N: the console offered (its short name, "" = none; never on a guest
 // link), and starting it.

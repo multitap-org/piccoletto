@@ -42,7 +42,7 @@ enum class WebCommand : int32_t
     set_shader = 9,       // a: the preset index (the GPU path's list)
     set_pacing = 10,      // a: 0 latency, 1 balanced, 2 smooth
     set_vibrate = 11,     // a: 1 on
-    headless = 12,        // a: 1 GO HEADLESS, 0 PLAY ON the host
+    headless = 12,        // a: 1 HEADLESS MODE, 0 PLAY ON the host
     pause = 13,           // the host's PAUSE (toggles)
     devices = 14,         // a: 1 asks for the host's ports (DEVICES shown), 0 not
     move_device = 15,     // a: index in the host's device list, text: its name, b: the port (0-based; -1 = none)

@@ -105,6 +105,9 @@ struct PiccolettoSettings
     bool          first_start_done = false;
 };
 
+// MAX OFFSCREEN moved by `steps` steps (- / +), kept in its range and on its steps.
+double piccoletto_settings_step_offscreen(double percent, int32_t steps);
+
 // STATISTICS changed: OFF keeps the level for the HUD square and the quick menu.
 void piccoletto_settings_set_statistics(PiccolettoSettings* settings, uint32_t statistics);
 // OFF, or the last level again.

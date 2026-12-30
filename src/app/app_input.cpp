@@ -120,7 +120,7 @@ void update_gamepad_ui(App* app, uint64_t now_ms)
         }
         // Holding START opens the quick menu (START reaches the host
         // meanwhile: the game may pause, which fits a menu opening).
-        // While GO HEADLESS's card shows, it takes the hold instead (send_pad).
+        // While HEADLESS MODE's card shows, it takes the hold instead (send_pad).
         if (input_hold_update(&app->input.start_hold, real_gamepad_held(pads, SDL_GAMEPAD_BUTTON_START), now_ms, INPUT_LONG_PRESS_MS))
         {
             if (!headless_card_shown(app, now_ms))
@@ -218,7 +218,7 @@ void send_pad(App* app, double now)
             retropad_merge(&pad, &page);
         }
     }
-    // GO HEADLESS's card: START held on whatever plays, the touch pad and the
+    // HEADLESS MODE's card: START held on whatever plays, the touch pad and the
     // keyboard too (only a gamepad's counted: Andrés, 2026-12-25). That START
     // is the card's, not the game's, which paused with it (Andrés,
     // 2026-12-25): it isn't sent until it's let go, and a short one reaches
@@ -235,7 +235,7 @@ void send_pad(App* app, double now)
     }
     if (pressed == InputTapHoldEvent::hold)
     {
-        SDL_Log("START held: GO HEADLESS (its card)");
+        SDL_Log("START held: HEADLESS MODE (its card)");
         hosts_go_headless(&app->hosts, true);
         app->screens.headless_card_since = 0;
         app->testing_headless_card = false;

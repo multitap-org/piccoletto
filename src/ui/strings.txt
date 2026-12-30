@@ -83,6 +83,9 @@ net_refused_no_route = THE NETWORKS DIDN'T LET US THROUGH.
 net_refused_guest_full = SESSION FULL: ALL SEATS ARE TAKEN
 net_refused_guest_link = THIS SESSION ENDED, OR THE HOST MADE A NEW LINK
 net_refused_guest_kicked = THE HOST REMOVED YOU FROM THIS SESSION
+net_refused_guest_netplay_app = THIS NETPLAY ROOM IS FOR PICCOLO ONLY
+net_refused_guest_refused = THE HOST DIDN'T LET THIS DEVICE IN
+net_refused_guest_other_host = ANOTHER DEVICE ANSWERED FOR THE HOST. TRY AGAIN.
 guest_host_ended = THE HOST ENDED THE STREAM
 
 # SETTINGS
@@ -163,7 +166,7 @@ settings_about = ABOUT
 settings_version = PICCOLETTO %s
 settings_about_line = PICCOLO'S COMPANION · MIT LICENSE
 theme_blue = BLUE
-theme_purple = ATOMIC PURPLE
+theme_purple = INDIGO
 theme_zsnes = ZSNES
 theme_black = BLACK
 theme_gray8 = 8-BIT GRAY
@@ -176,6 +179,8 @@ theme_dolphin_white = DOLPHIN WHITE
 theme_dolphin_black = DOLPHIN BLACK
 theme_gray32 = 32-BIT GRAY
 theme_monolith_black = MONOLITH BLACK
+theme_black_hd = BLACK
+theme_spice = SPICE
 theme_hd_suffix = (HD)
 
 # FIRST START (shown once, before HOME)
@@ -222,8 +227,10 @@ pad_edit_group_face = BUTTONS
 pad_edit_group_center = SELECT / START
 pad_edit_group_left_stick = LEFT STICK
 pad_edit_group_right_stick = RIGHT STICK
+pad_edit_group_second_dpad = SECOND D-PAD
+pad_edit_group_keypad = KEYPAD
 pad_edit_squares = MENU ROW
-quick_go_headless = GO HEADLESS
+quick_go_headless = HEADLESS MODE
 quick_play_on = PLAY ON %s
 quick_devices = DEVICES
 quick_hide_touch = HIDE OVERLAY

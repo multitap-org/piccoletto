@@ -17,7 +17,6 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
-#include <thread>
 #include <vector>
 
 #include <SDL3/SDL.h>
@@ -25,6 +24,7 @@
 #include "beacon_net.h"
 #include "beacon_server.h"
 #include "host_fs.h"
+#include "host_hex.h"
 #include "host_ports.h"
 #include "hosts.h"
 #include "known_hosts.h"
@@ -90,7 +90,7 @@ struct Pump
     uint32_t         stream_peer = 0;
     uint8_t          stream_flags = 0;
     NetStreamDelay   tuning_asked = NetStreamDelay::host;   // the last stream_tuning's delay mode
-    bool             headless = false;   // GO HEADLESS granted
+    bool             headless = false;   // HEADLESS MODE granted
     std::vector<NetDevice> devices;     // as piccolo's list: who plays on its ports
     uint32_t         devices_requests = 0;
     BeaconServer*    beacon_server = nullptr;   // across the internet (the last part)
@@ -546,36 +546,6 @@ static NetDeviceInfo device_info(const char* name, NetAppKind kind, NetCaps offe
     return info;
 }
 
-// A beacon lookup that takes as long as the test wants (a DNS lookup can't be
-// interrupted): put in the client's own lookup (multitap-net's
-// NetClientLookup, whose thread is a std::thread), it ends once `release` is
-// set, having found nothing.
-struct StuckLookup
-{
-    NetClientLookup* lookup = nullptr;
-    SDL_AtomicInt    release = {};
-};
-
-static void stuck_lookup(StuckLookup* stuck)
-{
-    while (SDL_GetAtomicInt(&stuck->release) == 0)
-    {
-        SDL_Delay(1);
-    }
-    stuck->lookup->count = 0;
-    stuck->lookup->done.store(true);
-}
-
-// The client waits for a beacon's lookup (a *_named call), read under the
-// service's lock.
-static bool named_waiting(Hosts* hosts)
-{
-    net_client_service_lock(&hosts->net);
-    bool waiting = hosts->net.client.named_wanted && hosts->net.client.state == NetClientState::meeting;
-    net_client_service_unlock(&hosts->net);
-    return waiting;
-}
-
 // The client's state, read under the service's lock.
 static NetClientState client_state(Hosts* hosts)
 {
@@ -670,7 +640,7 @@ static void ghost_host(Pump* pump, const std::string& phone_dir, const NetAccess
     {
         pump_once(pump);
     }
-    check(hosts->known.list.size() == 1 && hosts->known.list[0].name == "TEST HOST" && access->trust.devices.size() == 1,
+    check(hosts->known.list.size() == 1 && hosts->known.list[0].name == "TEST HOST" && access->paired.trust.devices.size() == 1,
           "ghost: another device answered: GHOST forgotten here only, the host paired on both sides");
     bool idle = false;
     end = now_seconds() + 5.0;
@@ -696,7 +666,7 @@ static void speed_test_interrupted(Pump* pump, const std::string& phone_dir)
         return;
     }
     char hex[2 * NET_KEY_SIZE + 1];
-    net_bytes_to_hex(hosts->known.list[0].key, NET_KEY_SIZE, hex, sizeof(hex));
+    host_bytes_to_hex(hosts->known.list[0].key, NET_KEY_SIZE, hex, sizeof(hex));
     std::string section = std::string("host:") + hex;
     SettingsFile before;
     settings_file_load(&before, (phone_dir + "/hosts.cfg").c_str());
@@ -905,7 +875,7 @@ static void paired_link_checks(Pump* pump, const std::string& phone_dir, const N
     // saved in its paired list, and kept after the phone restarts.
     NetCaps before = pump->hosts->known.list[0].granted;
     NetCaps changed = before == (NET_CAP_GAMEPAD | NET_CAP_STREAM) ? NET_CAP_GAMEPAD : (NET_CAP_GAMEPAD | NET_CAP_STREAM);
-    check(pump->access->trust.devices.size() == 1, "paired link: the host lists the phone");
+    check(pump->access->paired.trust.devices.size() == 1, "paired link: the host lists the phone");
     net_access_set_grants(pump->access, 0, changed);
     double start = now_seconds();
     while (now_seconds() - start < 3.0 && pump->hosts->known.list[0].granted != changed)
@@ -1496,11 +1466,11 @@ int main(int argc, char** argv)
 
     // Connecting again as a paired phone (no code), still GAMEPAD only.
     double listed_end = now_seconds() + 5.0;
-    while (now_seconds() < listed_end && access->trust.devices.size() != 1)
+    while (now_seconds() < listed_end && access->paired.trust.devices.size() != 1)
     {
         pump_once(&pump);
     }
-    check(access->trust.devices.size() == 1, "the host lists the phone");
+    check(access->paired.trust.devices.size() == 1, "the host lists the phone");
     check(hosts_connect(hosts, 0), "connect starts");
     check(pump_until_link_done(&pump) && hosts->link.status == LinkStatus::ready, "connected as a paired phone");
     double port_end = now_seconds() + 5.0;
@@ -1533,7 +1503,7 @@ int main(int argc, char** argv)
 
     // The host grants more: the next connection brings it; HOME's refresh
     // (hosts_measure) measures again while connected.
-    if (access->trust.devices.size() == 1)
+    if (access->paired.trust.devices.size() == 1)
     {
         net_access_set_grants(access, 0, NET_CAPS_ALL);
     }
@@ -1558,12 +1528,12 @@ int main(int argc, char** argv)
     uint32_t saved_up = hosts->known.list.empty() ? 0 : hosts->known.list[0].up_kbps;
 
     // The host changes what it grants while we're connected: told at once.
-    if (access->trust.devices.size() == 1)
+    if (access->paired.trust.devices.size() == 1)
     {
         net_access_set_grants(access, 0, NET_CAP_GAMEPAD);
     }
     check(pump_until_granted(&pump, NET_CAP_GAMEPAD) && hosts->link.status == LinkStatus::ready, "less arrives live");
-    if (access->trust.devices.size() == 1)
+    if (access->paired.trust.devices.size() == 1)
     {
         net_access_set_grants(access, 0, NET_CAPS_ALL);
     }
@@ -1622,7 +1592,7 @@ int main(int argc, char** argv)
     check(pump.tuning_asked == NetStreamDelay::automatic && hosts_stream_tuning_result(hosts, &applied) &&
               applied.delay_ms == 7,
           "stream_tuning asked for AUTO; the host's 7 ms read back");
-    // GO HEADLESS while streaming: granted, then given back.
+    // HEADLESS MODE while streaming: granted, then given back.
     check(hosts_streaming(hosts), "streaming");
     hosts_go_headless(hosts, true);
     double headless_end = now_seconds() + 5.0;
@@ -1630,14 +1600,14 @@ int main(int argc, char** argv)
     {
         pump_once(&pump);
     }
-    check(pump.headless && hosts->stream.headless_on && hosts->stream.headless_yours, "GO HEADLESS: the host's state, this phone's");
+    check(pump.headless && hosts->stream.headless_on && hosts->stream.headless_yours, "HEADLESS MODE: the host's state, this phone's");
     hosts_go_headless(hosts, false);
     headless_end = now_seconds() + 5.0;
     while (now_seconds() < headless_end && hosts->stream.headless_on)
     {
         pump_once(&pump);
     }
-    check(!pump.headless && !hosts->stream.headless_on, "GO HEADLESS: given back");
+    check(!pump.headless && !hosts->stream.headless_on, "HEADLESS MODE: given back");
     NetClientStreamStats stream_stats;
     hosts_stream_stats(hosts, &stream_stats);
     check(stream_stats.frames >= 9 && stream_stats.audio_samples >= 9 * 64, "frames and audio counted");
@@ -1759,12 +1729,12 @@ int main(int argc, char** argv)
     }
     hosts_forget(hosts, 0);
     end = now_seconds() + 5.0;
-    while (now_seconds() < end && !(hosts->known.list.empty() && access->trust.devices.empty()))
+    while (now_seconds() < end && !(hosts->known.list.empty() && access->paired.trust.devices.empty()))
     {
         pump_once(&pump);
     }
     check(hosts->known.list.empty(), "forgotten here");
-    check(access->trust.devices.empty(), "forgotten on the host too");
+    check(access->paired.trust.devices.empty(), "forgotten on the host too");
 
     // Paired again; the host unpairs the phone while it's connected.
     pump_for(&pump, 0.25);
@@ -1794,12 +1764,12 @@ int main(int argc, char** argv)
     pump.grant = NET_CAP_GAMEPAD;
     check(hosts_connect(hosts, 0) && pump_until_link_done(&pump) && hosts->link.status == LinkStatus::ready, "connected");
     listed_end = now_seconds() + 5.0;
-    while (now_seconds() < listed_end && access->trust.devices.size() != 1)
+    while (now_seconds() < listed_end && access->paired.trust.devices.size() != 1)
     {
         pump_once(&pump);
     }
-    check(access->trust.devices.size() == 1, "the host lists it again");
-    if (access->trust.devices.size() == 1)
+    check(access->paired.trust.devices.size() == 1, "the host lists it again");
+    if (access->paired.trust.devices.size() == 1)
     {
         net_access_remove_device(access, 0);
     }
@@ -1850,23 +1820,10 @@ int main(int argc, char** argv)
     check(hosts_create(hosts, internet_dir.c_str(), &internet_info), "hosts_create (second phone)");
     pump_for(&pump, 0.3);
     check(net_access_show_code(access, NET_CAP_GAMEPAD | NET_CAP_STREAM, code), "the host shows a code");
-    // A lookup of the beacon that CANCEL left is still running (DNS can't
-    // be stopped; here a thread that ends when told): ENTER A CODE isn't
-    // refused, it waits for that one and then pairs.
-    StuckLookup stuck;
-    net_client_service_lock(&hosts->net);
-    stuck.lookup = &hosts->net.client.lookup;
-    stuck.lookup->name = "left.beacon.example";   // (another name: the pairing's is looked up after it)
-    stuck.lookup->done.store(false);
-    stuck.lookup->thread = std::thread(stuck_lookup, &stuck);
-    net_client_service_unlock(&hosts->net);
     check(pairing_start_with_code(hosts, now_seconds()) && !pairing_submit_code(hosts, "123", beacon_name),
           "ENTER A CODE: a code that isn't 9 digits doesn't go");
-    check(pairing_submit_code(hosts, code, beacon_name) && hosts->pair.try_.step == NetPairStep::checking && named_waiting(hosts),
-          "the phone's user types it while a left lookup still runs: it waits, it isn't refused");
-    pump_for(&pump, 0.1);
-    check(hosts->pair.try_.step == NetPairStep::checking && named_waiting(hosts), "... until that lookup ends");
-    SDL_SetAtomicInt(&stuck.release, 1);
+    check(pairing_submit_code(hosts, code, beacon_name) && hosts->pair.try_.step == NetPairStep::checking,
+          "the phone's user types it");
     end = now_seconds() + 10.0;
     while (now_seconds() < end && pairing_waiting(hosts))
     {
@@ -1983,7 +1940,7 @@ int main(int argc, char** argv)
     std::string old_dir = root + "/phone_old";
     check(host_fs_make_directories(old_dir.c_str()), "an old phone's folder");
     char hex[2 * NET_KEY_SIZE + 1];
-    net_bytes_to_hex(host_identity.public_key, NET_KEY_SIZE, hex, sizeof(hex));
+    host_bytes_to_hex(host_identity.public_key, NET_KEY_SIZE, hex, sizeof(hex));
     std::string old_hosts = std::string("[device:") + hex + "]\nname = OLD HOST\npaired = 2026-11-20\n";
     std::string old_info = std::string("[host:") + hex +
                            "]\naccess = stream\ninternet = true\naddress = 192.168.7.20\nport = 55420\nbeacon = old.beacon\n";

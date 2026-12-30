@@ -92,7 +92,8 @@ void touch_pad_set_words(TouchPad* pad, const Localization* strings)
     const Str GROUPS[PAD_GROUP_COUNT] = {Str::pad_edit_group_left_shoulders, Str::pad_edit_group_right_shoulders,
                                          Str::pad_edit_group_dpad,           Str::pad_edit_group_face,
                                          Str::pad_edit_group_center,         Str::pad_edit_group_left_stick,
-                                         Str::pad_edit_group_right_stick};
+                                         Str::pad_edit_group_right_stick,    Str::pad_edit_group_second_dpad,
+                                         Str::pad_edit_group_keypad};
     for (int32_t g = 0; g < PAD_GROUP_COUNT; g++)
     {
         words->groups[g] = piccoletto_text(strings, GROUPS[g]);

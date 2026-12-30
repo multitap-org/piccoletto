@@ -233,7 +233,7 @@ void run_web_commands(App* app)
             }
             break;
         case WebCommand::set_max_offscreen:
-            app->settings.max_offscreen = picture_max_offscreen_step(static_cast<double>(command.a) * 0.5, 0);
+            app->settings.max_offscreen = piccoletto_settings_step_offscreen(static_cast<double>(command.a) * 0.5, 0);
             save_settings(app);
             break;
         case WebCommand::set_filter:

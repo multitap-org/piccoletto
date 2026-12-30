@@ -63,6 +63,9 @@ AppLanguage piccoletto_settings_language(const PiccolettoSettings* settings)
     return language;
 }
 
+// MAX OFFSCREEN's - / +, in percent (piccolo's step).
+constexpr double OFFSCREEN_STEP = 0.5;
+
 // The index of `value` in `keys`, or `fallback`.
 static int32_t find_key(const char* value, const char* const* keys, int32_t count, int32_t fallback)
 {
@@ -78,6 +81,13 @@ static int32_t find_key(const char* value, const char* const* keys, int32_t coun
         }
     }
     return fallback;
+}
+
+// A picture setting's place in its list (frontends-common's picture_settings.h).
+static uint32_t picture_index(const SettingsFile* file, const char* key, const char* const* keys, uint32_t count, uint32_t fallback)
+{
+    return static_cast<uint32_t>(
+        find_key(settings_file_get(file, "", key), keys, static_cast<int32_t>(count), static_cast<int32_t>(fallback)));
 }
 
 // The bytes of `text` that fit `limit` without leaving a UTF-8 character in
@@ -294,15 +304,14 @@ void piccoletto_settings_load(PiccolettoSettings* settings, const SettingsFile* 
     const char* shader = settings_file_get(file, "", shader_key(settings->shader_gl));
     settings->shader = shader != nullptr ? shader_preset_find(settings->shader_gl, shader) : 0;
     // The picture: piccolo's values (frontends-common's picture_settings.h).
-    settings->scaling = picture_key_index(PICTURE_SCALING_KEYS, PICTURE_SCALING_COUNT,
-                                          settings_file_get(file, "", "remote_play_scaling"), PICTURE_SCALING_DEFAULT);
+    settings->scaling = picture_index(file, "remote_play_scaling", PICTURE_SCALING_KEYS, PICTURE_SCALING_COUNT,
+                                      PICTURE_SCALING_DEFAULT);
     const char* offscreen = settings_file_get(file, "", "remote_play_max_offscreen");
-    settings->max_offscreen = offscreen != nullptr ? picture_max_offscreen_step(std::strtod(offscreen, nullptr), 0)
+    settings->max_offscreen = offscreen != nullptr ? piccoletto_settings_step_offscreen(std::strtod(offscreen, nullptr), 0)
                                                    : PICTURE_MAX_OFFSCREEN_DEFAULT;
-    settings->filter = picture_key_index(PICTURE_FILTER_KEYS, PICTURE_FILTER_COUNT, settings_file_get(file, "", "remote_play_filter"),
-                                         PICTURE_FILTER_DEFAULT);
-    settings->color_profile = picture_key_index(PICTURE_COLOR_PROFILE_KEYS, PICTURE_COLOR_PROFILE_COUNT,
-                                                settings_file_get(file, "", "remote_play_color_profile"), PICTURE_COLOR_PROFILE_NONE);
+    settings->filter = picture_index(file, "remote_play_filter", PICTURE_FILTER_KEYS, PICTURE_FILTER_COUNT, PICTURE_FILTER_DEFAULT);
+    settings->color_profile = picture_index(file, "remote_play_color_profile", PICTURE_COLOR_PROFILE_KEYS,
+                                            PICTURE_COLOR_PROFILE_COUNT, PICTURE_COLOR_PROFILE_NONE);
 }
 
 void piccoletto_settings_save(const PiccolettoSettings* settings, SettingsFile* file)
@@ -379,6 +388,18 @@ void piccoletto_settings_set_statistics(PiccolettoSettings* settings, uint32_t s
     {
         settings->statistics_shown = settings->statistics;
     }
+}
+
+double piccoletto_settings_step_offscreen(double percent, int32_t steps)
+{
+    // On the steps (a value from a file may be between two), then moved.
+    double value = std::round(percent / OFFSCREEN_STEP) * OFFSCREEN_STEP;
+    value += static_cast<double>(steps) * OFFSCREEN_STEP;
+    if (!(value >= PICTURE_MAX_OFFSCREEN_MIN))   // (NaN too)
+    {
+        return PICTURE_MAX_OFFSCREEN_MIN;
+    }
+    return value > PICTURE_MAX_OFFSCREEN_MAX ? PICTURE_MAX_OFFSCREEN_MAX : value;
 }
 
 void piccoletto_settings_toggle_statistics(PiccolettoSettings* settings)

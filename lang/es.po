@@ -239,6 +239,18 @@ msgctxt "net_refused_guest_kicked"
 msgid "THE HOST REMOVED YOU FROM THIS SESSION"
 msgstr "EL ANFITRIÓN TE SACÓ DE ESTA SESIÓN"
 
+msgctxt "net_refused_guest_netplay_app"
+msgid "THIS NETPLAY ROOM IS FOR PICCOLO ONLY"
+msgstr "ESTA SALA DE NETPLAY ES SOLO PARA PICCOLO"
+
+msgctxt "net_refused_guest_refused"
+msgid "THE HOST DIDN'T LET THIS DEVICE IN"
+msgstr "EL ANFITRIÓN NO DEJÓ ENTRAR A ESTE DISPOSITIVO"
+
+msgctxt "net_refused_guest_other_host"
+msgid "ANOTHER DEVICE ANSWERED FOR THE HOST. TRY AGAIN."
+msgstr "OTRO DISPOSITIVO RESPONDIÓ POR EL ANFITRIÓN. PRUEBA OTRA VEZ."
+
 msgctxt "guest_host_ended"
 msgid "THE HOST ENDED THE STREAM"
 msgstr "EL ANFITRIÓN TERMINÓ LA TRANSMISIÓN"
@@ -488,8 +500,8 @@ msgid "BLUE"
 msgstr "AZUL"
 
 msgctxt "theme_purple"
-msgid "ATOMIC PURPLE"
-msgstr "MORADO ATÓMICO"
+msgid "INDIGO"
+msgstr "ÍNDIGO"
 
 msgctxt "theme_zsnes"
 msgid "ZSNES"
@@ -538,6 +550,14 @@ msgstr "32-BIT GRIS"
 msgctxt "theme_monolith_black"
 msgid "MONOLITH BLACK"
 msgstr "MONOLITO NEGRO"
+
+msgctxt "theme_black_hd"
+msgid "BLACK"
+msgstr "NEGRO"
+
+msgctxt "theme_spice"
+msgid "SPICE"
+msgstr "ESPECIA"
 
 msgctxt "theme_hd_suffix"
 msgid "(HD)"
@@ -691,12 +711,20 @@ msgctxt "pad_edit_group_right_stick"
 msgid "RIGHT STICK"
 msgstr "STICK DER."
 
+msgctxt "pad_edit_group_second_dpad"
+msgid "SECOND D-PAD"
+msgstr "SEGUNDA CRUZ"
+
+msgctxt "pad_edit_group_keypad"
+msgid "KEYPAD"
+msgstr "TECLADO NUM."
+
 msgctxt "pad_edit_squares"
 msgid "MENU ROW"
 msgstr "FILA DE MENÚ"
 
 msgctxt "quick_go_headless"
-msgid "GO HEADLESS"
+msgid "HEADLESS MODE"
 msgstr "JUGAR SOLO AQUÍ"
 
 msgctxt "quick_play_on"

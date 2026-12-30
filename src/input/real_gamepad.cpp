@@ -243,7 +243,7 @@ void real_gamepad_keyboard_retropad(RealGamepad* pads, bool typing, RetroPad* pa
         input_default_keyboard_bindings(&pads->keyboard);
         pads->keyboard_ready = true;
     }
-    int count = 0;
-    const bool* keys = SDL_GetKeyboardState(&count);
-    pad->buttons = input_keyboard_pad_buttons(&pads->keyboard, keys, static_cast<uint32_t>(count));
+    bool keys[INPUT_KEY_COUNT] = {};   // by the character each one types (frontends-common)
+    input_sdl_keyboard_codes(keys, INPUT_KEY_COUNT);
+    pad->buttons = input_keyboard_pad_buttons(&pads->keyboard, keys, INPUT_KEY_COUNT);
 }

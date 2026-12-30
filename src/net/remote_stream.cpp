@@ -160,11 +160,11 @@ void hosts_go_headless(Hosts* hosts, bool on)
         net_client_service_lock(&hosts->net);
         net_client_send(&hosts->net.client, NetChannel::control, message, size);
         net_client_service_unlock(&hosts->net);
-        SDL_Log("Network: %s", on ? "GO HEADLESS asked for" : "giving the game back to the host");
+        SDL_Log("Network: %s", on ? "HEADLESS MODE asked for" : "giving the game back to the host");
     }
 }
 
-// GO HEADLESS is the owner's only (Andrés, 2026-12-16, Q12): a paired
+// HEADLESS MODE is the owner's only (Andrés, 2026-12-16, Q12): a paired
 // host, never a guest link's.
 bool hosts_headless_offered(const Hosts* hosts)
 {
@@ -266,7 +266,7 @@ bool remote_stream_message(Hosts* hosts, const NetClientEvent* event)
         }
         return true;
     }
-    // GO HEADLESS: the host's state (the answer to ours, or a change on its side).
+    // HEADLESS MODE: the host's state (the answer to ours, or a change on its side).
     if (event->size > 0 && event->data[0] == NET_STREAM_HEADLESS_STATE)
     {
         bool on = false;
