@@ -563,6 +563,54 @@ msgctxt "theme_hd_suffix"
 msgid "(HD)"
 msgstr "(HD)"
 
+msgctxt "rooms_public"
+msgid "PUBLIC GAME ROOMS"
+msgstr "SALAS PÚBLICAS"
+
+msgctxt "rooms_public_none"
+msgid "NOBODY HAS A PUBLIC ROOM FOR PICCOLETTO OPEN RIGHT NOW."
+msgstr "NADIE TIENE UNA SALA PÚBLICA ABIERTA PARA PICCOLETTO AHORA."
+
+msgctxt "rooms_public_looking"
+msgid "LOOKING FOR PUBLIC GAME ROOMS..."
+msgstr "BUSCANDO SALAS PÚBLICAS..."
+
+msgctxt "rooms_public_failed"
+msgid "THE LIST OF PUBLIC ROOMS COULDN'T BE DOWNLOADED. IT WILL BE TRIED AGAIN."
+msgstr "NO SE PUDO DESCARGAR LA LISTA DE SALAS PÚBLICAS. SE VOLVERÁ A INTENTAR."
+
+msgctxt "rooms_asks_help"
+msgid "THE HOST WILL BE ASKED TO ACCEPT YOUR JOIN REQUEST."
+msgstr "SE LE PEDIRÁ AL ANFITRIÓN QUE ACEPTE TU SOLICITUD."
+
+msgctxt "rooms_seats_taken"
+msgid "PLAYERS %u/%u · SPECTATORS %u/%u"
+msgstr "JUGADORES %u/%u · ESPECTADORES %u/%u"
+
+msgctxt "rooms_ms"
+msgid "%u MS"
+msgstr "%u MS"
+
+msgctxt "rooms_full"
+msgid "FULL"
+msgstr "LLENA"
+
+msgctxt "rooms_join"
+msgid "JOIN ROOM"
+msgstr "ENTRAR A LA SALA"
+
+msgctxt "rooms_refresh"
+msgid "REFRESH"
+msgstr "ACTUALIZAR"
+
+msgctxt "join_waiting"
+msgid "WAITING FOR %s TO ACCEPT, %u SECONDS LEFT."
+msgstr "ESPERANDO A QUE %s ACEPTE, QUEDAN %u SEGUNDOS."
+
+msgctxt "join_the_host"
+msgid "THE HOST"
+msgstr "EL ANFITRIÓN"
+
 msgctxt "first_start_welcome"
 msgid "WELCOME. A FEW THINGS BEFORE YOU START."
 msgstr "BIENVENIDO. UN PAR DE COSAS ANTES DE EMPEZAR."

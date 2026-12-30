@@ -26,6 +26,7 @@
 #include "host_fs.h"
 #include "host_hex.h"
 #include "host_ports.h"
+#include "host_texts.h"
 #include "hosts.h"
 #include "known_hosts.h"
 #include "pairing.h"
@@ -110,6 +111,9 @@ struct Pump
     uint32_t         result_up_kbps = 0;
     uint32_t         ok_down_kbps = 0;       // ... of the steps within the loss the app keeps (2%)
     uint32_t         ok_up_kbps = 0;
+    // A public room: the device whose join the host was asked about last.
+    uint32_t         asks = 0;
+    uint32_t         asking_peer = 0;
 };
 
 static void host_send_devices(Pump* pump, uint32_t peer, uint32_t id)
@@ -248,6 +252,12 @@ static void pump_host(Pump* pump)
             pump->last_code = event.code;
             pump->to_type = event.code;
             net_access_set_pairing_grants(pump->access, event.peer, pump->grant);
+            continue;
+        }
+        if (event.type == NetAccessEventType::guest_asking)
+        {
+            pump->asks++;
+            pump->asking_peer = event.peer;
             continue;
         }
         if (event.type != NetAccessEventType::message)
@@ -1183,6 +1193,93 @@ static void test_join_due()
     delete hosts;
 }
 
+static bool answer_ask(Pump* pump, bool accept)
+{
+    const NetAccessPeer* asking = net_access_guest_asking(pump->access, pump->asking_peer);
+    return asking != nullptr && net_access_guest_answer(pump->access, pump->asking_peer, asking->key, accept);
+}
+
+// Joins `room` and waits until the host is asked, or the join ends.
+static bool join_public(Pump* pump, const char* beacon_name, const BeaconRoomRecord* room)
+{
+    uint32_t asks = pump->asks;
+    if (!hosts_set_guest_room(pump->hosts, beacon_name, room) || !hosts_connect(pump->hosts, HOSTS_GUEST))
+    {
+        return false;
+    }
+    double end = now_seconds() + 10.0;
+    while (now_seconds() < end && pump->asks == asks && pump->hosts->link.status == LinkStatus::connecting)
+    {
+        pump_once(pump);
+    }
+    return pump->asks == asks + 1;
+}
+
+// A STREAM room of the public list (the beacon has it on the list only with
+// WebRTC's signaling, which isn't here: the record is made by hand).
+static void public_room_checks(Pump* pump, const char* beacon_name, const NetKeypair* host_identity)
+{
+    Hosts* hosts = pump->hosts;
+    uint8_t owner[NET_GUEST_OWNER_KEY_SIZE];
+    NetGuestLink link;
+    BeaconRoomInfo info;
+    std::snprintf(info.title, sizeof(info.title), "%s", "Lotus Racer");
+    std::snprintf(info.core_name, sizeof(info.core_name), "%s", "lotus");
+    check(net_guest_public_link_make(owner, &link) && net_access_public_open(pump->access, owner, &info, 1, 1),
+          "public: the host's room opens");
+    BeaconRoomRecord room;
+    std::snprintf(room.room, sizeof(room.room), "%s", link.room);
+    std::snprintf(room.token, sizeof(room.token), "%s", link.token);
+    std::snprintf(room.name, sizeof(room.name), "%s", "LIVELY LYNX");
+    room.meeting = link.meeting;
+    room.info = info;
+    room.info.player_seats = 1;
+    room.info.spectator_seats = 1;
+    net_guest_host_check(&link.meeting, host_identity->public_key, room.info.host_check);
+    pump_for(pump, 0.5);   // (the host registers it)
+
+    // Accepted, and only then.
+    uint32_t left = 0;
+    check(join_public(pump, beacon_name, &room), "public: the host is asked");
+    check(std::strcmp(hosts_host(hosts, HOSTS_GUEST)->name.c_str(), "LIVELY LYNX") == 0, "public: named as the list names it");
+    pump_for(pump, 1.0);
+    check(hosts->link.status == LinkStatus::connecting && hosts_guest_asking(hosts, now_seconds(), &left) && left > 25 && left <= 30,
+          "public: not in without an answer, and it says it waits");
+    check(answer_ask(pump, true), "public: the host accepts");
+    check(pump_until_link_done(pump) && hosts->link.status == LinkStatus::ready && hosts->link.linked == HOSTS_GUEST &&
+              !hosts_guest_asking(hosts, now_seconds(), &left),
+          "public: joined once accepted");
+    hosts_clear_guest(hosts);
+    pump_for(pump, 0.5);
+
+    // Left while it waits: nobody is in.
+    check(join_public(pump, beacon_name, &room), "public: asked again");
+    hosts_clear_guest(hosts);
+    pump_for(pump, 0.5);
+    check(hosts->link.status == LinkStatus::idle && !hosts->guest.set, "public: CANCEL while it waits");
+
+    // Another device where the listed one should be: it isn't joined nor asked.
+    // (multitap-net then looks for the listed one through the signaling, which
+    // isn't here: that is what it ends with.)
+    BeaconRoomRecord other = room;
+    other.info.host_check[0] ^= 1;
+    check(!join_public(pump, beacon_name, &other) && hosts->link.status == LinkStatus::failed &&
+              hosts_failure_text(hosts) != HOSTS_NO_TEXT,
+          "public: a device that isn't the listed one");
+    hosts_clear_guest(hosts);
+    pump_for(pump, 0.5);
+
+    // Refused.
+    check(join_public(pump, beacon_name, &room) && answer_ask(pump, false),
+          "public: the host refuses");
+    check(pump_until_link_done(pump) && hosts->link.status == LinkStatus::failed &&
+              hosts->link.refusal == NetClientRefusal::guest_refused && hosts_failure_text(hosts) != HOSTS_NO_TEXT,
+          "public: refused, and why");
+    hosts_clear_guest(hosts);
+    net_access_public_close(pump->access);
+    pump_for(pump, 0.25);
+}
+
 int main(int argc, char** argv)
 {
     if (argc < 2)
@@ -1848,6 +1945,8 @@ int main(int argc, char** argv)
     }
     check(hosts->link.status == LinkStatus::ready && via_beacon(hosts), "connected across the internet");
     hosts_disconnect(hosts);
+
+    public_room_checks(&pump, beacon_name, &host_identity);
 
     // A host last met on the LAN that doesn't answer there (the phone left
     // home): tried at its LAN address, then through the beacon.

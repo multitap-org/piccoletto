@@ -193,6 +193,7 @@ set(PICCOLETTO_NET_SOURCES
     src/net/stream_latency.cpp
     src/net/host_ports.cpp
     src/net/guest_link.cpp
+    src/net/public_rooms.cpp
     src/net/host_texts.cpp
 )
 set(PICCOLETTO_SOURCES
@@ -202,6 +203,7 @@ set(PICCOLETTO_SOURCES
     src/app/app_ui_modes.cpp
     src/app/app_input.cpp
     src/app/app_pair.cpp
+    src/app/app_rooms.cpp
     src/app/app_shaders.cpp
     src/app/app_stream.cpp
     src/app/app_ui.cpp
@@ -213,6 +215,7 @@ set(PICCOLETTO_SOURCES
     src/windows/gamepad_screen.cpp
     src/windows/remote_play_screen.cpp
     src/windows/debug_screen.cpp
+    src/windows/rooms_screen.cpp
     src/widgets/title_bar.cpp
     src/widgets/quick_menu.cpp
     src/widgets/ports_widget.cpp
@@ -255,11 +258,17 @@ add_library(piccoletto_logic STATIC
     src/settings/piccoletto_settings.cpp
     src/settings/shader_presets.cpp
     src/platform/platform.cpp
+    src/platform/platform_fetch.cpp
     "${PICCOLETTO_GENERATED}/piccoletto_strings.cpp"
 )
 target_include_directories(piccoletto_logic PUBLIC ${PICCOLETTO_LOGIC_FOLDERS})
 target_link_libraries(piccoletto_logic PUBLIC frontend_common_core frontend_net_core retroui_core)
 multitap_set_project_flags(piccoletto_logic)
+# net_http (the build record's download, the beacon's public rooms) where
+# frontends-common built it; the browser build has none (its page fetches).
+if(TARGET frontend_download)
+    target_compile_definitions(piccoletto_logic PUBLIC PICCOLETTO_HTTP=1)
+endif()
 if(EMSCRIPTEN)
     # platform.h's bodies that only the page has (ROTATE's orientation lock).
     target_sources(piccoletto_logic PRIVATE src/platform/platform_web.cpp)
@@ -280,11 +289,6 @@ else()
 endif()
 target_include_directories(piccoletto PRIVATE ${PICCOLETTO_SOURCE_FOLDERS})
 target_link_libraries(piccoletto PRIVATE piccoletto_logic frontend_common frontend_net retroui)
-# net_http (the build record's download) where frontends-common built it; the
-# browser build has none (the page fetches the record).
-if(TARGET frontend_download)
-    target_compile_definitions(piccoletto PRIVATE PICCOLETTO_HTTP=1)
-endif()
 
 set(PICCOLETTO_VERSION_BASE 0.3.5)
 multitap_version(PICCOLETTO_VERSION ${PICCOLETTO_VERSION_BASE} "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -424,6 +428,8 @@ if(MULTITAP_BUILD_TESTS AND NOT EMSCRIPTEN)
     piccoletto_test(settings)
     # REMOTE PLAY's measured latency: plain numbers.
     piccoletto_test(stream_latency)
+    # The beacon's public rooms: which ones this device can join, no network.
+    piccoletto_test(public_rooms)
     # The page's bridge: the command and screen numbers the page's script has
     # against the program's.
     piccoletto_test(web_shell "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/web_shell.h" "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/screens.h"

@@ -24,6 +24,7 @@
 #include "app_ui_modes.h"
 #include "app_input.h"
 #include "app_pair.h"
+#include "app_rooms.h"
 #include "app_shaders.h"
 #include "app_stream.h"
 #include "app_ui.h"
@@ -59,6 +60,7 @@ struct App
     AppOverlays   overlays;   // what is open over the pads: the quick menu, DEVICES (app_ui_modes.h)
     AppInput      input;      // fingers, the real gamepads, the pad sent (app_input.h)
     AppPair       pair;       // PAIR: its screen, the pairing it shows (app_pair.h)
+    AppRooms      rooms;      // PUBLIC GAME ROOMS: the beacon's list (app_rooms.h)
     AppShaders    shaders;    // REMOTE PLAY SHADER: the library, the preset, KEEP / REVERT (app_shaders.h)
     AppStream     stream;     // REMOTE PLAY's picture and its last second (app_stream.h)
     AppScreens    screens;    // the screens' own state (app_ui.h)

@@ -21,6 +21,7 @@
 bool hosts_create(Hosts* hosts, const char* settings_folder, const NetDeviceInfo* info)
 {
     std::string dir = settings_folder;
+    hosts->settings_folder = dir;
     hosts->known.info_path = dir + "/hosts.cfg";
     // There but unreadable (hosts-common's host_fs_access: also a folder that
     // can't be entered, which settings_file_load would take for "no file")
@@ -89,6 +90,7 @@ bool hosts_create(Hosts* hosts, const char* settings_folder, const NetDeviceInfo
 
 void hosts_destroy(Hosts* hosts)
 {
+    public_room_lookup_shutdown(&hosts->guest.lookup);
     if (!hosts->ok)
     {
         return;
@@ -232,6 +234,7 @@ static void update_locked(Hosts* hosts, double now)
     {
         known_hosts_refresh(hosts, !host_link_busy(hosts));
     }
+    guest_link_update(hosts, now);
     host_link_update(hosts, now);
     host_ports_update(hosts, now);
     speed_test_update(hosts);

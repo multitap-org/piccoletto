@@ -113,6 +113,7 @@ static void leave_remote_play(App* app)
         // A guest link is for this visit only: leaving forgets it.
         hosts_clear_guest(&app->hosts);
         app->screens.home.selected = hosts_first_shown(&app->hosts);
+        app->rooms.joined_here = false;
     }
 }
 
@@ -162,6 +163,7 @@ void go_to(App* app, Screen screen)
             case Screen::pair:        leave_pair(app); break;
             case Screen::remote_play: leave_remote_play(app); break;
             case Screen::first_start: leave_first_start(app); break;
+            case Screen::rooms:       rooms_leave(app); break;
             case Screen::home:
             case Screen::gamepad:
             case Screen::debug:
@@ -181,6 +183,10 @@ void go_to(App* app, Screen screen)
     if (screen == Screen::first_start && app->screen != Screen::first_start)
     {
         enter_first_start(app);
+    }
+    if (screen == Screen::rooms && app->screen != Screen::rooms)
+    {
+        rooms_enter(app);
     }
     if (screen != Screen::gamepad && screen != Screen::remote_play)
     {
@@ -278,6 +284,9 @@ void handle_action(App* app, NavRequest action)
             break;
         case NavRequest::pair:
             go_to(app, Screen::pair);
+            break;
+        case NavRequest::rooms:
+            go_to(app, Screen::rooms);
             break;
         case NavRequest::gamepad:
             if (screen_offered(app, Screen::gamepad))

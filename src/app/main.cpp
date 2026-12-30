@@ -93,6 +93,7 @@ static bool app_frame(App* app)
     double now = static_cast<double>(SDL_GetTicks()) / 1000.0;
     hosts_update(&app->hosts, now);
     hosts_follow(app);
+    rooms_update(app);
     if (!app_shell_begin_frame(&app->shell))
     {
         return app->running;
@@ -435,6 +436,7 @@ static void app_shutdown(App* app)
     {
         go_to(app, Screen::home);   // saves what the current screen holds (settings, a layout being edited)
         haptics_close(&app->input.haptics);
+        public_rooms_shutdown(&app->rooms.list);
         hosts_destroy(&app->hosts);
         stream_view_destroy(&app->stream.view, &app->shell);
         shader_library_unload(&app->shaders.library);

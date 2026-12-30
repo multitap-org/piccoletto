@@ -50,6 +50,13 @@ bool host_link_busy(const Hosts* hosts)
     return hosts->net.client.state != NetClientState::idle;
 }
 
+// The connection to `index` can't start yet: the last one is still closing, or
+// it isn't known yet whether the guest link is a public room's.
+static bool must_wait(const Hosts* hosts, int32_t index)
+{
+    return host_link_busy(hosts) || (index == HOSTS_GUEST && hosts->guest.lookup.looking);
+}
+
 // The beacon a host is met through: its own, or the default one for hosts
 // paired on the LAN (and links without one).
 static const char* beacon_or_default(const std::string& beacon)
@@ -73,7 +80,13 @@ bool host_link_start(Hosts* hosts, int32_t index)
             return false;
         }
         hosts->link.connecting_to = NetAddress{};
-        return net_client_join_guest_named(&hosts->net.client, beacon_or_default(hosts->guest.beacon), &hosts->guest.link);
+        const HostsGuest* guest = &hosts->guest;
+        const char* beacon = beacon_or_default(guest->beacon);
+        if (guest->is_public)
+        {
+            return net_client_join_public_named(&hosts->net.client, beacon, &guest->link, guest->host_check);
+        }
+        return net_client_join_guest_named(&hosts->net.client, beacon, &guest->link);
     }
     const KnownHost* host = &hosts->known.list[static_cast<size_t>(index)];
     if (hosts->lan && host->address.port != 0 && (host->online || !host->internet) && !hosts->link.lan_failed)
@@ -115,7 +128,7 @@ bool host_link_connect_locked(Hosts* hosts, int32_t index)
     hosts->link.lan_failed = false;
     // The last connection may still be closing (HOME, then a mode right
     // away): then hosts_update connects once it's gone.
-    hosts->link.connect_pending = host_link_busy(hosts);
+    hosts->link.connect_pending = must_wait(hosts, index);
     if (!hosts->link.connect_pending && !host_link_start(hosts, index))
     {
         hosts->link.status = LinkStatus::failed;
@@ -431,11 +444,11 @@ void host_link_closed(Hosts* hosts, const NetClientEvent* event)
     }
 }
 
-// Every frame, after the events: the connection that waited for the last
-// one to be gone starts, and the ready one's ping and loss are read.
+// Every frame, after the events: the connection that waited (must_wait)
+// starts, and the ready one's ping and loss are read.
 void host_link_update(Hosts* hosts, double now)
 {
-    if (hosts->link.connect_pending && !host_link_busy(hosts))
+    if (hosts->link.connect_pending && !must_wait(hosts, hosts->link.linked))
     {
         hosts->link.connect_pending = false;
         bool valid = hosts->link.linked == HOSTS_GUEST ||

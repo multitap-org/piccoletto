@@ -96,10 +96,10 @@ bool debug_preview_setup(App* app, const char* name, Screen* screen, PreviewOver
 {
     static const char* const PAIR_EXAMPLES[] = {"pair-typing", "pair-code", "pair-paired", "pair-timed-out", "pair-too-many",
                                                 "pair-not-known", "pair-no-network"};
-    static const char* const SCREEN_NAMES[] = {"home", "pair", "gamepad", "remote_play", "settings"};
-    static const Screen SCREENS[] = {Screen::home, Screen::pair, Screen::gamepad, Screen::remote_play, Screen::settings};
+    static const char* const SCREEN_NAMES[] = {"home", "pair", "gamepad", "remote_play", "settings", "rooms"};
+    static const Screen SCREENS[] = {Screen::home, Screen::pair, Screen::gamepad, Screen::remote_play, Screen::settings, Screen::rooms};
     *overlay = PreviewOverlay::none;
-    for (int32_t i = 0; i < 5; i++)
+    for (int32_t i = 0; i < 6; i++)
     {
         if (std::strcmp(name, SCREEN_NAMES[i]) == 0)
         {

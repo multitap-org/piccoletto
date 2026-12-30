@@ -183,6 +183,18 @@ theme_black_hd = BLACK
 theme_spice = SPICE
 theme_hd_suffix = (HD)
 
+# PUBLIC GAME ROOMS (the beacon's list; the words of piccolo's NETPLAY window)
+rooms_public = PUBLIC GAME ROOMS
+rooms_public_none = NOBODY HAS A PUBLIC ROOM FOR PICCOLETTO OPEN RIGHT NOW.
+rooms_public_looking = LOOKING FOR PUBLIC GAME ROOMS...
+rooms_public_failed = THE LIST OF PUBLIC ROOMS COULDN'T BE DOWNLOADED. IT WILL BE TRIED AGAIN.
+rooms_asks_help = THE HOST WILL BE ASKED TO ACCEPT YOUR JOIN REQUEST.
+rooms_seats_taken = PLAYERS %u/%u · SPECTATORS %u/%u
+rooms_ms = %u MS
+rooms_full = FULL
+rooms_join = JOIN ROOM
+rooms_refresh = REFRESH
+
 # FIRST START (shown once, before HOME)
 first_start_welcome = WELCOME. A FEW THINGS BEFORE YOU START.
 first_start_later = YOU CAN CHANGE ALL OF THIS IN %s
@@ -306,6 +318,8 @@ card_couldnt_join = COULDN'T JOIN
 card_bad_link = THIS INVITE LINK DOESN'T WORK
 card_bad_link_line = IT'S CUT SHORT OR MISTYPED. ASK THE HOST FOR A NEW ONE.
 card_joining = JOINING
+join_waiting = WAITING FOR %s TO ACCEPT, %u SECONDS LEFT.
+join_the_host = THE HOST
 card_connecting = CONNECTING TO THE HOST...
 card_playing = PLAYING
 card_watch_only = THE HOST GAVE THIS LINK WATCH ONLY

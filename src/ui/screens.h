@@ -29,6 +29,7 @@ enum class NavRequest
     play_on_host,     // REMOTE PLAY: give it back (the host shows its window again)
     pause,            // GAMEPAD / REMOTE PLAY: the host's PAUSE (REMOTE PLAY granted): pause or resume its game
     start_console,    // REMOTE PLAY: ▶ GBA N, the link cable console of our port starts on the host
+    rooms,            // HOME's MENU: PUBLIC GAME ROOMS
     debug,            // SETTINGS' DEBUG: the previews (from DEBUG: back to SETTINGS)
 };
 
@@ -41,6 +42,7 @@ enum class Screen
     settings,
     debug,      // the previews (app_debug.h); not one the page goes to
     first_start,   // FIRST START, once before HOME (first_start_screen.h); the page has its own card
+    rooms,         // PUBLIC GAME ROOMS (app_rooms.h); the page has none: the beacon's own page lists them there
 };
 
 // "GAMEPAD" etc., for logs (English on purpose).

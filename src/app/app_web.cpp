@@ -42,6 +42,7 @@ static const char* screen_name(Screen screen)
         case Screen::settings:    return "settings";
         case Screen::debug:       return "debug";
         case Screen::first_start: return "first_start";
+        case Screen::rooms:       return "rooms";
     }
     return "home";
 }
@@ -443,6 +444,11 @@ void publish_web_state(App* app)
     web_document_int(web, "port", hosts->guest.port == NET_GUEST_NO_PORT ? -1 : static_cast<int32_t>(hosts->guest.port));
     web_document_bool(web, "full", hosts->link.refusal == NetClientRefusal::guest_full);
     web_document_bool(web, "kicked", hosts->link.status == LinkStatus::failed && hosts->link.refusal == NetClientRefusal::guest_kicked);
+    // A public room: its host's user is asked to accept this browser.
+    uint32_t asking_left = 0;
+    web_document_bool(web, "asking", guest_mode(app) && hosts_guest_asking(hosts, static_cast<double>(SDL_GetTicks()) / 1000.0, &asking_left));
+    web_document_int(web, "asking_left", asking_left);
+    web_document_string(web, "host", hosts->guest.is_public ? hosts->guest.host.name.c_str() : "");   // the public list's name for it
     web_document_close(web, '}');
 
     web_document_open(web, "devices", '{');

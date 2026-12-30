@@ -135,8 +135,9 @@ struct WatchCard
     bool        shown = false;
     const char* title = "";   // translated
     const char* line = "";    // translated
-    char        keys_line[128] = {};   // in its place, not "": it names keys (key_text.h)
+    char        own_line[192] = {};   // in its place, not "": with a name or keys (key_text.h) in it
     bool        failed = false;   // with an OK button
+    bool        asking = false;   // the host's user hasn't answered yet: with a CANCEL button
     const char* ok_id = "##guest_ok";
 };
 
@@ -188,6 +189,14 @@ static WatchCard watch_card_state(App* app)
         card.title = piccoletto_text(strings, Str::card_joining);
         card.line = piccoletto_text(strings, Str::card_connecting);
         app->screens.guest_ready_at = 0;
+        uint32_t left = 0;
+        card.asking = hosts_guest_asking(&app->hosts, static_cast<double>(SDL_GetTicks()) / 1000.0, &left);
+        if (card.asking)
+        {
+            const char* host = app->hosts.guest.is_public ? selected_host(app) : piccoletto_text(strings, Str::join_the_host);
+            std::snprintf(card.own_line, sizeof(card.own_line), piccoletto_text(strings, Str::join_waiting), host,
+                          static_cast<unsigned>(left));
+        }
     }
     else
     {
@@ -218,7 +227,7 @@ static WatchCard watch_card_state(App* app)
             char enter[16] = {};
             key_text_mark(start, sizeof(start), "START");
             key_text_mark(enter, sizeof(enter), "ENTER");
-            std::snprintf(card.keys_line, sizeof(card.keys_line), piccoletto_text(strings, Str::card_press_start), start, enter);
+            std::snprintf(card.own_line, sizeof(card.own_line), piccoletto_text(strings, Str::card_press_start), start, enter);
         }
     }
     card.shown = true;
@@ -318,13 +327,16 @@ static void draw_headless_card(App* app, bool pad_shown, uint64_t now_ms)
     hud_view_draw(&stack, &area, app->ui.font, app->ui.scale, now_ms, true);
 }
 
-// Draws it as retroui's touch card; true when OK was tapped.
+// Draws it as retroui's touch card; true when its button was tapped.
 static bool draw_watch_card(App* app, const WatchCard* card)
 {
     TouchCard touch;
     touch.title = card->title;
-    touch.text = card->keys_line[0] != '\0' ? card->keys_line : card->line;
-    touch.button = card->failed ? piccoletto_text(&app->strings, Str::common_ok) : nullptr;
+    touch.text = card->own_line[0] != '\0' ? card->own_line : card->line;
+    if (card->failed || card->asking)
+    {
+        touch.button = piccoletto_text(&app->strings, card->failed ? Str::common_ok : Str::common_cancel);
+    }
     return touch_card(&app->ui, card->ok_id, &touch);
 }
 
@@ -549,7 +561,8 @@ struct ScreenTaps
     int32_t           debug_pick = -1;                   // DEBUG: the preview tapped
     bool              files_ok = false;                  // SETTINGS COULD NOT BE READ: OK
     bool              bad_link_ok = false;               // THIS INVITE LINK DOESN'T WORK: OK
-    bool              card_ok = false;                   // REMOTE PLAY's card: OK (a guest that couldn't join)
+    bool              card_ok = false;                   // REMOTE PLAY's card: OK (a guest that couldn't join), CANCEL
+    int32_t           room = -1;                         // PUBLIC GAME ROOMS: JOIN ROOM (its place in the list)
     bool              first_start = false;               // FIRST START: START
 };
 
@@ -583,11 +596,16 @@ static void apply_taps(App* app, const ScreenTaps* taps)
     if (taps->card_ok)
     {
         app->testing_removed = false;   // (DEBUG's preview of it)
-        go_to(app, Screen::home);
+        go_to(app, app->rooms.joined_here ? Screen::rooms : Screen::home);
     }
     if (taps->first_start)
     {
         first_start_finish(app);
+        return;
+    }
+    if (taps->room >= 0)
+    {
+        rooms_join(app, taps->room);
         return;
     }
     if (taps->action != NavRequest::none)
@@ -674,6 +692,9 @@ void draw_screen(App* app)
             break;
         case Screen::debug:
             action = draw_debug(app, &taps.debug_pick);
+            break;
+        case Screen::rooms:
+            action = draw_rooms(app, &taps.room);
             break;
         case Screen::first_start:
         {

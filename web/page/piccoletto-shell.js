@@ -16,7 +16,7 @@ const PICCOLETTO_CMD = {
   set_stats: 22, bad_link_ok: 23, set_scaling: 24, set_max_offscreen: 25, set_filter: 26, set_color_profile: 27,
   set_user_name: 28,
 };
-const PICCOLETTO_SCREEN = { home: 0, pair: 1, gamepad: 2, remote_play: 3, settings: 4, debug: 5, first_start: 6 };
+const PICCOLETTO_SCREEN = { home: 0, pair: 1, gamepad: 2, remote_play: 3, settings: 4, debug: 5, first_start: 6, rooms: 7 };
 // The themes' names in the page's sentence case, by the app's keys (retroui's
 // retro_ui_theme_key; the state's settings.themes says which are HD).
 const PICCOLETTO_THEME_NAMES = {
@@ -389,7 +389,11 @@ function piccoletto_render_picture(s) {
   let reason = '';
   // (A guest's failure shows over a picture too: the app clears it then, but not at once.)
   if (streaming && (!s.link.picture || (s.guest.on && s.link.state === 'failed'))) {
-    if (s.guest.on && s.link.state === 'connecting') {
+    if (s.guest.on && s.link.state === 'connecting' && s.guest.asking) {
+      // (The seconds are written below: Cancel stays the same button while they count.)
+      reason = 'Waiting for ' + multitap_sidebar_escape(s.guest.host || 'the host') +
+               ' to accept, <span id="ask-left"></span> seconds left.<br><br><button class="btn" data-act="home">Cancel</button>';
+    } else if (s.guest.on && s.link.state === 'connecting') {
       reason = 'Joining ' + piccoletto_wait_lights();
     } else if (s.guest.on && s.link.state === 'failed') {
       // KICK at the host: Removed and why; OK goes home, as the session's end.
@@ -403,6 +407,10 @@ function piccoletto_render_picture(s) {
   if (why.dataset.html !== reason) {
     why.dataset.html = reason;
     why.innerHTML = reason;
+  }
+  const left = document.getElementById('ask-left');
+  if (left !== null) {
+    left.textContent = s.guest.asking_left;
   }
 }
 

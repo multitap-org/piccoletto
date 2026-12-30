@@ -60,7 +60,7 @@ void home_sidebar_draw(HomeScreen* home, const TouchUi* ui, const Localization* 
 
 // ☰'s MENU sidebar, in its own overlay window over HOME, while
 // home->menu_open (piccolo's phone HOME, one level): SETTINGS, PAIR A
-// DEVICE, DEBUG. retroui's touch_sidebar: it opens and ends its own window
+// DEVICE, PUBLIC GAME ROOMS, DEBUG. retroui's touch_sidebar: it opens and ends its own window
 // and slides in from home->menu_sidebar's touch_sidebar_open. A pick closes it and comes back as a NavRequest; › and a
 // tap outside close it.
 NavRequest home_menu_draw(HomeScreen* home, const TouchUi* ui, const Localization* strings, uint64_t now_ms);

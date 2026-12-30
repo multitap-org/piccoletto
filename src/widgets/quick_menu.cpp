@@ -50,6 +50,7 @@ const char* nav_request_name(NavRequest action)
         case NavRequest::play_on_host: return "PLAY ON THE HOST";
         case NavRequest::pause:       return "PAUSE";
         case NavRequest::start_console: return "START CONSOLE";
+        case NavRequest::rooms:       return "PUBLIC GAME ROOMS";
         case NavRequest::debug:       return "DEBUG";
         default:                     return "?";
     }

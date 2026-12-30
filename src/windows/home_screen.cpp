@@ -478,12 +478,12 @@ NavRequest home_menu_draw(HomeScreen* home, const TouchUi* ui, const Localizatio
         close = true;
     }
 
-    static const Str LABELS[3] = {Str::settings_title, Str::pair_mode_device, Str::debug_title};
-    static const NavRequest PICKS[3] = {NavRequest::settings, NavRequest::pair, NavRequest::debug};
+    static const Str LABELS[] = {Str::settings_title, Str::pair_mode_device, Str::rooms_public, Str::debug_title};
+    static const NavRequest PICKS[] = {NavRequest::settings, NavRequest::pair, NavRequest::rooms, NavRequest::debug};
     float x = side_x + MARGIN;
     float row_width = side_width - 2.0f * MARGIN;
     float y = touch_sidebar_top(ui) + MENU_GAP;
-    for (int32_t i = 0; i < 3; i++)
+    for (int32_t i = 0; i < 4; i++)
     {
         char id[24];
         std::snprintf(id, sizeof(id), "##menu_item%d", static_cast<int>(i));

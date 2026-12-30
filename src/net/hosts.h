@@ -59,7 +59,9 @@
 // net_guest.h) lets this phone watch, and play when the host gave a seat and
 // a port is free, with no pairing. It's the host at HOSTS_GUEST
 // (hosts_set_guest): not in `known`, never saved, met only through the
-// beacon; the throwaway key is net_client's.
+// beacon; the throwaway key is net_client's. A public room (public_rooms.h) is
+// joined the same way, by the token its beacon lists, and its host's user
+// accepts or refuses each device that asks.
 //
 // Discovery asks the LAN; only devices offering something the phone uses are
 // listed for pairing (an old one, whose reply says nothing about that, too),
@@ -114,6 +116,7 @@
 #include "net_speed.h"
 #include "pad_link.h"
 #include "piccoletto_strings.h"   // generated: Str, the words the screens show
+#include "public_rooms.h"
 #include "settings_file.h"
 
 constexpr int32_t HOSTS_GUEST = -2;   // the guest link's host, as an index (hosts_set_guest)
@@ -305,6 +308,16 @@ struct HostsGuest
     // core change, the game stopping, STOP REMOTE PLAY): not a failure to
     // join, so the guest card says the host ended the stream.
     bool                   ended = false;
+    // A public room's link: joined only if the device that answers is the one
+    // the beacon lists (`host_check`). A link that was opened doesn't say
+    // whether it is one: the connection waits (link.connect_pending) while
+    // `lookup` asks the beacon's list.
+    bool                   is_public = false;
+    uint8_t                host_check[NET_GUEST_HOST_CHECK_SIZE] = {};
+    PublicRoomLookup       lookup;
+    // The host's user is being asked to accept this device since then
+    // (hosts_update's clock; -1 = not now).
+    double                 asking_since = -1.0;
 };
 
 struct Hosts
@@ -314,6 +327,7 @@ struct Hosts
     bool                   lan = false;         // LAN discovery and ENet work here (not in a browser)
     NetClientService       net;                 // the connection, on its thread (net.client under its lock)
     NetDeviceInfo          device_info;         // this phone (hosts_create)
+    std::string            settings_folder;     // hosts_create's
     std::string            identity_path;       // net_identity.cfg (the listener loads the key itself)
     // net_identity.cfg is there but could not be read (multitap-net's
     // net_identity_open_file): networking stays off and it is never saved over.
@@ -383,6 +397,11 @@ bool hosts_link_beacon(const char* text, std::string* beacon);
 // forgets it (leaving REMOTE PLAY).
 bool hosts_set_guest(Hosts* hosts, const char* text);
 void hosts_clear_guest(Hosts* hosts);
+// The same with a room of the public list of `beacon` ("" = the default).
+bool hosts_set_guest_room(Hosts* hosts, const char* beacon, const BeaconRoomRecord* room);
+// Joining a public room, the host's user hasn't answered yet: true, with the
+// seconds left before the host says no by itself (`now`: hosts_update's clock).
+bool hosts_guest_asking(const Hosts* hosts, double now, uint32_t* seconds_left);
 // `text` is the guest link that is set now (in any of its forms): opening it
 // again changes nothing, opening another one leaves this one.
 bool hosts_guest_is(const Hosts* hosts, const char* text);

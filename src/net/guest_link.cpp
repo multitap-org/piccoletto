@@ -3,6 +3,7 @@
 #include "guest_link.h"
 
 #include "host_link.h"
+#include "net_access.h"   // NET_ACCESS_ASK_SECONDS
 
 bool hosts_guest_is(const Hosts* hosts, const char* text)
 {
@@ -27,8 +28,49 @@ void hosts_clear_guest(Hosts* hosts)
     {
         hosts_disconnect(hosts);
     }
+    public_room_lookup_stop(&hosts->guest.lookup);
     net_guest_link_wipe(&hosts->guest.link);
     hosts->guest.set = false;
+}
+
+// `beacon`: "" = the default one, as a paired host's.
+static void set_guest(Hosts* hosts, const NetGuestLink* link, const char* beacon)
+{
+    hosts_clear_guest(hosts);
+    HostsGuest* guest = &hosts->guest;
+    guest->link = *link;
+    guest->beacon = std::strcmp(beacon, NET_BEACON_DEFAULT_SERVER) == 0 ? "" : beacon;
+    guest->host = KnownHost{};
+    guest->host.name = "GUEST";
+    guest->host.internet = true;
+    guest->host.granted = NET_CAP_GAMEPAD | NET_CAP_STREAM;   // remote play, never more
+    guest->host.beacon = guest->beacon;
+    guest->level = NetGuestLevel::watch;
+    guest->port = NET_GUEST_NO_PORT;
+    guest->is_public = false;
+    guest->asking_since = -1.0;
+    guest->set = true;
+}
+
+static void set_public(HostsGuest* guest, const BeaconRoomRecord* room)
+{
+    guest->is_public = true;
+    std::memcpy(guest->host_check, room->info.host_check, sizeof(guest->host_check));
+    guest->host.name = room->name;   // (what the beacon calls the host: its device's name isn't told)
+}
+
+bool hosts_set_guest_room(Hosts* hosts, const char* beacon, const BeaconRoomRecord* room)
+{
+    NetGuestLink link;
+    if (!net_guest_link_from_token(room->token, &link))
+    {
+        return false;
+    }
+    set_guest(hosts, &link, beacon);
+    net_guest_link_wipe(&link);
+    set_public(&hosts->guest, room);
+    SDL_Log("Network: a public room, %s (room %s)", room->name, hosts->guest.link.room);
+    return true;
 }
 
 bool hosts_set_guest(Hosts* hosts, const char* text)
@@ -44,19 +86,13 @@ bool hosts_set_guest(Hosts* hosts, const char* text)
         net_guest_link_wipe(&link);
         return true;   // the same link again (the page reloaded, a second tap)
     }
-    hosts_clear_guest(hosts);
-    hosts->guest.link = link;
+    set_guest(hosts, &link, beacon);
     net_guest_link_wipe(&link);
-    // The default beacon is named "" like a paired host's.
-    hosts->guest.beacon = std::strcmp(beacon, NET_BEACON_DEFAULT_SERVER) == 0 ? "" : beacon;
-    hosts->guest.host = KnownHost{};
-    hosts->guest.host.name = "GUEST";
-    hosts->guest.host.internet = true;
-    hosts->guest.host.granted = NET_CAP_GAMEPAD | NET_CAP_STREAM;   // remote play, never more
-    hosts->guest.host.beacon = hosts->guest.beacon;
-    hosts->guest.level = NetGuestLevel::watch;
-    hosts->guest.port = NET_GUEST_NO_PORT;
-    hosts->guest.set = true;
+    if (hosts->ok)
+    {
+        const char* asked = hosts->guest.beacon.empty() ? NET_BEACON_DEFAULT_SERVER : hosts->guest.beacon.c_str();
+        public_room_lookup_start(&hosts->guest.lookup, asked, hosts->guest.link.token, hosts->settings_folder.c_str(), net_seconds());
+    }
     SDL_Log("Network: a guest link (room %s)", hosts->guest.link.room);
     return true;
 }
@@ -78,4 +114,47 @@ bool guest_link_message(Hosts* hosts, const NetClientEvent* event)
         return true;
     }
     return false;
+}
+
+// Every frame, before the connection's: a link that was opened is a public
+// room's or it isn't, and how long the host's user has been asked.
+void guest_link_update(Hosts* hosts, double now)
+{
+    HostsGuest* guest = &hosts->guest;
+    BeaconRoomRecord room;
+    PublicRoomLookupResult found = public_room_lookup_update(&guest->lookup, net_seconds(), &room);
+    if (found == PublicRoomLookupResult::found)
+    {
+        SDL_Log("Network: the guest link is a public room's, %s", room.name);
+        set_public(guest, &room);
+    }
+    else if (found == PublicRoomLookupResult::not_found)
+    {
+        SDL_Log("Network: the guest link isn't on its beacon's public list: joined as a private one");
+    }
+    bool waiting = guest->set && hosts->link.linked == HOSTS_GUEST && hosts->link.status == LinkStatus::connecting &&
+                   !hosts->link.connect_pending && hosts->net.client.state == NetClientState::waiting;
+    if (!waiting)
+    {
+        guest->asking_since = -1.0;
+    }
+    else if (guest->asking_since < 0.0)
+    {
+        guest->asking_since = now;
+    }
+}
+
+bool hosts_guest_asking(const Hosts* hosts, double now, uint32_t* seconds_left)
+{
+    // Every guest waits a moment for its welcome; only the host's user takes longer.
+    constexpr double ASKING_SHOWN_SECONDS = 0.7;
+    *seconds_left = 0;
+    double asked = hosts->guest.asking_since < 0.0 ? 0.0 : now - hosts->guest.asking_since;
+    if (asked < ASKING_SHOWN_SECONDS)
+    {
+        return false;
+    }
+    double left = NET_ACCESS_ASK_SECONDS - asked;
+    *seconds_left = left > 0.0 ? static_cast<uint32_t>(left) + 1u : 0u;
+    return true;
 }
