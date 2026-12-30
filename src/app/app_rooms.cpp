@@ -42,7 +42,7 @@ static int32_t room_rows(App* app, RoomRow* rows, uint32_t* places)
     {
         // --screen rooms: the screen with no beacon.
         static const RoomRow EXAMPLES[] = {{"LIVELY LYNX", "Tobu Tobu Girl", 1, 3, 0, 4, true, 24, false},
-                                           {"QUIET OTTER", "Micro Mages", 0, 1, 2, 4, true, 87, false},
+                                           {"QUIET OTTER", "Libbet and the Magic Floor", 0, 1, 2, 4, true, 87, false},
                                            {"BRAVE HERON", "Anguna", 1, 1, 2, 2, false, 0, true}};
         for (int32_t i = 0; i < 3; i++)
         {

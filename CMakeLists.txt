@@ -456,4 +456,11 @@ if(MULTITAP_BUILD_TESTS AND NOT EMSCRIPTEN AND CMAKE_SYSTEM_NAME STREQUAL "Linux
     set_tests_properties(piccoletto_hosts PROPERTIES
                          FIXTURES_REQUIRED hosts_scratch
                          TIMEOUT 300)   # about a minute when well; a hang must not hold CI
+    # A public STREAM room from the host to this device, through the real
+    # `beacon` binary (the test starts it): the list, the ping, the join.
+    if(TARGET beacon AND TARGET frontend_download)
+        piccoletto_test(public_join $<TARGET_FILE:beacon> "${CMAKE_CURRENT_BINARY_DIR}/public_join_test")
+        add_dependencies(piccoletto_public_join_test beacon)
+        set_tests_properties(piccoletto_public_join PROPERTIES TIMEOUT 120)
+    endif()
 endif()
