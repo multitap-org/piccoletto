@@ -308,22 +308,23 @@ static void draw_headless_card(App* app, bool pad_shown, uint64_t now_ms)
     area.right = screen->Size.x / scale;
     area.top = 0.0f;
     area.bottom = screen->Size.y / scale - HUD_VIEW_MARGIN;
+    float card_height = hud_view_card_height(&card, hud_view_card_width(&area));
     const StatsHudRect* squares = &app->screens.hud.squares;   // (empty in the browser: the page has its own)
     bool sideways = screen->Size.x > screen->Size.y;
     if (pad_shown && sideways)
     {
-        area.bottom = HUD_VIEW_MARGIN + hud_view_card_height(&card);
+        area.bottom = HUD_VIEW_MARGIN + card_height;
     }
     else if (pad_shown && squares->y <= STATS_HUD_SQUARE_MARGIN)
     {
-        area.bottom = squares->y + squares->height + HUD_VIEW_GAP + hud_view_card_height(&card);
+        area.bottom = squares->y + squares->height + HUD_VIEW_GAP + card_height;
     }
     else if (pad_shown || (sideways && squares->height > 0.0f))
     {
         area.bottom = squares->y - STATS_HUD_SQUARE_MARGIN - HUD_VIEW_GAP;
     }
     // (EDIT LAYOUT can leave them near the top.)
-    area.bottom = std::fmax(area.bottom, HUD_VIEW_MARGIN + hud_view_card_height(&card));
+    area.bottom = std::fmax(area.bottom, HUD_VIEW_MARGIN + card_height);
     hud_view_draw(&stack, &area, app->ui.font, app->ui.scale, now_ms, true);
 }
 
