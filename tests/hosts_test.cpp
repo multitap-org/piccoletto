@@ -1121,8 +1121,25 @@ static void listener_checks(const std::string& root)
                           phone->known.list[i].granted == (NET_CAP_GAMEPAD | NET_CAP_STREAM));
     }
     check(known, "listener: the piccolo is on the phone's HOME, with GAMEPAD and REMOTE PLAY");
+    // Two more ask meanwhile: each has its turn, one when the other is over.
+    NetAccessEvent ask;
+    ask.type = NetAccessEventType::pairing_requested;
+    std::snprintf(ask.code, sizeof(ask.code), "%s", "123456");
+    for (uint32_t i = 0; i < 2; i++)
+    {
+        ask.peer = NET_MAX_PEERS - 1 - i;
+        net_service_lock(&phone->code.service);
+        net_pair_offer_take(&phone->code.offer, &ask, now_seconds());
+        net_service_unlock(&phone->code.service);
+    }
+    check(!pairing_request_up(phone), "listener: a request waits behind PAIRED WITH");
     pairing_end_shown(phone);   // DONE
     check(phone->code.running, "listener: still up after DONE (discoverable)");
+    check(pairing_request_up(phone) && phone->code.offer.request_peer == NET_MAX_PEERS - 1, "listener: DONE: the first one's turn");
+    pairing_end_shown(phone);   // CANCEL
+    check(pairing_request_up(phone) && phone->code.offer.request_peer == NET_MAX_PEERS - 2, "listener: CANCEL: the second one's turn");
+    pairing_end_shown(phone);
+    check(!pairing_request_up(phone), "listener: and no more");
     net_client_close(piccolo);
     for (int32_t i = 0; i < 50; i++)
     {

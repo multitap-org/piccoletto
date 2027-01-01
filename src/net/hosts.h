@@ -383,7 +383,7 @@ const NetFoundDevice* hosts_unpaired(const Hosts* hosts, int32_t index);
 // 5 minutes (hosts->code.offer; `now`: hosts_update's clock). False if it
 // can't (networking is off, no identity, no listener: hosts->code.failed, NO
 // NETWORK). pairing_end_shown takes it down and forgets it (CANCEL, leaving
-// PAIR, DONE).
+// PAIR, DONE); a request that waited its turn comes up then.
 bool hosts_show_code(Hosts* hosts, const char* beacon, double now);
 void pairing_end_shown(Hosts* hosts);
 // A link that names a host and its beacon (net_pair_link.h; the Android

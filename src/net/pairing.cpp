@@ -273,21 +273,30 @@ void pairing_code_update(Hosts* hosts, double now)
 
 // Leaving PAIR (CANCEL, DONE, the other tab, back): the shown code goes, a
 // request up is refused (as piccolo's: closing it refuses it), PAIRED WITH is
-// dismissed, the listener leaves the beacon. The listener itself stays.
+// dismissed, the listener leaves the beacon. The listener itself stays, and so
+// does a request nobody has seen yet (behind the one up, or behind PAIRED
+// WITH): it comes up now.
 void pairing_end_shown(Hosts* hosts)
 {
     if (hosts->code.running)
     {
         net_service_lock(&hosts->code.service);
         net_pair_offer_end_shown(&hosts->code.offer, &hosts->code.service.access);
-        if (hosts->code.offer.request)
+        if (pairing_request_up(hosts))
         {
             net_pair_offer_refuse(&hosts->code.offer, &hosts->code.service.access);
         }
+        net_pair_offer_end_done(&hosts->code.offer);
         net_service_unlock(&hosts->code.service);
         beacon_off(hosts);
     }
-    hosts->code.offer = NetPairOffer{};
+    else
+    {
+        hosts->code.offer = NetPairOffer{};
+    }
+    // Nothing ticked and nothing said for the next code.
+    hosts->code.offer.shown_grants = 0;
+    hosts->code.offer.notice = NetPairNotice::none;
     hosts->code.failed = false;
 }
 
