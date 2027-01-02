@@ -21,7 +21,6 @@ enum class NavRequest
     edit_layout,   // EDIT LAYOUT on the current pad
     edit_done,     // EDIT LAYOUT's DONE: save the layouts
     touch_controls,   // REMOTE PLAY: show / hide the touch controls
-    stats,            // REMOTE PLAY: show / hide STATISTICS (both sides' numbers)
     hud,              // REMOTE PLAY: the HUD square, show / hide the HUD card
     fold_squares,     // REMOTE PLAY: the squares' arrow, fold them or open them
     measure,          // HOME: speed-test the selected host now

@@ -342,11 +342,6 @@ void handle_action(App* app, NavRequest action)
             app->settings.squares_folded = !app->settings.squares_folded;
             save_settings(app);
             break;
-        case NavRequest::stats:
-            piccoletto_settings_toggle_statistics(&app->settings);
-            save_settings(app);
-            close_menu(app);
-            break;
         case NavRequest::start_console:
             close_menu(app);
             hosts_start_console(&app->hosts);

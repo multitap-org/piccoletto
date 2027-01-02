@@ -42,7 +42,6 @@ const char* nav_request_name(NavRequest action)
         case NavRequest::edit_layout: return "EDIT LAYOUT";
         case NavRequest::edit_done:   return "EDIT LAYOUT DONE";
         case NavRequest::touch_controls: return "TOUCH CONTROLS";
-        case NavRequest::stats:       return "STATISTICS";
         case NavRequest::hud:         return "HUD";
         case NavRequest::fold_squares: return "FOLD THE SQUARES";
         case NavRequest::measure:     return "MEASURE";
@@ -88,14 +87,11 @@ static float host_line(const TouchUi* ui, float x, float y, const QuickMenuState
     return y + ROW + ROW_GAP;
 }
 
-// One of its plain items, a card like piccolo's sidebar items: true when
-// tapped. `check` > 0 has a checked box at its right, 0 an empty one, < 0 none.
-static bool item_row(const TouchUi* ui, const char* id, const char* label, int32_t check, float x, float y, float width)
+// One of its plain items, a card like piccolo's sidebar items: true when tapped.
+static bool item_row(const TouchUi* ui, const char* id, const char* label, float x, float y, float width)
 {
     TouchRow row;
     row.name = label;
-    row.checkbox = check >= 0;
-    row.checked = check > 0;
     return touch_ui_row(ui, id, x, y, width, ROW, &row) == TouchRowTap::row;
 }
 
@@ -239,13 +235,24 @@ NavRequest quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const Localizatio
             change->changed = true;
             menu->settings_changed = true;
         }
+        y += ROW + ROW_GAP;
+
+        // The HUD card's level, SETTINGS' own, so a gamepad reaches them all (Andrés, 2027-01-01).
+        y = label(list, x, y, piccoletto_text(strings, Str::quick_statistics));
+        int32_t statistics = touch_ui_stepper(list, "##quick_statistics", piccoletto_statistics_label(strings, settings->statistics),
+                                              x, y, inner, ROW, TouchStep::list);
+        if (statistics != 0)
+        {
+            piccoletto_settings_set_statistics(&change->next, setting_list_step(settings->statistics, statistics, STATISTICS_COUNT));
+            change->changed = true;
+            menu->settings_changed = true;
+        }
         y += ROW + SECTION_GAP;
     }
 
     // The rest: two columns in landscape (less to scroll on 195 retro pixels), one in portrait.
-    const char* labels[9] = {};
-    NavRequest actions[9] = {};
-    int32_t checks[9] = {-1, -1, -1, -1, -1, -1, -1, -1, -1};   // STATISTICS' box
+    const char* labels[8] = {};
+    NavRequest actions[8] = {};
     int32_t count = 0;
     char start_console[80];
     if (input->start_console != nullptr && input->start_console[0] != '\0')
@@ -285,12 +292,6 @@ NavRequest quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const Localizatio
         labels[count] = piccoletto_text(strings, touch);
         actions[count++] = NavRequest::touch_controls;
     }
-    if (input->stats)
-    {
-        labels[count] = piccoletto_text(strings, Str::quick_statistics);   // (piccolo's name; checked while it shows)
-        checks[count] = input->stats_shown ? 1 : 0;
-        actions[count++] = NavRequest::stats;
-    }
     labels[count] = piccoletto_text(strings, Str::quick_rotate);
     actions[count++] = NavRequest::rotate;
     int32_t columns = landscape ? 2 : 1;
@@ -301,7 +302,7 @@ NavRequest quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const Localizatio
         std::snprintf(id, sizeof(id), "##quick_item%d", static_cast<int>(i));
         float item_x = x + static_cast<float>(i % columns) * (column_width + ROW_GAP);
         float item_y = y + static_cast<float>(i / columns) * (ROW + ROW_GAP);
-        if (item_row(list, id, labels[i], checks[i], item_x, item_y, column_width))
+        if (item_row(list, id, labels[i], item_x, item_y, column_width))
         {
             picked = actions[i];
         }

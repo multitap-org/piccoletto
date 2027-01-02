@@ -4,10 +4,10 @@
 // mockup: https://claude.ai/artifact/53qEApFSH3rxkxRHUyHjJo): a sidebar that
 // slides in from the right. It replaces the pads' title bar and the old ☰
 // sheet: the host, switch to the other mode, REMOTE PLAY's SHADER, SCALING
-// (MAX OFFSCREEN with INTEGER (AUTO)), FILTER, COLOR PROFILE and PACING,
+// (MAX OFFSCREEN with INTEGER (AUTO)), FILTER, COLOR PROFILE, PACING and STATISTICS,
 // PAUSE / RESUME (the host's PAUSE, REMOTE PLAY granted), EDIT LAYOUT, DEVICES
 // (SETTINGS granted), SHOW / HIDE TOUCH CONTROLS (a real gamepad in REMOTE PLAY),
-// STATISTICS (REMOTE PLAY, stream_stats.h; checked while shown), ROTATE, LEAVE. It is retroui's touch_sidebar with piccolo's look (its ☰
+// ROTATE, LEAVE. It is retroui's touch_sidebar with piccolo's look (its ☰
 // sidebar on the phone HOME): the header MENU and ›, then a list a finger
 // drags to scroll (touch_list), the host with its online lamp first. The
 // screen behind is dimmed and takes no taps; a tap outside, the › or B
@@ -33,7 +33,7 @@ struct QuickMenu
     TouchSidebar sidebar = {.share_portrait = 0.9f, .share_landscape = 0.5f};
     TouchDrag drag = {};
     float scroll = 0.0f;               // the list's, retro pixels
-    bool  settings_changed = false;    // SHADER, the picture or PACING changed: save them when it closes
+    bool  settings_changed = false;    // SHADER, the picture, PACING or STATISTICS changed: save them when it closes
 };
 
 // HEADLESS MODE's item (REMOTE PLAY while streaming).
@@ -57,14 +57,12 @@ struct QuickMenuState
     bool        pause = false;               // the host offers PAUSE (REMOTE PLAY granted, a game running)
     bool        paused = false;              // ... and a player paused it (it reads RESUME)
     const char* start_console = nullptr;     // REMOTE PLAY: the host offers our port's console ("GBA 2": ▶ GBA 2)
-    bool        stats = false;               // REMOTE PLAY: STATISTICS
-    bool        stats_shown = false;
 };
 
 // Starts it sliding in from the right, its list at the top.
 void quick_menu_open(QuickMenu* menu);
 
-// Draws it (it opens and ends its own overlay window). SHADER and PACING go in *change
+// Draws it (it opens and ends its own overlay window). SHADER to STATISTICS go in *change
 // (the app sets them after the frame). Returns what was picked; NavRequest::menu = close it.
 NavRequest quick_menu_draw(QuickMenu* menu, const TouchUi* ui, const Localization* strings, const QuickMenuState* input,
                            const PiccolettoSettings* settings, SettingsChange* change);

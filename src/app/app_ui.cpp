@@ -842,8 +842,6 @@ void draw_screen(App* app)
         input.devices = selected_full_access(app);
         input.touch_toggle = app->screen == Screen::remote_play && !watch_only(app);
         input.touch_shown = show_touch;
-        input.stats = app->screen == Screen::remote_play;
-        input.stats_shown = app->settings.statistics != STATISTICS_OFF;
         if (app->screen == Screen::remote_play && hosts_streaming(&app->hosts) && hosts_headless_offered(&app->hosts))
         {
             if (!app->hosts.stream.headless_on)
